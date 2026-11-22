@@ -11,7 +11,7 @@ From the overview, the user can [start or stop a saved connection (UC 150)](uc-1
 
 ## Business rules
 
-Show the display name, server address, and connection status for each saved connection. If the server lacks new-mail notifications, show **Not connected**, even if the user skipped the connection test.
+For each saved connection, show its display name, server address, and [connection status](uc-150-start-or-stop-imap-connection.md).
 
 ## Alternative flows
 

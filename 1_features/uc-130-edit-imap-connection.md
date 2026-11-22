@@ -15,6 +15,8 @@ Apply the [business rules in UC 100](uc-100-add-imap-server.md#business-rules) t
 
 The system indicates when a password is stored. The user can keep the stored password or enter a replacement.
 
+When the user saves changed server settings for a connection that is active or failed to start, the service automatically [starts it with the updated settings (UC 150)](uc-150-start-or-stop-imap-connection.md#business-rules). A connection the user deliberately stopped stays stopped.
+
 ## Alternative flows
 
 ### Input validation fails

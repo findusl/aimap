@@ -39,4 +39,6 @@ For nested groups, the nearest enclosing `condition-group` identifies which grou
 
 ### Saving
 
+Both **Add rule** and **Edit rule** show a checkbox labeled **Apply to previously processed mail still in the inbox** alongside **Save**. [UC 200 — Apply to existing inbox mail on save](../1_features/uc-200-create-filtering-rule.md#apply-to-existing-inbox-mail-on-save)
+
 Show validation at the affected field, condition, group, or action. The **Save** button becomes available for a valid rule. On success, return to the account's **Filtering rules** view with confirmation and the rule at its saved position. Opening its details or editor exposes the saved settings.

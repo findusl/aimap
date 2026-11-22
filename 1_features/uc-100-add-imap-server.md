@@ -15,11 +15,11 @@ The user wants to connect an existing IMAP mailbox so the service can sort its m
 | --- | --- |
 | Display name | Supply a non-blank name to identify the connection in the service. |
 | Server address | Supply the hostname or IP address of the IMAP server. |
-| Port | Use a port from 1 to 65535. Default to 993 for implicit TLS and 143 for STARTTLS or an unencrypted connection. The user can supply a different port. |
+| Port | Choose a port from 1 to 65535. Default to 993 for implicit TLS and 143 for STARTTLS or an unencrypted connection. |
 | Connection security | Choose implicit TLS, STARTTLS, or an unencrypted connection. Default to implicit TLS. |
 | Authentication | Choose whether to log in. If login is selected, supply a username and password. |
 
-The user can save valid input before or after testing, regardless of the test result.
+Testing and saving require valid, complete input. Saving is independent of the connection test.
 
 ## Alternative flows
 
@@ -30,3 +30,7 @@ The system identifies what needs correction. The user can correct the input and 
 ### Test the connection
 
 The user can [test the connection before saving (UC 140)](uc-140-test-imap-connection.md).
+
+### Leave before saving
+
+The user leaves before saving. The service discards the draft.

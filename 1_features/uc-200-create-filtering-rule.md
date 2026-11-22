@@ -22,12 +22,16 @@ Give the rule a descriptive title, at least one condition, and at least one acti
 
 For either AI condition, the model answers the question directly from the email in a single decision.
 
-The user can reverse any condition with **NOT**. Combine conditions with **all (AND)** or **any (OR)**. Groups can be combined, for example, “the sender's address ends with ‘@supplier.example’ AND (the subject contains ‘invoice’ OR the subject contains ‘receipt’).”
+The user can negate any condition with **NOT** and nest groups of conditions using **all (AND)** or **any (OR)**.
 
 ### Actions
 
-- **Move to folder.** Move the email to the chosen folder. As the user types a folder name or path, suggest matching folders from the rule's account and show their full paths.
-- **Mark as read.** Mark the matching email as read.
+- **Move to folder.** As the user types a folder name or path, suggest matching folders from the rule's account and show their full paths.
+- **Mark as read.**
+
+### Apply to existing inbox mail on save
+
+This option is off each time the user opens a rule for creation or editing. When selected, a successful save runs the saved rule alone, once, on messages this connection has already [recorded as processed](uc-009-sort-incoming-email.md#business-rules) and that are still in its inbox at save time. Handle [sorting errors](uc-009-sort-incoming-email.md#sorting-errors) as for incoming mail.
 
 ## Alternative flows
 

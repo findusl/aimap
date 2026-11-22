@@ -1,0 +1,25 @@
+# State 006 — Active connection to IMAP_PUSH (offline), no rules
+
+- [IMAP_PUSH](../imap-fixtures.md#imap_push) went offline while AIMAP was watching its mailbox. The saved settings still identify that mailbox.
+- The overview lists the same single connection, shows that it is reconnecting, and keeps its start/stop toggle on. Its filtering rules view shows **No saved rules**.
+
+## TC 006-01 — Reconnect automatically when the server returns
+
+**Use case** — [UC 150 — An active connection loses contact with its server](../../1_features/uc-150-start-or-stop-imap-connection.md#an-active-connection-loses-contact-with-its-server).
+
+1. Bring the same server back online at its original address and port.
+2. Without any user action in AIMAP, verify that the server sees AIMAP reconnect. The same entry in **Connections** changes from reconnecting to **Connected**, reaching [State 002 — Active connection to IMAP_PUSH (online), no rules](../connected/state-002-active-connection-to-imap-push-online-no-rules.md).
+
+## TC 006-02 — Stop retrying before the server returns
+
+**Use case** — [UC 150 — An active connection loses contact with its server](../../1_features/uc-150-start-or-stop-imap-connection.md#an-active-connection-loses-contact-with-its-server).
+
+1. While the server is offline, turn off the start/stop toggle. The overview stops showing that the service is reconnecting.
+2. Bring the same server back online. Verify that it sees no new connection attempt from AIMAP and that the overview reaches [State 003 — Manually stopped connection to IMAP_PUSH (online), no rules](../manually-stopped/state-003-manually-stopped-connection-to-imap-push-online-no-rules.md).
+
+## TC 006-03 — Mail waits in the inbox while AIMAP reconnects
+
+**Use case** — [UC 150 — An active connection loses contact with its server](../../1_features/uc-150-start-or-stop-imap-connection.md#an-active-connection-loses-contact-with-its-server).
+
+1. Keep the fixture's IMAP endpoint offline. Through its mailbox controls, place two distinguishable unread messages in the inbox and record their identities.
+2. Check that the overview still shows the connection switched on and reconnecting. Verify [State 010 — Active connection to IMAP_PUSH (offline), no rules, two unread messages waiting](state-010-active-connection-to-imap-push-offline-no-rules-two-unread-messages-waiting.md).

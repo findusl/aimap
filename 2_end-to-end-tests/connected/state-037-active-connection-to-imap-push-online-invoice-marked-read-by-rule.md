@@ -1,0 +1,33 @@
+# State 037 — Active connection to IMAP_PUSH (online), invoice marked read by rule
+
+The connection and its **Read invoices** rule meet [State 014 — Active connection to IMAP_PUSH (online), one mark as read rule](state-014-active-connection-to-imap-push-online-one-mark-as-read-rule.md). An identified invoice delivered unread has become read in the inbox. The fixture retains its identity for subsequent cases.
+
+## TC 037-01 — Resume sorting and mark only the new invoice as read
+
+**Use case** — [UC 150 — Mail already in the inbox](../../1_features/uc-150-start-or-stop-imap-connection.md#mail-already-in-the-inbox).
+
+1. Stop the connection from the overview. Verify the toggle is off, the fixture sees AIMAP disconnect and the earlier invoice is still read in the inbox.
+2. With the connection stopped, use the fixture as another mail client to mark the earlier invoice unread. Deliver a different unread invoice matching the same rule. Verify both are unread in the inbox.
+3. Start the connection and verify the overview shows **Connected**. Wait for the new invoice to become read in the inbox, then verify the earlier invoice is still unread there.
+4. Use the newly marked invoice as the identified message for [State 037](state-037-active-connection-to-imap-push-online-invoice-marked-read-by-rule.md).
+
+## TC 037-02 — Saving an edit applies the new move action to a processed invoice
+
+**Use case** — [UC 220 — Edit a filtering rule](../../1_features/uc-220-edit-filtering-rule.md#business-rules).
+
+1. Edit **Read invoices**. Rename it **File and read invoices** and add a move to Work/Receipts. Check **Apply to previously processed mail still in the inbox**. Verify the identified read invoice is still in the inbox before saving.
+2. Save. Verify that same invoice is read in Work/Receipts and absent from the inbox. Reopen **Edit rule** and verify the checkbox is unchecked again. The destination is [State 015](state-015-active-connection-to-imap-push-online-one-move-and-mark-as-read-rule.md).
+
+## TC 037-03 — Saving an edit without opting in affects only new arrivals
+
+**Use case** — [UC 220 — Edit a filtering rule](../../1_features/uc-220-edit-filtering-rule.md#business-rules).
+
+1. Edit **Read invoices**. Rename it **File and read invoices** and add a move to Work/Receipts. Verify the option to apply it to previously processed inbox mail is unchecked and save it that way.
+2. Deliver a fresh unread invoice. When it is read in Work/Receipts, verify the earlier read invoice is still in the inbox. The destination is [State 015](state-015-active-connection-to-imap-push-online-one-move-and-mark-as-read-rule.md).
+
+## TC 037-04 — Leaving a checked rule edit discards the requested run
+
+**Use case** — [UC 220 — Edit a filtering rule](../../1_features/uc-220-edit-filtering-rule.md#business-rules).
+
+1. Edit **Read invoices**, add a move to Work/Receipts and select the option to apply it to previously processed inbox mail. Use browser Back before saving.
+2. Reopen the editor. Verify the move action is absent, the checkbox is unchecked and the identified read invoice is still in the inbox. The destination is [State 037](state-037-active-connection-to-imap-push-online-invoice-marked-read-by-rule.md).

@@ -1,0 +1,18 @@
+# State 031 — Active connection to IMAP_PUSH (online), move rule and two earlier unread messages
+
+The online connection and saved **File receipts** rule meet [State 013 — Active connection to IMAP_PUSH (online), one text move rule](state-013-active-connection-to-imap-push-online-one-text-move-rule.md), using subject contains `invoice`. Two identified unread invoices were already in the inbox when watching began with no rules. Both are still there after saving the rule.
+
+## TC 031-01 — Stopping the connection preserves the rule and both unread invoices
+
+**Use case** — [UC 150](../../1_features/uc-150-start-or-stop-imap-connection.md).
+
+1. Stop the connection. The overview shows the toggle off and the fixture observes the disconnect.
+2. Verify the saved rule and both unread invoices in [State 032 — Manually stopped connection to IMAP_PUSH (online), move rule and two earlier unread messages](../manually-stopped/state-032-manually-stopped-connection-to-imap-push-online-move-rule-and-two-earlier-unread-messages.md).
+
+## TC 031-02 — Applying a new AI rule leaves the earlier move rule idle
+
+**Use case** — [UC 200 — Apply to existing inbox mail on save](../../1_features/uc-200-create-filtering-rule.md#apply-to-existing-inbox-mail-on-save).
+
+1. Set [AI_DECIDER](../ai-fixtures.md#ai_decider) to answer “Is this approved?” with true for the first earlier invoice and false for the second.
+2. Add **Read approved mail** after **File receipts** with that true-or-false question, **Mark as read**, and stop after a match. Select the option to apply it to previously processed inbox mail and save.
+3. Verify the first invoice becomes read and the second stays unread. Both remain in the inbox even though both match **File receipts**. Verify [State 023](state-023-active-connection-to-imap-push-online-text-move-rule-before-ai-read-rule.md).

@@ -10,7 +10,7 @@ The user wants the service to stop using a saved IMAP connection.
 
 ## Business rules
 
-Deletion applies only to the connection saved in the service. The service stops using the deleted connection to access the mailbox.
+Deleting a connection ends its mailbox access and preserves the mailbox and its contents.
 
 ## Alternative flows
 

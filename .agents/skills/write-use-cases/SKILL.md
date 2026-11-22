@@ -16,7 +16,7 @@ Use a short, action-oriented title and a stable three-digit ID. For example, use
 - **Business rules** specify the inputs, defaults, validation criteria, and conditions for actions such as saving. Keep field names and field-specific requirements here, before the alternative flows.
 - **Alternative flows** describe what happens when the main flow branches, including what the system reports and how the user can proceed.
 
-Give each requirement one home. The flow says when a check happens. The rules say what makes it pass. When an input changes, update its rule and touch the flow only if the sequence or outcome changes.
+Give each requirement one home. When reviewing a sentence, ask whether an implementation could satisfy the other requirements and still violate this one. If so, keep the distinction explicit. If the outcome already follows from the rules, omit the restatement and cover the concrete scenario in an end-to-end test when it merits verification.
 
 When one use case starts another, link to it at that step. Describe the resulting behavior in the use case that carries it out.
 
