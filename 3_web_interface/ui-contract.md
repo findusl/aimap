@@ -1,15 +1,17 @@
 # Browser UI contract
 
-A **view** is a part of the interface with a recognizable purpose, such as the connections overview or the connection editor. Each view describes the information it shows, its controls, and where its actions lead. The linked use cases define the behavior.
+When implementing a [browser test case](../2_end-to-end-tests/AGENTS.md), add an interface detail here when the test needs it to identify a control, perform an action, or observe the result.
 
 ## Shared conventions
 
-- Give each view a descriptive heading. Control names in the view descriptions identify their purpose. Exact wording matters where a requirement explicitly specifies it.
-- Controls can use text or icons and can be operated with a keyboard. Each control has an **accessible name**, the name a screen reader uses to tell the user what the control does. Give form fields visible labels.
-- When a control displays text, the full label fits inside it. The label may wrap.
-- Show field errors beside the affected input and make **Save** available for valid input. Show progress, success, and failure feedback in the view where the user acted. A confirmation dialog identifies the item it affects.
+- Controls support keyboard operation and have accessible names, including icon-only controls. Form fields have visible labels.
+- A control’s full text fits inside it and may wrap. Exact wording matters where the specification requires it.
 
-## Views
+## Connections
 
-- [Connections](connections.md)
-- [Filtering rules](filtering-rules.md)
+- Each saved connection has a start/stop toggle in the overview. [UC 150](../1_features/uc-150-start-or-stop-imap-connection.md)
+- The connection editor has separate **Test connection** and **Save** buttons. Browser Back leaves an unsaved connection draft. [UC 100](../1_features/uc-100-add-imap-server.md) · [UC 140](../1_features/uc-140-test-imap-connection.md)
+
+## Filtering rules
+
+Both **Add rule** and **Edit rule** offer the **Apply to previously processed mail still in the inbox** checkbox. [UC 200](../1_features/uc-200-create-filtering-rule.md#apply-to-existing-inbox-mail-on-save)
