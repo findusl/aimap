@@ -23,6 +23,8 @@ Give each case its own Markdown section with a short heading. Name the observabl
 2. Write numbered steps in execution order. Pair each user action or external event with its expected observation. When a step verifies another use case, link it there.
 3. Verify the outcome through the frontend or fixture in the case that exercises it. A later case may rely on a verified outcome when its history matters. Link the destination, including when the case returns to its starting state. Update incoming links when renaming a state file.
 
+What plausible bug would still let this test pass?
+
 ## Recognize intermediate states
 
 Create a checkpoint only for observable AIMAP behavior that several cases can build on or that different paths should reach. The observation can come from an external service. In [State 024](../../../2_end-to-end-tests/connected/state-024-active-connection-to-imap-push-online-ai-decision-pending.md), the AI fixture has received AIMAP’s question about the message. Merely configuring the fixture to hold its reply is setup.
