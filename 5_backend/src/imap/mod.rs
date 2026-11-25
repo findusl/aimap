@@ -59,6 +59,7 @@ pub(crate) enum Failure {
 	FetchMessage,
 	MarkRead,
 	MoveMessage,
+	MoveUnsupported,
 	ListFolders,
 	Protocol,
 	LostContact,
@@ -94,6 +95,7 @@ impl Failure {
 			Self::FetchMessage => "Could not read the message from the IMAP server.",
 			Self::MarkRead => "Could not mark the message as read.",
 			Self::MoveMessage => "Could not move the message to the selected folder.",
+			Self::MoveUnsupported => "The IMAP server does not support UID MOVE.",
 			Self::ListFolders => "Could not list the folders on the IMAP server.",
 			Self::Protocol => "The IMAP server sent an unexpected response.",
 			Self::LostContact => "The connection to the IMAP server was interrupted.",
@@ -213,6 +215,11 @@ fn has_idle(capability: &Capability<'_>) -> bool {
 
 fn is_rev2(capability: &Capability<'_>) -> bool {
 	matches!(capability, Capability::Other(_)) && capability.to_string().eq_ignore_ascii_case("IMAP4rev2")
+}
+
+fn active_rev2(capabilities: &[Capability<'_>]) -> bool {
+	// A dual-revision server starts in rev1 compatibility mode until explicitly enabled.
+	!capabilities.contains(&Capability::Imap4Rev1) && capabilities.iter().any(is_rev2)
 }
 
 async fn select_inbox(protocol: &mut Protocol) -> Result<(), Failure> {

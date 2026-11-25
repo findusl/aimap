@@ -6,14 +6,14 @@ use imap_next::{
 };
 use tokio::time::timeout;
 
-use super::{CONNECT_TIMEOUT, Failure, INBOX, Protocol, Settings, is_rev2};
+use super::{CONNECT_TIMEOUT, Failure, INBOX, Protocol, Settings, active_rev2};
 
 const MODIFIED_BASE64: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+,";
 
 pub(crate) async fn list_folders(settings: &Settings<'_>) -> Result<Vec<String>, Failure> {
 	timeout(CONNECT_TIMEOUT, async {
 		let mut protocol = Protocol::connect(settings).await?;
-		let utf8 = protocol.capabilities().await?.iter().any(is_rev2);
+		let utf8 = active_rev2(&protocol.capabilities().await?);
 		Ok(list_mailboxes(&mut protocol, utf8).await?.into_keys().collect())
 	})
 	.await
@@ -148,7 +148,7 @@ mod tests {
 			literal.len(),
 		);
 		assert_eq!(
-			list_from_rev2_peer(responses.into_bytes()).await.unwrap(),
+			list_from_peer("IMAP4rev2", responses.as_bytes()).await.unwrap(),
 			["Archive", literal, "Work/R&-D/日本語 \"2026\" \\ receipts"],
 		);
 	}
@@ -157,10 +157,21 @@ mod tests {
 	#[tokio::test]
 	async fn rejects_malformed_utf8_in_an_imap4rev2_folder_path() {
 		let responses = b"* LIST () \"/\" \"Work/\xc0\xaf\"\r\n";
-		assert_eq!(list_from_rev2_peer(responses.to_vec()).await, Err(Failure::Protocol));
+		assert_eq!(list_from_peer("IMAP4rev2", responses).await, Err(Failure::Protocol));
 	}
 
-	async fn list_from_rev2_peer(responses: Vec<u8>) -> Result<Vec<String>, Failure> {
+	// BT 004 — 2_backend-tests/bt-004-imap-rev2-quoted-folder-paths.md
+	#[tokio::test]
+	async fn decodes_legacy_folder_paths_in_a_dual_revision_session() {
+		let capabilities = "IMAP4rev1 IMAP4rev2 IDLE ENABLE UIDPLUS MOVE";
+		let responses = b"* LIST () \"/\" Work/R&-D/&ZeVnLIqe-\r\n";
+		assert_eq!(
+			list_from_peer(capabilities, responses).await.unwrap(),
+			["Work/R&D/日本語"]
+		);
+	}
+
+	async fn list_from_peer(capabilities: &str, responses: &[u8]) -> Result<Vec<String>, Failure> {
 		let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
 		let settings = Settings {
 			host: "127.0.0.1",
@@ -168,17 +179,18 @@ mod tests {
 			security: Security::Unencrypted,
 			credentials: None,
 		};
-		let peer = tokio::spawn(serve_rev2_peer(listener, responses));
+		let capability_data = format!("* CAPABILITY {capabilities}\r\n");
+		let peer = tokio::spawn(serve_peer(listener, capability_data, responses.to_vec()));
 		let result = list_folders(&settings).await;
 		peer.await.unwrap();
 		result
 	}
 
-	async fn serve_rev2_peer(listener: TcpListener, responses: Vec<u8>) {
+	async fn serve_peer(listener: TcpListener, capabilities: String, responses: Vec<u8>) {
 		let (socket, _) = listener.accept().await.unwrap();
 		let mut stream = BufReader::new(socket);
 		stream.write_all(b"* PREAUTH Test IMAP peer ready\r\n").await.unwrap();
-		reply_to(&mut stream, "CAPABILITY", b"* CAPABILITY IMAP4rev2\r\n").await;
+		reply_to(&mut stream, "CAPABILITY", capabilities.as_bytes()).await;
 		reply_to(&mut stream, "LIST \"\" *", &responses).await;
 	}
 

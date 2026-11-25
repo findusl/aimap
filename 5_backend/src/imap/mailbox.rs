@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 use std::{num::NonZeroU32, time::Duration};
 
 use imap_next::{
@@ -15,8 +18,8 @@ use imap_next::{
 use tokio::time::timeout;
 
 use super::{
-	COMMAND_TIMEOUT, CONNECT_TIMEOUT, Failure, INBOX, InboxSnapshot, Settings, fetch_uids, folders::list_mailboxes,
-	is_rev2, protocol::Protocol, select_mailbox,
+	COMMAND_TIMEOUT, CONNECT_TIMEOUT, Failure, INBOX, InboxSnapshot, Settings, active_rev2, fetch_uids,
+	folders::list_mailboxes, protocol::Protocol, select_mailbox,
 };
 
 const BODY_TIMEOUT: Duration = Duration::from_secs(60);
@@ -67,11 +70,11 @@ impl Mailbox {
 		timeout(CONNECT_TIMEOUT, async {
 			let mut protocol = Protocol::connect(settings).await?;
 			let capabilities = protocol.capabilities().await?;
-			let utf8 = capabilities.iter().any(is_rev2);
+			let utf8 = active_rev2(&capabilities);
 			Ok(Self {
 				protocol,
 				selected: None,
-				supports_move: utf8 || capabilities.contains(&Capability::Move),
+				supports_move: capabilities.contains(&Capability::Move) || utf8,
 				utf8,
 			})
 		})
@@ -260,7 +263,7 @@ impl Mailbox {
 			return Ok(MoveResult::Moved(message.clone()));
 		}
 		if !self.supports_move {
-			return Err(Failure::MoveMessage);
+			return Err(Failure::MoveUnsupported);
 		}
 		let mailbox = self.mailbox_name(destination).await?;
 		let command = CommandBody::r#move(message.uid, mailbox, true).map_err(|_| Failure::MoveMessage)?;
