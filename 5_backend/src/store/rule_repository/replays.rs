@@ -84,10 +84,10 @@ pub(super) fn record_replay(
 	filter: &Filter,
 	capture: ReplayCapture,
 ) -> rusqlite::Result<()> {
-	let ReplayCapture::Captured(Some((mailbox_revision, InboxSnapshot { uid_validity, uids }))) = capture else {
+	let ReplayCapture::Captured(_, Some(InboxSnapshot { uid_validity, uids })) = capture else {
 		return Ok(());
 	};
-	if uids.is_empty() || !current_revision(database, id, mailbox_revision)? {
+	if uids.is_empty() {
 		return Ok(());
 	}
 	database.execute(
@@ -97,7 +97,7 @@ pub(super) fn record_replay(
 	write_candidates(database, id, database.last_insert_rowid(), uid_validity, &uids)
 }
 
-fn current_revision(database: &Connection, id: &str, revision: i64) -> rusqlite::Result<bool> {
+pub(super) fn current_revision(database: &Connection, id: &str, revision: i64) -> rusqlite::Result<bool> {
 	database.query_row(
 		"SELECT mailbox_revision = ?2 FROM connections WHERE id = ?1",
 		params![id, revision],

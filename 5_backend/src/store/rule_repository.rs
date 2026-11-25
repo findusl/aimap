@@ -24,6 +24,7 @@ pub(crate) enum RuleStoreError {
 	SaveNotFound,
 	InvalidPosition,
 	ReorderUnavailable,
+	ReplayUnavailable,
 	Internal,
 }
 

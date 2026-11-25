@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { approvalQuestion, expectQuestion, prepareMail, receiptQuestion, test } from '../support/ai';
-import { expectNotice, type ConnectionScenario } from '../support/connections';
-import { fileAiReceipts, fileReceipts, readApproved, receipts, RuleUI } from '../support/rules';
+import { ConnectionScenario, expectNotice } from '../support/connections';
+import { fileAiReceipts, fileAndRead, fileReceipts, readApproved, readInvoices, receiptCondition, receipts, RuleUI } from '../support/rules';
 import { expectMessage, expectSortingState, sortingConnection } from '../support/sorting';
 
 async function inboxBeforeFirstStart(scenario: ConnectionScenario) {
@@ -50,8 +50,21 @@ async function addWaitingInvoice(scenario: ConnectionScenario) {
   return { ...account, third };
 }
 
+async function withRuleObserver(ui: RuleUI, observe: (observer: RuleUI) => Promise<void>) {
+  const page = await ui.page.context().newPage();
+  try {
+    await observe(new RuleUI(new ConnectionScenario(page), ui.name));
+  } finally {
+    await page.close();
+  }
+}
+
 test('TC 008-02 — A new rule leaves earlier invoices in the inbox by default', async ({ scenario }) => {
-  await saveRuleForFutureInvoices(scenario);
+  const { mailbox, first, second } = await saveRuleForFutureInvoices(scenario);
+  const fresh = await mailbox.deliver({ subject: 'new invoice after the rule was saved' });
+  await expectMessage(mailbox, fresh, receipts, false);
+  await expectMessage(mailbox, first, 'INBOX', false);
+  await expectMessage(mailbox, second, 'INBOX', false);
 });
 
 test('TC 008-03 — Applying the new rule sorts only the earlier invoice still in the inbox', async ({ scenario }) => {
@@ -125,19 +138,70 @@ test('TC 017-04 — Saving a rule during inbox catch-up includes the waiting inv
   await mailbox.deliver(mail);
   await scenario.toggle(name);
   await expectQuestion(ai, mail.id, receiptQuestion);
-  await ai.answer(mail.id, receiptQuestion, true);
+  await ai.answer(mail.id, receiptQuestion, 0.7);
 
   await ui.edit(fileAiReceipts.title);
+  const confidence = ui.condition('1').getByLabel('Minimum confidence (%)', { exact: true });
+  await confidence.fill('60');
   await ui.applyExisting.check();
   await ui.saveButton.click();
-  await expectNotice(scenario.page, 'rule-save-queued');
-  await expect(ui.region.getByTestId('rule-updated')).toBeHidden();
+  await expectNotice(ui.editor, 'rule-save-queued');
+  await expect(scenario.page.getByTestId('rule-updated')).toBeHidden();
+  await withRuleObserver(ui, (observer) => observer.expectDetails(fileAiReceipts));
   expect(await originalDecision.pending()).toBe(true);
   await expectMessage(mailbox, mail.id, 'INBOX', false);
 
   await originalDecision.release(false);
   await expectNotice(ui.region, 'rule-updated');
   await expectMessage(mailbox, mail.id, receipts, true);
-  await expectSortingState(account, [fileAiReceipts]);
   expect(await ai.count(mail.id, receiptQuestion)).toBe(2);
+  await ui.edit(fileAiReceipts.title);
+  await expect(confidence).toHaveValue('60');
+  await expect(ui.applyExisting).not.toBeChecked();
+  await confidence.fill(receiptCondition.confidence);
+  await ui.save('edit');
+  await expectSortingState(account, [fileAiReceipts]);
+});
+
+test('TC 037-06 — Retry an opted-in edit after the mailbox becomes unavailable', async ({ scenario }) => {
+  const account = await sortingConnection(scenario, readInvoices);
+  const { ui, mailbox, name } = account;
+  await scenario.toggle(name);
+  await scenario.expectState(account, 'Not connected');
+  const earlier = await mailbox.deliver({ subject: 'earlier invoice' });
+  await scenario.toggle(name);
+  await scenario.expectState(account, 'Connected');
+  await expectMessage(mailbox, earlier, 'INBOX', true);
+  // A save confirmation establishes that start-up catch-up has settled this arrival.
+  await ui.edit(readInvoices.title);
+  await ui.save('edit');
+
+  await ui.edit(readInvoices.title);
+  await ui.title.fill(fileAndRead.title);
+  await ui.chooseFolder(receipts);
+  await ui.applyExisting.check();
+  await mailbox.setOnline(false);
+  await withRuleObserver(ui, async (observer) => {
+    await observer.scenario.overview();
+    await observer.scenario.expectState(account, 'Reconnecting');
+    await ui.saveButton.click();
+    const failure = ui.editor.getByRole('alert', { name: 'Rule save error', exact: true });
+    await expect(failure).toBeVisible();
+    await expect(failure).toContainText('Could not check the inbox');
+    await expect(ui.title).toHaveValue(fileAndRead.title);
+    await expect(ui.folder).toHaveValue(receipts);
+    await expect(ui.markRead).toBeChecked();
+    await expect(ui.applyExisting).toBeChecked();
+    await expect(ui.saveButton).toBeEnabled();
+    await expectMessage(mailbox, earlier, 'INBOX', true);
+    await observer.expectOrder(readInvoices.title);
+    await observer.expectDetails(readInvoices);
+
+    await mailbox.setOnline(true);
+    await observer.scenario.overview();
+    await observer.scenario.expectState(account, 'Connected');
+  });
+  await ui.save('edit');
+  await expectMessage(mailbox, earlier, receipts, true);
+  await expectSortingState(account, [fileAndRead]);
 });

@@ -135,18 +135,34 @@ impl RuleSaveStatus {
 
 pub(crate) enum ReplayCapture {
 	Needed,
-	Captured(Option<(i64, InboxSnapshot)>),
+	Unavailable,
+	Captured(i64, Option<InboxSnapshot>),
 }
 
 pub(crate) async fn capture_rule_replay(store: &ConnectionStore, id: &str) -> Result<ReplayCapture, Error> {
 	// Take the history cut first, so an ordinary decision pending at save time cannot enter this replay.
 	let basis = store.replay_basis(id).await?;
 	if basis.processed.is_empty() {
-		return Ok(ReplayCapture::Captured(None));
+		return Ok(ReplayCapture::Captured(basis.mailbox_revision, None));
 	}
 	let mailbox = basis.mailbox;
-	let mut snapshot = imap::inbox_snapshot(&mailbox.imap_settings(&mailbox.imap_host())).await?;
+	let Some(mut snapshot) = checked_inbox(&mailbox.imap_settings(&mailbox.imap_host()), id).await else {
+		return Ok(ReplayCapture::Unavailable);
+	};
 	let validity = snapshot.uid_validity;
 	snapshot.uids.retain(|uid| basis.processed.contains(&(validity, *uid)));
-	Ok(ReplayCapture::Captured(Some((basis.mailbox_revision, snapshot))))
+	Ok(ReplayCapture::Captured(basis.mailbox_revision, Some(snapshot)))
 }
+
+async fn checked_inbox(settings: &imap::Settings<'_>, id: &str) -> Option<InboxSnapshot> {
+	match imap::inbox_snapshot(settings).await {
+		Ok(snapshot) => Some(snapshot),
+		Err(failure) => {
+			eprintln!("Could not check previously processed inbox mail for connection {id}: {failure}");
+			None
+		}
+	}
+}
+
+pub(crate) const INBOX_CHECK_FAILED: &str =
+	"Could not check the inbox for this save. Try again when the mailbox is available.";

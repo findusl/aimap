@@ -12,7 +12,7 @@ use serde::Deserialize;
 use crate::{
 	imap,
 	model::MailboxSettings,
-	rules::{ReplayCapture, RuleSave, RuleSaveStatus, SavedRule, capture_rule_replay},
+	rules::{INBOX_CHECK_FAILED, ReplayCapture, RuleSave, RuleSaveStatus, SavedRule, capture_rule_replay},
 	store::{ConnectionStore, RuleStoreError, SubmittedRuleSave},
 };
 
@@ -81,14 +81,7 @@ async fn submit_rule_save(
 	let SubmittedRuleSave::NeedsReplayCapture(save) = first else {
 		return Ok(first);
 	};
-	let replay = match capture_rule_replay(&store, &id).await {
-		Ok(replay) => replay,
-		Err(failure) if failure.is::<imap::Failure>() => {
-			eprintln!("Could not identify previously processed inbox mail for a rule save ({id}): {failure}");
-			ReplayCapture::Captured(None)
-		}
-		Err(error) => return Err(error.into()),
-	};
+	let replay = capture_rule_replay(&store, &id).await?;
 	store.submit_rule_save(id, save, replay).await
 }
 
@@ -156,6 +149,7 @@ fn save_error(error: RuleStoreError) -> ApiError {
 		RuleStoreError::ConnectionNotFound => ApiError::message(StatusCode::NOT_FOUND, "Connection not found."),
 		RuleStoreError::RuleNotFound => ApiError::message(StatusCode::NOT_FOUND, "Rule not found."),
 		RuleStoreError::SaveNotFound => ApiError::message(StatusCode::NOT_FOUND, "Rule save not found."),
+		RuleStoreError::ReplayUnavailable => ApiError::message(StatusCode::SERVICE_UNAVAILABLE, INBOX_CHECK_FAILED),
 		RuleStoreError::Internal => internal_error(),
 	}
 }

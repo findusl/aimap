@@ -4,12 +4,13 @@ use uuid::Uuid;
 use crate::{
 	Error,
 	model::State,
-	rules::{ReplayCapture, RuleSave, RuleSaveStatus, SavedRule},
+	rules::{INBOX_CHECK_FAILED, ReplayCapture, RuleSave, RuleSaveStatus, SavedRule},
 };
 
 use super::{
-	ConnectionStore, Query, RuleStoreError, decode, encode, replays::record_replay, rule_order, validate_save,
-	write_rule,
+	ConnectionStore, Query, RuleStoreError, decode, encode,
+	replays::{current_revision, record_replay},
+	rule_order, validate_save, write_rule,
 };
 
 pub(crate) enum SubmittedRuleSave {
@@ -93,7 +94,7 @@ impl ConnectionStore {
 		save_id: String,
 		replay: ReplayCapture,
 	) -> Result<(), Error> {
-		let wake = matches!(replay, ReplayCapture::Captured(Some(_))).then(|| id.to_owned());
+		let wake = matches!(replay, ReplayCapture::Captured(_, Some(_))).then(|| id.to_owned());
 		let id = id.to_owned();
 		self.run(move |database| finish_queued_rule_save(database, &id, &save_id, replay))
 			.await?;
@@ -129,11 +130,29 @@ fn submit(database: &mut Connection, id: &str, save: RuleSave, replay: ReplayCap
 		SubmittedRuleSave::Queued(enqueue_save(&transaction, id, &save)?)
 	} else if save.apply_to_existing_inbox_mail && matches!(replay, ReplayCapture::Needed) {
 		return Ok(Ok(SubmittedRuleSave::NeedsReplayCapture(save)));
+	} else if !replay_available(&transaction, id, &save, &replay)? {
+		return Ok(Err(RuleStoreError::ReplayUnavailable));
 	} else {
 		SubmittedRuleSave::Saved(save_with_replay(&transaction, id, order, index, save, replay)?)
 	};
 	transaction.commit()?;
 	Ok(Ok(outcome))
+}
+
+fn replay_available(
+	database: &Connection,
+	id: &str,
+	save: &RuleSave,
+	replay: &ReplayCapture,
+) -> rusqlite::Result<bool> {
+	if !save.apply_to_existing_inbox_mail {
+		return Ok(true);
+	}
+	match replay {
+		ReplayCapture::Captured(mailbox_revision, _) => current_revision(database, id, *mailbox_revision),
+		ReplayCapture::Unavailable => Ok(false),
+		ReplayCapture::Needed => Err(rusqlite::Error::InvalidQuery),
+	}
 }
 
 fn save_with_replay(
@@ -145,9 +164,6 @@ fn save_with_replay(
 	replay: ReplayCapture,
 ) -> rusqlite::Result<SavedRule> {
 	let apply = save.apply_to_existing_inbox_mail;
-	if apply && matches!(replay, ReplayCapture::Needed) {
-		return Err(rusqlite::Error::InvalidQuery);
-	}
 	let saved = write_rule(database, id, order, index, save)?;
 	if apply {
 		record_replay(database, id, &saved.rule.filter, replay)?;
@@ -218,20 +234,20 @@ fn queued_save_result(
 	save: RuleSave,
 	replay: ReplayCapture,
 ) -> rusqlite::Result<RuleSaveStatus> {
+	if !replay_available(database, id, &save, &replay)? {
+		return Ok(RuleSaveStatus::failed(INBOX_CHECK_FAILED));
+	}
 	let order = rule_order(database, id)?;
-	let result = match validate_save(&order, &save) {
-		Ok(index) => RuleSaveStatus::Saved {
-			rule: save_with_replay(database, id, order, index, save, replay)?,
-		},
-		Err(RuleStoreError::RuleNotFound) => {
-			RuleSaveStatus::failed("The rule was removed before this save could finish.")
+	let message = match validate_save(&order, &save) {
+		Ok(index) => {
+			return save_with_replay(database, id, order, index, save, replay)
+				.map(|rule| RuleSaveStatus::Saved { rule });
 		}
-		Err(RuleStoreError::InvalidPosition) => {
-			RuleSaveStatus::failed("The submitted rule position is no longer available.")
-		}
+		Err(RuleStoreError::RuleNotFound) => "The rule was removed before this save could finish.",
+		Err(RuleStoreError::InvalidPosition) => "The submitted rule position is no longer available.",
 		Err(_) => return Err(rusqlite::Error::InvalidQuery),
 	};
-	Ok(result)
+	Ok(RuleSaveStatus::failed(message))
 }
 
 fn barrier(database: &Connection, id: &str) -> rusqlite::Result<Option<bool>> {

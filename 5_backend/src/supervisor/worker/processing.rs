@@ -162,9 +162,6 @@ impl Watcher {
 		let result = until_stopped(stopped, capture_rule_replay(&self.store, &self.id))
 			.await
 			.ok_or(Halt::Cancelled)?;
-		if result.as_ref().is_err_and(|error| error.is::<Failure>()) {
-			return Err(Halt::interrupted(Interruption::ContactLost));
-		}
 		Halt::storage(result)
 	}
 
