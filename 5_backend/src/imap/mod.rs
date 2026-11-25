@@ -189,6 +189,22 @@ impl Session {
 		}
 		Ok(())
 	}
+
+	/// Keep receiving while sorting uses a separate session. The next scan still sees changes.
+	pub(crate) async fn wait_for_contact_loss(&mut self) {
+		loop {
+			match self.protocol.next().await {
+				Ok(
+					Event::IdleRejected { .. }
+					| Event::StatusReceived {
+						status: Status::Tagged(_),
+					},
+				)
+				| Err(_) => return,
+				Ok(_) => (),
+			}
+		}
+	}
 }
 
 fn has_idle(capability: &Capability<'_>) -> bool {

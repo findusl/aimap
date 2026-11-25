@@ -81,8 +81,14 @@ async fn submit_rule_save(
 	let SubmittedRuleSave::NeedsReplayCapture(save) = first else {
 		return Ok(first);
 	};
-	let mailbox = saved_mailbox(&store, &id).await?;
-	let replay = capture_rule_replay(&store, &id, &mailbox).await?;
+	let replay = match capture_rule_replay(&store, &id).await {
+		Ok(replay) => replay,
+		Err(failure) if failure.is::<imap::Failure>() => {
+			eprintln!("Could not identify previously processed inbox mail for a rule save ({id}): {failure}");
+			ReplayCapture::Captured(None)
+		}
+		Err(error) => return Err(error.into()),
+	};
 	store.submit_rule_save(id, save, replay).await
 }
 

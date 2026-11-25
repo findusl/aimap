@@ -1,3 +1,5 @@
+mod processing;
+
 use tokio::{
 	sync::{oneshot, watch},
 	task::JoinHandle,
@@ -63,11 +65,19 @@ struct Watcher {
 }
 
 impl MailboxWatcher for Watcher {
+	#[expect(
+		clippy::too_many_lines,
+		reason = "Distinguish deliberate startup failure from an automatic retry"
+	)]
 	async fn attempt(&self, stopped: &mut oneshot::Receiver<()>, enabled: bool) -> Result<Attempt, Error> {
-		let host = self.mailbox.imap_host();
-		let settings = self.mailbox.imap_settings(&host);
-		match until_stopped(stopped, Session::connect(&settings)).await {
-			Some(Ok(session)) if self.connected(stopped, enabled).await? => Ok(self.monitor(session, stopped).await),
+		let replays = self.store.replay_wakeups();
+		match until_stopped(stopped, self.open()).await {
+			Some(Ok((session, mut snapshot))) => {
+				if !self.connected(stopped, enabled, &mut snapshot).await? {
+					return Ok(Attempt::Cancelled);
+				}
+				Ok(self.monitor(session, snapshot, replays, stopped).await)
+			}
 			Some(Err(failure)) if !enabled => {
 				self.failed_start(failure).await?;
 				Ok(Attempt::OpenFailed)
@@ -79,6 +89,13 @@ impl MailboxWatcher for Watcher {
 }
 
 impl Watcher {
+	async fn open(&self) -> Result<(Session, InboxSnapshot), Failure> {
+		let host = self.mailbox.imap_host();
+		let mut session = Session::connect(&self.mailbox.imap_settings(&host)).await?;
+		let snapshot = session.scan_inbox().await?;
+		Ok((session, snapshot))
+	}
+
 	async fn supervise(self, enabled: bool, stopped: oneshot::Receiver<()>) {
 		if reconnect::run(stopped, enabled, &self).await.is_err() {
 			eprintln!("Could not update IMAP connection state or processing history.");
@@ -86,32 +103,77 @@ impl Watcher {
 		}
 	}
 
-	async fn monitor(&self, session: Session, stopped: &mut oneshot::Receiver<()>) -> Attempt {
+	async fn monitor(
+		&self,
+		session: Session,
+		snapshot: InboxSnapshot,
+		replays: tokio::sync::broadcast::Receiver<String>,
+		stopped: &mut oneshot::Receiver<()>,
+	) -> Attempt {
 		let opened_at = Instant::now();
-		let Some(reason) = self.watch(session, stopped).await else {
-			return Attempt::Cancelled;
-		};
-		let interrupted_at = Instant::now();
-		if !self.persist_active_state(stopped, State::Reconnecting).await {
-			return Attempt::Cancelled;
-		}
-		Attempt::Interrupted {
-			reason,
-			opened_at,
-			interrupted_at,
+		match self.watch_session(session, snapshot, replays, stopped).await {
+			Some((reason, interrupted_at)) => Attempt::Interrupted {
+				reason,
+				opened_at,
+				interrupted_at,
+			},
+			None => Attempt::Cancelled,
 		}
 	}
 
-	async fn connected(&self, stopped: &mut oneshot::Receiver<()>, enabled: bool) -> Result<bool, Error> {
-		if enabled {
-			if !self.persist_active_state(stopped, State::Connected).await {
+	async fn watch_session(
+		&self,
+		session: Session,
+		snapshot: InboxSnapshot,
+		replays: tokio::sync::broadcast::Receiver<String>,
+		stopped: &mut oneshot::Receiver<()>,
+	) -> Option<(Interruption, Instant)> {
+		let (cancel_replay, replay_stopped) = oneshot::channel();
+		let (reason, ()) = tokio::join!(
+			async {
+				let reason = self.watch_arrivals(session, snapshot, stopped).await;
+				let _ = cancel_replay.send(());
+				let reason = reason?;
+				self.persist_active_state(stopped, State::Reconnecting)
+					.await
+					.then_some(reason)
+			},
+			self.watch_replays(replays, replay_stopped),
+		);
+		reason
+	}
+
+	#[expect(
+		clippy::too_many_lines,
+		reason = "Commit the catch-up bound before publishing readiness"
+	)]
+	async fn connected(
+		&self,
+		stopped: &mut oneshot::Receiver<()>,
+		enabled: bool,
+		snapshot: &mut InboxSnapshot,
+	) -> Result<bool, Error> {
+		let through_uid = snapshot.uids.last().copied().unwrap_or(0);
+		loop {
+			match self
+				.store
+				.begin_rule_save_catchup(&self.id, snapshot.uid_validity, through_uid)
+				.await
+			{
+				Ok(boundary) => {
+					snapshot
+						.uids
+						.truncate(snapshot.uids.partition_point(|uid| *uid <= boundary));
+					self.ready.send_replace(Readiness::Ready);
+					return Ok(true);
+				}
+				Err(error) if !enabled => return Err(error),
+				Err(_) => eprintln!("Could not record the inbox catch-up boundary. Retrying."),
+			}
+			if until_stopped(stopped, sleep(STORAGE_RETRY_DELAY)).await.is_none() {
 				return Ok(false);
 			}
-		} else {
-			self.store.set_state(&self.id, State::Connected, None).await?;
 		}
-		self.ready.send_replace(Readiness::Ready);
-		Ok(true)
 	}
 
 	async fn failed_start(&self, failure: Failure) -> Result<(), Error> {
@@ -130,29 +192,6 @@ impl Watcher {
 				return true;
 			}
 		}
-		false
-	}
-
-	async fn watch(&self, mut session: Session, stopped: &mut oneshot::Receiver<()>) -> Option<Interruption> {
-		while let Some(result) = until_stopped(stopped, session.scan_inbox()).await {
-			let Ok(snapshot) = result else {
-				return Some(Interruption::ContactLost);
-			};
-			if !self.record_history(snapshot).await {
-				return Some(Interruption::HistoryWriteFailed);
-			}
-			if until_stopped(stopped, session.wait_for_change()).await?.is_err() {
-				return Some(Interruption::ContactLost);
-			}
-		}
-		None
-	}
-
-	async fn record_history(&self, snapshot: InboxSnapshot) -> bool {
-		if self.store.record_processed(&self.id, snapshot).await.is_ok() {
-			return true;
-		}
-		eprintln!("Could not record IMAP processing history. Reopening INBOX to catch up.");
 		false
 	}
 }

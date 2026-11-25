@@ -3,6 +3,7 @@ use uuid::Uuid;
 
 use crate::{
 	Error,
+	model::State,
 	rules::{ReplayCapture, RuleSave, RuleSaveStatus, SavedRule},
 };
 
@@ -54,9 +55,30 @@ impl ConnectionStore {
 	}
 
 	/// Start the barrier before publishing readiness for a newly selected INBOX.
-	pub(crate) async fn begin_rule_save_catchup(&self, id: &str) -> Result<(), Error> {
+	#[expect(
+		clippy::too_many_lines,
+		reason = "Set the initial catch-up boundary and connection readiness atomically"
+	)]
+	pub(crate) async fn begin_rule_save_catchup(
+		&self,
+		id: &str,
+		uid_validity: u32,
+		through_uid: u32,
+	) -> Result<u32, Error> {
 		let id = id.to_owned();
-		self.run(move |database| set_barrier(database, &id, true)).await
+		self.run(move |database| {
+			database.query_row(
+				"UPDATE connections SET
+				 catchup_through_uid = CASE WHEN rule_save_barrier AND catchup_uid_validity = ?2
+				 THEN coalesce(catchup_through_uid, ?3) ELSE ?3 END,
+				 catchup_uid_validity = ?2, rule_save_barrier = 1,
+				 state = ?4, start_failure_code = NULL, start_failure_message = NULL
+				 WHERE id = ?1 RETURNING catchup_through_uid",
+				params![id, uid_validity, through_uid, State::Connected.code()],
+				|row| row.get(0),
+			)
+		})
+		.await
 	}
 
 	/// Drain submissions in order after the waiting inbox set is processed. Returning None releases the barrier.
@@ -71,9 +93,14 @@ impl ConnectionStore {
 		save_id: String,
 		replay: ReplayCapture,
 	) -> Result<(), Error> {
+		let wake = matches!(replay, ReplayCapture::Captured(Some(_))).then(|| id.to_owned());
 		let id = id.to_owned();
 		self.run(move |database| finish_queued_rule_save(database, &id, &save_id, replay))
-			.await
+			.await?;
+		if let Some(id) = wake {
+			let _ = self.replay_wakeup.send(id);
+		}
+		Ok(())
 	}
 }
 
@@ -148,7 +175,7 @@ fn next_queued_rule_save(database: &mut Connection, id: &str) -> rusqlite::Resul
 		)
 		.optional()?;
 	if next.is_none() {
-		set_barrier(&transaction, id, false)?;
+		clear_barrier(&transaction, id)?;
 	}
 	transaction.commit()?;
 	Ok(next)
@@ -215,10 +242,11 @@ fn barrier(database: &Connection, id: &str) -> rusqlite::Result<Option<bool>> {
 		.optional()
 }
 
-fn set_barrier(database: &Connection, id: &str, enabled: bool) -> rusqlite::Result<()> {
+fn clear_barrier(database: &Connection, id: &str) -> rusqlite::Result<()> {
 	database.execute(
-		"UPDATE connections SET rule_save_barrier = ?2 WHERE id = ?1",
-		params![id, enabled],
+		"UPDATE connections SET rule_save_barrier = 0, catchup_uid_validity = NULL, catchup_through_uid = NULL
+		 WHERE id = ?1",
+		[id],
 	)?;
 	Ok(())
 }
@@ -229,5 +257,5 @@ pub(in crate::store) fn reset_rule_save_barrier(database: &Connection, id: &str)
 		"UPDATE rule_saves SET submission = NULL, result = ?2 WHERE connection_id = ?1 AND submission IS NOT NULL",
 		params![id, encode(&result)?],
 	)?;
-	set_barrier(database, id, false)
+	clear_barrier(database, id)
 }

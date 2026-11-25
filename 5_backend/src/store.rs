@@ -1,3 +1,4 @@
+mod history;
 mod rule_repository;
 
 use std::{
@@ -9,11 +10,14 @@ use std::{
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, TransactionBehavior, params};
 use tokio::sync::broadcast;
 
-pub(crate) use self::rule_repository::{RuleStoreError, SubmittedRuleSave};
+pub(crate) use self::{
+	history::Outcome,
+	rule_repository::{RuleStoreError, SubmittedRuleSave},
+};
 
 use crate::{
 	Error,
-	imap::{self, InboxSnapshot, Security},
+	imap::{self, Security},
 	model::{ConnectionSettings, SavedConnection, StartFailure, State},
 };
 
@@ -23,6 +27,7 @@ const MIGRATIONS: &[&str] = &[
 	include_str!("../migrations/001_connections.sql"),
 	include_str!("../migrations/002_activity_and_history.sql"),
 	include_str!("../migrations/003_rules.sql"),
+	include_str!("../migrations/004_catchup_boundary.sql"),
 ];
 
 #[derive(Clone)]
@@ -116,14 +121,6 @@ impl ConnectionStore {
 		.await
 	}
 
-	pub(crate) async fn record_processed(&self, id: &str, snapshot: InboxSnapshot) -> Result<(), Error> {
-		if snapshot.uids.is_empty() {
-			return Ok(());
-		}
-		let id = id.to_owned();
-		self.run(move |database| insert_history(database, &id, snapshot)).await
-	}
-
 	async fn run<T: Send + 'static>(
 		&self,
 		operation: impl FnOnce(&mut Connection) -> rusqlite::Result<T> + Send + 'static,
@@ -195,14 +192,24 @@ fn write_settings(database: &Connection, id: &str, settings: &ConnectionSettings
 	)
 }
 
+#[expect(
+	clippy::too_many_lines,
+	reason = "Invalidate replay capture and replace mailbox settings atomically"
+)]
 fn update_settings(
-	database: &Connection,
+	database: &mut Connection,
 	id: &str,
 	settings: &ConnectionSettings,
 	restart: bool,
 ) -> rusqlite::Result<()> {
+	let transaction = database.transaction()?;
+	let sql = format!("SELECT {SUMMARY_FIELDS}, password FROM connections WHERE id = ?1");
+	let (old, _) = transaction.query_row(&sql, [id], read_settings)?;
+	if !old.mailbox.same_target(&settings.mailbox) {
+		replace_replay_mailbox(&transaction, id)?;
+	}
 	settings_statement(
-		database,
+		&transaction,
 		"UPDATE connections SET display_name = ?2, server_address = ?3, port = ?4, security = ?5,
 		 username = ?6, password = ?7, state = coalesce(?8, state),
 		 start_failure_code = CASE WHEN ?8 IS NULL THEN start_failure_code END,
@@ -211,7 +218,18 @@ fn update_settings(
 		id,
 		settings,
 		restart.then_some(State::Starting.code()),
-	)
+	)?;
+	transaction.commit()
+}
+
+fn replace_replay_mailbox(database: &Connection, id: &str) -> rusqlite::Result<()> {
+	database.execute(
+		"UPDATE connections SET mailbox_revision = mailbox_revision + 1, catchup_uid_validity = NULL,
+		 catchup_through_uid = NULL WHERE id = ?1",
+		[id],
+	)?;
+	database.execute("DELETE FROM rule_replays WHERE connection_id = ?1", [id])?;
+	Ok(())
 }
 
 fn settings_statement(
@@ -234,21 +252,6 @@ fn settings_statement(
 		state,
 	];
 	database.execute(sql, parameters).map(drop)
-}
-
-fn insert_history(database: &mut Connection, id: &str, snapshot: InboxSnapshot) -> rusqlite::Result<()> {
-	let transaction = database.transaction()?;
-	{
-		let mut insert = transaction.prepare(
-			"INSERT INTO processing_history (connection_id, mailbox, uid_validity, uid, outcome)
-			 VALUES (?1, ?2, ?3, ?4, 'processed')
-			 ON CONFLICT (connection_id, mailbox, uid_validity, uid) DO NOTHING",
-		)?;
-		for uid in snapshot.uids {
-			insert.execute(params![id, imap::INBOX, snapshot.uid_validity, uid])?;
-		}
-	}
-	transaction.commit()
 }
 
 fn migrate(database: &mut Connection) -> Result<(), Error> {

@@ -67,6 +67,14 @@ impl DraftCredentials {
 }
 
 impl MailboxSettings {
+	pub(crate) fn same_target(&self, other: &Self) -> bool {
+		self.imap_host() == other.imap_host()
+			&& self.port == other.port
+			&& self.security == other.security
+			&& self.credentials.as_ref().map(|credentials| &credentials.username)
+				== other.credentials.as_ref().map(|credentials| &credentials.username)
+	}
+
 	pub(crate) fn password(&self) -> Option<&str> {
 		self.credentials
 			.as_ref()

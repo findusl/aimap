@@ -3,7 +3,6 @@ use serde::{Deserialize, Serialize};
 use crate::{
 	Error,
 	imap::{self, InboxSnapshot},
-	model::MailboxSettings,
 	store::ConnectionStore,
 };
 
@@ -136,31 +135,18 @@ impl RuleSaveStatus {
 
 pub(crate) enum ReplayCapture {
 	Needed,
-	Captured(Option<InboxSnapshot>),
+	Captured(Option<(i64, InboxSnapshot)>),
 }
 
-#[expect(
-	clippy::too_many_lines,
-	reason = "Keep history selection, mailbox identity, and the replay snapshot together"
-)]
-pub(crate) async fn capture_rule_replay(
-	store: &ConnectionStore,
-	id: &str,
-	mailbox: &MailboxSettings,
-) -> Result<ReplayCapture, Error> {
+pub(crate) async fn capture_rule_replay(store: &ConnectionStore, id: &str) -> Result<ReplayCapture, Error> {
 	// Take the history cut first, so an ordinary decision pending at save time cannot enter this replay.
-	let processed = store.processed_inbox_keys(id).await?;
-	if processed.is_empty() {
+	let basis = store.replay_basis(id).await?;
+	if basis.processed.is_empty() {
 		return Ok(ReplayCapture::Captured(None));
 	}
-	let mut snapshot = match imap::inbox_snapshot(&mailbox.imap_settings(&mailbox.imap_host())).await {
-		Ok(snapshot) => snapshot,
-		Err(failure) => {
-			eprintln!("Could not identify previously processed inbox mail for a rule save ({id}): {failure}");
-			return Ok(ReplayCapture::Captured(None));
-		}
-	};
+	let mailbox = basis.mailbox;
+	let mut snapshot = imap::inbox_snapshot(&mailbox.imap_settings(&mailbox.imap_host())).await?;
 	let validity = snapshot.uid_validity;
-	snapshot.uids.retain(|uid| processed.contains(&(validity, *uid)));
-	Ok(ReplayCapture::Captured(Some(snapshot)))
+	snapshot.uids.retain(|uid| basis.processed.contains(&(validity, *uid)));
+	Ok(ReplayCapture::Captured(Some((basis.mailbox_revision, snapshot))))
 }

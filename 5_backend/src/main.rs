@@ -2,6 +2,7 @@ mod http;
 mod imap;
 mod model;
 mod rules;
+mod sorting;
 mod store;
 mod supervisor;
 
