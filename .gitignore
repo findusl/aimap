@@ -1,1 +1,4 @@
 .idea/
+
+# Agent scratch space for intermediate plans and implementation artifacts.
+/.local/
