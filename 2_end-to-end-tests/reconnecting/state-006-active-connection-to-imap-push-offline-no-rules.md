@@ -7,8 +7,8 @@
 
 **Use case** — [UC 150 — An active connection loses contact with its server](../../1_features/uc-150-start-or-stop-imap-connection.md#an-active-connection-loses-contact-with-its-server).
 
-1. Bring the same server back online at its original address and port.
-2. Without any user action in AIMAP, verify that the server sees AIMAP reconnect. The same entry in **Connections** changes from reconnecting to **Connected**, reaching [State 002 — Active connection to IMAP_PUSH (online), no rules](../connected/state-002-active-connection-to-imap-push-online-no-rules.md).
+1. Confirm that **Connections** shows **Reconnecting** and that the fixture reports the previous mailbox session has ended. Bring the same server back online at its original address and port as soon as both are observed.
+2. Without taking any action in AIMAP, verify that the server sees AIMAP watching the inbox on a new session and that the same entry in **Connections** changes to **Connected**. Verify [State 002 — Active connection to IMAP_PUSH (online), no rules](../connected/state-002-active-connection-to-imap-push-online-no-rules.md).
 
 ## TC 006-02 — Stop retrying before the server returns
 

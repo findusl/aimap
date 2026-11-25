@@ -299,9 +299,17 @@ test('TC 005-04 — A failed connection waits for manual Start when its server r
 });
 
 test('TC 006-01 — Active connection reconnects when its server returns', async ({ scenario }) => {
+  // Allow time for both the overview and inbox watcher to recover during a diagnostic run.
+  const recoveryTimeout = 120_000;
+  test.setTimeout(test.info().timeout + recoveryTimeout);
   const saved = await reconnecting(scenario);
   await saved.mailbox.setOnline(true);
-  await expectActiveWithoutRules(scenario, saved);
+  await expect(async () => {
+    await scenario.expectState(saved, 'Connected');
+    expect(await saved.mailbox.watchers(), 'AIMAP is watching the restored inbox').toBeGreaterThan(0);
+  }).toPass({ timeout: recoveryTimeout });
+  await scenario.expectCount(1);
+  await scenario.expectNoRules(saved.name);
 });
 
 test('TC 006-02 — A manual Stop during an outage prevents reconnection', async ({ scenario }) => {
