@@ -12,7 +12,7 @@ Run one AIMAP process per database. Protect the database directory and backups w
 
 ## Backend integration test
 
-Run from the repository root. The test starts the backend and the IMAP fixture on loopback with a temporary database.
+Run from the repository root. The integration test for [BT 001](../2_backend-tests/bt-001-processing-history-write-recovery.md) starts the backend and the IMAP fixture on loopback with a temporary database.
 
 ```sh
 cargo build --locked --manifest-path 5_backend/Cargo.toml --target-dir 5_backend/target

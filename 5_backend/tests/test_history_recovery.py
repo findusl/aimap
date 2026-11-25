@@ -1,3 +1,5 @@
+"""Verifies BT 001 in 2_backend-tests/bt-001-processing-history-write-recovery.md."""
+
 import json
 import os
 from pathlib import Path
@@ -37,11 +39,11 @@ def stop_backend(backend):
 class HistoryRecoveryTest(unittest.TestCase):
     def start_backend(self, directory):
         path = directory / 'aimap.sqlite3'
-        output = directory / 'startup.log'
+        output = directory / 'backend.log'
         binary = ROOT / '5_backend/target/debug' / ('aimap.exe' if os.name == 'nt' else 'aimap')
         env = {**os.environ, 'AIMAP_BIND': '127.0.0.1:0', 'AIMAP_DB_PATH': str(path)}
         with output.open('w') as log:
-            backend = subprocess.Popen([binary], env=env, stdout=log)
+            backend = subprocess.Popen([binary], env=env, stdout=log, stderr=subprocess.STDOUT)
         self.addCleanup(stop_backend, backend)
 
         def address():
@@ -50,14 +52,14 @@ class HistoryRecoveryTest(unittest.TestCase):
             lines = output.read_text().splitlines()
             return next((line.removeprefix(prefix) for line in lines if line.startswith(prefix)), '')
 
-        return path, wait_for('the backend address', address)
+        return path, wait_for('the backend address', address), output
 
     def test_watcher_recovers_after_history_insert_fails(self):
         scratch = tempfile.TemporaryDirectory(prefix='aimap-history-test-')
         self.addCleanup(scratch.cleanup)
         mailbox = Fixture()
         self.addCleanup(mailbox.close)
-        path, address = self.start_backend(Path(scratch.name))
+        path, address, output = self.start_backend(Path(scratch.name))
         data = dict(
             displayName='History recovery', serverAddress='127.0.0.1', port=mailbox.port,
             security='unencrypted', useLogin=True, username=USERNAME, password=PASSWORD,
@@ -85,13 +87,15 @@ class HistoryRecoveryTest(unittest.TestCase):
 
         deliver('before-failure')
         wait_for('the first processed message', lambda: history() == [(1, 'processed')])
+        history_error = 'Could not record IMAP processing history.'
+        self.assertNotIn(history_error, output.read_text())
         with database:
             database.execute('''
                 CREATE TRIGGER reject_history BEFORE INSERT ON processing_history WHEN NEW.uid = 2
                 BEGIN SELECT RAISE(ABORT, 'test history failure'); END
             ''')
         deliver('during-failure')
-        wait_for('the failed write to close the watcher', lambda: mailbox.request('counters')['sessions'] == 0)
+        wait_for('the backend to report a failed history write', lambda: history_error in output.read_text())
         self.assertEqual(history(), [(1, 'processed')])
 
         with database:

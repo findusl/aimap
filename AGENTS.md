@@ -4,6 +4,7 @@ Use the written specification as the source of truth. AI agents implement the sp
 
 - `1_features/` defines how the system behaves through use cases. Use the [write-use-cases skill](.agents/skills/write-use-cases/SKILL.md) when writing or editing them.
 - `2_end-to-end-tests/` holds [end-to-end test specifications](2_end-to-end-tests/AGENTS.md). Define the outcomes to verify for each use case before specifying the interfaces needed to exercise and observe them.
+- `2_backend-tests/` holds [backend test specifications](2_backend-tests/AGENTS.md) for behavior best exercised or observed at the backend.
 - `3_web_interface/` defines browser views, available actions, observable outcomes, and explicit presentation requirements. Start with the [UI contract](3_web_interface/ui-contract.md).
 - [OpenAPI](3_openapi/openapi.yaml) defines the HTTP contract between the frontend and backend.
 - `4_technical-tweaks/` defines implementation constraints and adjustments where specified. Its scope is limited to implementation. Feature behavior and interface requirements are governed by their respective specifications.
