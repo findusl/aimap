@@ -262,6 +262,11 @@
               data-rule-error="/applyToExistingInboxMail" hidden></p>
           </div>
         </fieldset>
+        <p class="notice" role="status" data-regex-validation-status hidden>Checking regular expressions…</p>
+        <div class="notice error" data-regex-validation-failure hidden>
+          <p role="alert">Could not check regular expressions.</p>
+          <button type="button">Retry regex validation</button>
+        </div>
         <p class="notice" role="status" data-rule-save-status hidden></p>
         <p class="notice error" role="alert" aria-label="Rule save error" data-rule-save-error hidden></p>
         <div class="actions">

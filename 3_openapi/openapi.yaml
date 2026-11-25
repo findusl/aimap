@@ -94,6 +94,25 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/InvalidInput' }
 
+  /rule-regex-validation:
+    post:
+      operationId: validateRuleRegex
+      summary: Check a regular expression in a rule draft (UC 200, UC 220)
+      description: Checks the submitted value with the same regex compiler used when saving a rule. Validation is read-only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [value]
+              properties:
+                value: { type: string, minLength: 1 }
+      responses:
+        '204': { description: The value is accepted by the rule regex compiler. }
+        '422': { $ref: '#/components/responses/InvalidInput' }
+
   /connections/{connectionId}/folders:
     parameters:
       - { $ref: '#/components/parameters/ConnectionId' }
@@ -458,7 +477,10 @@ components:
             kind: { const: text }
             field: { enum: [senderName, senderAddress, subject] }
             comparison: { enum: [contains, startsWith, endsWith, matchesRegex] }
-            value: { type: string, minLength: 1, description: For matchesRegex this must be a valid regular expression. }
+            value:
+              type: string
+              minLength: 1
+              description: For matchesRegex this value must be accepted by validateRuleRegex.
         - required: [question, minimumConfidencePercent]
           properties:
             kind: { const: trueOrFalse }

@@ -1,6 +1,7 @@
 import { ApiError, connectionPath, errorMessage, request, rulePath } from './api.js';
 import { activateFolderPicker } from './folder-picker.js';
 import { activateRuleConditions, serializeConditions, validateConditions } from './rule-conditions.js';
+import { activateRegexValidation } from './rule-regex-validation.js';
 
 const folderPath = '/rule/actions/moveToFolder';
 const queuePollDelay = 500;
@@ -27,12 +28,15 @@ export function activateRuleEditor(form, { connectionId, saved, maximumPosition,
   const conditionsContainer = form.querySelector('[data-rule-conditions]');
   const folderContainer = form.querySelector('[data-folder-field]');
   const save = form.querySelector('[type="submit"]');
+  const regexStatus = form.querySelector('[data-regex-validation-status]');
+  const regexFailure = form.querySelector('[data-regex-validation-failure]');
   const saveStatus = form.querySelector('[data-rule-save-status]');
   const requestError = form.querySelector('[data-rule-save-error]');
   const { title, position, match, continueAfterMatch, move, markAsRead, applyToExistingInboxMail } = form.elements;
   const rule = saved?.rule;
   const conditions = rule?.conditions ?? [];
   const serverErrors = new Map();
+  const regexValidation = activateRegexValidation(signal, renderValidation);
   let saving = false;
 
   title.value = rule?.title ?? '';
@@ -55,6 +59,7 @@ export function activateRuleEditor(form, { connectionId, saved, maximumPosition,
 
   function validate() {
     const problems = new Map();
+    const patterns = new Map();
     if (!title.value.trim()) problems.set('/rule/title', 'Enter a rule title.');
 
     const rank = position.valueAsNumber;
@@ -62,15 +67,16 @@ export function activateRuleEditor(form, { connectionId, saved, maximumPosition,
       const message = maximumPosition === 1 ? 'Enter 1.' : `Enter a whole number from 1 to ${maximumPosition}.`;
       problems.set('/rule/position', message);
     }
-    validateConditions(conditions, problems);
+    validateConditions(conditions, problems, patterns);
     if (!move.checked && !markAsRead.checked) problems.set('/rule/actions', 'Choose at least one action.');
     if (move.checked && !folder.value) problems.set(folderPath, folder.error || 'Select a destination folder.');
+    const regex = regexValidation.check(patterns, problems);
     for (const [path, message] of serverErrors) problems.set(path, message);
-    return problems;
+    return { problems, regex };
   }
 
   function renderValidation() {
-    const problems = validate();
+    const { problems, regex } = validate();
     const fields = new Map([...form.querySelectorAll('[data-rule-field]')].map((input) => [input.dataset.ruleField, input]));
     for (const alert of form.querySelectorAll('[data-rule-error]')) {
       const path = alert.dataset.ruleError;
@@ -92,9 +98,12 @@ export function activateRuleEditor(form, { connectionId, saved, maximumPosition,
       if (descriptions.size) input.setAttribute('aria-describedby', [...descriptions].join(' '));
       else input.removeAttribute('aria-describedby');
     }
+    regexStatus.hidden = !regex.pending;
+    regexFailure.hidden = !regex.failed;
     settings.disabled = saving;
-    save.disabled = saving || problems.size > 0;
-    return problems.size === 0;
+    const valid = !regex.pending && !regex.failed && problems.size === 0;
+    save.disabled = saving || !valid;
+    return valid;
   }
 
   function onChange(...paths) {
@@ -128,6 +137,8 @@ export function activateRuleEditor(form, { connectionId, saved, maximumPosition,
     requestError.textContent = errorMessage(error, 'Could not save the rule.');
     requestError.hidden = false;
   }
+
+  regexFailure.querySelector('button').addEventListener('click', regexValidation.retry);
 
   form.addEventListener('input', ({ target }) => {
     if (conditionsContainer.contains(target) || folderContainer.contains(target)) return;

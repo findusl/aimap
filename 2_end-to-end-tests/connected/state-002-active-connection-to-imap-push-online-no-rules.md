@@ -140,3 +140,11 @@ AIMAP has exactly one saved connection to [IMAP_PUSH](../../8_tooling/e2e/fixtur
 
 1. Add **Read AI receipts**, with **Mark as read** and stop after a match. Enter the selected incomplete condition. Verify the editor identifies the missing information and prevents saving.
 2. Complete the question “Which category fits?” with the options Receipt and Other, select Receipt and set its minimum confidence to 80%. Save, reopen and verify [State 018 — Active connection to IMAP_PUSH (online), one multiple choice AI rule](state-018-active-connection-to-imap-push-online-one-multiple-choice-ai-rule.md).
+
+## TC 002-19 — Check a regular expression before saving it
+
+**Use case** — [UC 200](../../1_features/uc-200-create-filtering-rule.md#the-rule-is-incomplete-or-invalid).
+
+1. Draft **File receipts** at position 1, matching **Subject** with the regular expression `^bill[0-9]+@shop[.]test$`. Choose Work/Receipts as the move destination and continue after a match. Verify that saving is available.
+2. Replace the pattern with `(?=bill)`. Saving becomes unavailable as soon as the value changes and stays unavailable. The editor identifies the invalid pattern before the user attempts to save.
+3. Replace the pattern with `^+bill[0-9]+@shop[.]test$` and keep the other settings. Saving stays unavailable while the editor checks the correction, then becomes available and the error clears. Save and verify confirmation. Reopen the details and verify the revised pattern in [State 013 — Active connection to IMAP_PUSH (online), one text move rule](state-013-active-connection-to-imap-push-online-one-text-move-rule.md).

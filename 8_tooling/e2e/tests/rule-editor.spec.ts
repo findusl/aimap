@@ -143,6 +143,55 @@ for (const missing of ['Question', 'Answer options', 'Option to check', 'Minimum
   });
 }
 
+test('TC 002-19 — Check a regular expression before saving it', async ({ scenario }) => {
+  const { ui } = await setup(scenario);
+  const corrected = '^+bill[0-9]+@shop[.]test$';
+  const draft = { ...fileReceipts, conditions: [text('Subject', 'Matches regex', '^bill[0-9]+@shop[.]test$')] };
+  await ui.begin(draft);
+  await expect(ui.saveButton).toBeEnabled();
+  const value = ui.condition('1').getByLabel('Value', { exact: true });
+
+  // The old values and final attribute reconstruct any intermediate Save state.
+  const saveStates = await ui.saveButton.evaluateHandle(button => {
+    const changes: MutationRecord[] = [];
+    const observer = new MutationObserver(records => changes.push(...records));
+    observer.observe(button, { attributeFilter: ['disabled'], attributeOldValue: true });
+    return {
+      finish() {
+        changes.push(...observer.takeRecords());
+        observer.disconnect();
+        return [...changes.map(record => record.oldValue), button.getAttribute('disabled')];
+      },
+    };
+  });
+  try {
+    await value.fill('(?=bill)');
+    expect(await ui.saveButton.isDisabled()).toBe(true);
+    await invalid(ui, 'Value');
+    const [initial, ...afterChange] = await saveStates.evaluate(states => states.finish());
+    expect(initial).toBeNull();
+    expect(afterChange).not.toContain(null);
+  } finally {
+    await saveStates.dispose();
+  }
+
+  const correction = await ui.saveButton.evaluateHandle(button => {
+    const state = { disabled: false };
+    button.closest('form')?.addEventListener('input', () => {
+      state.disabled = button.hasAttribute('disabled');
+    }, { once: true });
+    return state;
+  });
+  await value.fill(corrected);
+  expect(await correction.evaluate(state => state.disabled)).toBe(true);
+  await correction.dispose();
+  await expect(ui.editor.getByRole('alert', { name: 'Value error', exact: true })).toBeHidden();
+  await expect(ui.saveButton).toBeEnabled();
+  await ui.save('add');
+  await ui.expectOrder(fileReceipts.title);
+  await ui.expectDetails({ ...draft, conditions: [text('Subject', 'Matches regex', corrected)] });
+});
+
 async function secondConnection(scenario: ConnectionScenario) {
   await scenario.overview();
   const mailbox = await scenario.mailbox('IMAP_PUSH', { folders: [receipts, 'Work/OnlyHere'], serverAddress: process.env.AIMAP_IMAP_SECOND_HOST || 'localhost' });

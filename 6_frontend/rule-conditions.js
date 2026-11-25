@@ -34,29 +34,17 @@ function answerOptions(options) {
   return options.filter((option) => option.trim());
 }
 
-function canBeRegex(value) {
-  // The server makes the final check because its regex engine has additional syntax.
-  try {
-    new RegExp(value);
-    return true;
-  } catch {
-    const engineSpecific = /\(\?(?:[-imsRUux]|P?<)|\[[^\]]*(?:\[|&&|--|~~)|(?:[?*+]|\{\d+(?:,\d*)?\})[?*+{]/u;
-    const repeatedAssertion = /(?:\^|\$|\\[bB])(?:[?*+]|\{\d+(?:,\d*)?\})/u;
-    return engineSpecific.test(value) || repeatedAssertion.test(value);
-  }
-}
-
-export function validateConditions(conditions, problems, path = listPath) {
+export function validateConditions(conditions, problems, patterns, path = listPath) {
   if (!conditions.length) problems.set(path, 'Add at least one condition.');
 
   conditions.forEach((condition, index) => {
     const { kind, value, comparison, question, minimumConfidencePercent, options, checkedOption } = condition;
     const issue = (field, message) => problems.set(`${path}/${index}/${field}`, message);
     if (isGroup(kind)) {
-      validateConditions(condition.conditions, problems, `${path}/${index}/conditions`);
+      validateConditions(condition.conditions, problems, patterns, `${path}/${index}/conditions`);
     } else if (kind === 'text') {
       if (!value) issue('value', 'Enter a comparison value.');
-      else if (comparison === 'matchesRegex' && !canBeRegex(value)) issue('value', 'Enter a valid regular expression.');
+      else if (comparison === 'matchesRegex') patterns.set(`${path}/${index}/value`, value);
     } else {
       if (!question.trim()) issue('question', 'Enter a question.');
       const confidence = Number(minimumConfidencePercent);

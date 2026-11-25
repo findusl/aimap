@@ -44,6 +44,14 @@ pub(super) fn rule_position(payload: Payload) -> Result<usize, Issue> {
 	input.position()
 }
 
+pub(super) fn rule_regex(payload: Payload) -> Result<(), Issue> {
+	let Json(value) = payload.map_err(|_| Issue::new("", "Send a JSON object."))?;
+	let input = Input::new(&value, "")?;
+	input.allow(&["value"])?;
+	let value = input.nonempty("value", "Enter a comparison value.")?;
+	validate_regex(&input, &value)
+}
+
 fn rule_definition(input: &Input<'_>) -> Result<RuleDefinition, Issue> {
 	input.allow(RULE_FIELDS)?;
 	Ok(RuleDefinition {
@@ -97,8 +105,8 @@ fn text(input: &Input<'_>, negated: bool) -> Result<Condition, Issue> {
 	let field = input.field("field", "Choose a text field.")?;
 	let comparison = input.field("comparison", "Choose a text comparison.")?;
 	let value = input.nonempty("value", "Enter a comparison value.")?;
-	if matches!(comparison, Comparison::MatchesRegex) && Regex::new(&value).is_err() {
-		return Err(input.issue("value", "Enter a valid regular expression."));
+	if matches!(comparison, Comparison::MatchesRegex) {
+		validate_regex(input, &value)?;
 	}
 	Ok(Condition::Text {
 		negated,
@@ -106,6 +114,12 @@ fn text(input: &Input<'_>, negated: bool) -> Result<Condition, Issue> {
 		comparison,
 		value,
 	})
+}
+
+fn validate_regex(input: &Input<'_>, value: &str) -> Result<(), Issue> {
+	Regex::new(value)
+		.map(drop)
+		.map_err(|_| input.issue("value", "Enter a valid regular expression."))
 }
 
 fn true_or_false(input: &Input<'_>, negated: bool) -> Result<Condition, Issue> {

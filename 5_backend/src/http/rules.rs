@@ -23,12 +23,21 @@ use super::{
 
 pub(super) fn routes(store: ConnectionStore) -> Router {
 	Router::new()
+		.route("/rule-regex-validation", post(validate_regex))
 		.route("/connections/{id}/folders", get(suggest_folders))
 		.route("/connections/{id}/rules", get(list_rules).post(create_rule))
 		.route("/connections/{id}/rules/{rule_id}", post(edit_rule).delete(delete_rule))
 		.route("/connections/{id}/rules/{rule_id}/position", put(move_rule))
 		.route("/connections/{id}/rule-saves/{save_id}", get(rule_save_status))
 		.with_state(store)
+}
+
+async fn validate_regex(payload: Payload) -> Result<StatusCode, ApiError> {
+	tokio::task::spawn_blocking(move || input::rule_regex(payload))
+		.await
+		.map_err(|_| internal_error())?
+		.map_err(invalid_rule)?;
+	Ok(StatusCode::NO_CONTENT)
 }
 
 async fn list_rules(
