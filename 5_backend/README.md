@@ -10,9 +10,15 @@ From the repository root, run `cargo run --locked --manifest-path 5_backend/Carg
 
 Run one AIMAP process per database. Protect the database directory and backups with service-account-only access and place them on encrypted storage. AIMAP sets the database file mode to `0600` on Unix. The local web service is intended for a single operator.
 
-## Backend integration test
+## Backend tests
 
-Run from the repository root. The integration test for [BT 001](../2_backend-tests/bt-001-processing-history-write-recovery.md) starts the backend and the IMAP fixture on loopback with a temporary database.
+Run these commands from the repository root. The [BT 002](../2_backend-tests/bt-002-automatic-imap-reconnect-backoff.md) tests verify retry scheduling with a virtual clock.
+
+```sh
+cargo test --locked --manifest-path 5_backend/Cargo.toml supervisor::reconnect
+```
+
+The integration test for [BT 001](../2_backend-tests/bt-001-processing-history-write-recovery.md) starts the backend and the IMAP fixture on loopback with a temporary database.
 
 ```sh
 cargo build --locked --manifest-path 5_backend/Cargo.toml --target-dir 5_backend/target

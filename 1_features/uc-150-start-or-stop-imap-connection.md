@@ -18,6 +18,10 @@ On the first start, the service sorts every email already in the inbox. When it 
 
 If the user saves a new or edited rule during this catch-up, the service finishes processing the mail that was waiting for this connection before saving the rule.
 
+## Timing
+
+While the connection is reconnecting, the service starts the next automatic attempt within one minute after an attempt fails.
+
 ## Alternative flows
 
 ### The connection cannot start

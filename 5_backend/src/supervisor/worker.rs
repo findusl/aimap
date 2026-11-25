@@ -1,19 +1,17 @@
-use std::{future::Future, time::Duration};
-
 use tokio::{
 	sync::{oneshot, watch},
 	task::JoinHandle,
-	time::sleep,
+	time::{Instant, sleep},
 };
 
 use crate::{
 	Error,
-	imap::{Failure, InboxSnapshot, Session, Settings},
+	imap::{Failure, InboxSnapshot, Session},
 	model::{MailboxSettings, State},
 	store::ConnectionStore,
 };
 
-const RETRY_DELAY: Duration = Duration::from_millis(500);
+use super::reconnect::{self, Attempt, Interruption, MailboxWatcher, STORAGE_RETRY_DELAY, until_stopped};
 
 pub(super) struct Worker {
 	cancel: oneshot::Sender<()>,
@@ -35,10 +33,10 @@ impl Worker {
 		let watcher = Watcher {
 			store,
 			id,
-			stopped,
 			ready,
+			mailbox,
 		};
-		let task = tokio::spawn(watcher.supervise(mailbox, enabled));
+		let task = tokio::spawn(watcher.supervise(enabled, stopped));
 		Self {
 			cancel,
 			task,
@@ -60,72 +58,74 @@ impl Worker {
 struct Watcher {
 	store: ConnectionStore,
 	id: String,
-	stopped: oneshot::Receiver<()>,
 	ready: watch::Sender<Readiness>,
+	mailbox: MailboxSettings,
+}
+
+impl MailboxWatcher for Watcher {
+	async fn attempt(&self, stopped: &mut oneshot::Receiver<()>, enabled: bool) -> Result<Attempt, Error> {
+		let host = self.mailbox.imap_host();
+		let settings = self.mailbox.imap_settings(&host);
+		match until_stopped(stopped, Session::connect(&settings)).await {
+			Some(Ok(session)) if self.connected(stopped, enabled).await? => Ok(self.monitor(session, stopped).await),
+			Some(Err(failure)) if !enabled => {
+				self.failed_start(failure).await?;
+				Ok(Attempt::OpenFailed)
+			}
+			Some(Err(_)) => Ok(Attempt::OpenFailed),
+			_ => Ok(Attempt::Cancelled),
+		}
+	}
 }
 
 impl Watcher {
-	async fn supervise(mut self, mailbox: MailboxSettings, enabled: bool) {
-		if self.run(mailbox, enabled).await.is_err() {
+	async fn supervise(self, enabled: bool, stopped: oneshot::Receiver<()>) {
+		if reconnect::run(stopped, enabled, &self).await.is_err() {
 			eprintln!("Could not update IMAP connection state or processing history.");
 			self.ready.send_replace(Readiness::StorageFailed);
 		}
 	}
 
-	async fn run(&mut self, mailbox: MailboxSettings, mut enabled: bool) -> Result<(), Error> {
-		let host = mailbox.imap_host();
-		let settings = mailbox.imap_settings(&host);
-		while let Some(session) = self.open(&settings, enabled).await? {
-			enabled = true;
-			if !self.watch(session).await
-				|| !self.persist_active_state(State::Reconnecting).await
-				|| until_stopped(&mut self.stopped, sleep(RETRY_DELAY)).await.is_none()
-			{
-				break;
-			}
+	async fn monitor(&self, session: Session, stopped: &mut oneshot::Receiver<()>) -> Attempt {
+		let opened_at = Instant::now();
+		let Some(reason) = self.watch(session, stopped).await else {
+			return Attempt::Cancelled;
+		};
+		let interrupted_at = Instant::now();
+		if !self.persist_active_state(stopped, State::Reconnecting).await {
+			return Attempt::Cancelled;
 		}
-		Ok(())
+		Attempt::Interrupted {
+			reason,
+			opened_at,
+			interrupted_at,
+		}
 	}
 
-	async fn open(&mut self, settings: &Settings<'_>, enabled: bool) -> Result<Option<Session>, Error> {
-		while let Some(result) = until_stopped(&mut self.stopped, Session::connect(settings)).await {
-			match result {
-				Ok(session) => return self.connected(session, enabled).await,
-				Err(failure) if !enabled => return self.failed_start(failure).await,
-				Err(_) => {
-					if until_stopped(&mut self.stopped, sleep(RETRY_DELAY)).await.is_none() {
-						break;
-					}
-				}
-			}
-		}
-		Ok(None)
-	}
-
-	async fn connected(&mut self, session: Session, enabled: bool) -> Result<Option<Session>, Error> {
+	async fn connected(&self, stopped: &mut oneshot::Receiver<()>, enabled: bool) -> Result<bool, Error> {
 		if enabled {
-			if !self.persist_active_state(State::Connected).await {
-				return Ok(None);
+			if !self.persist_active_state(stopped, State::Connected).await {
+				return Ok(false);
 			}
 		} else {
 			self.store.set_state(&self.id, State::Connected, None).await?;
 		}
 		self.ready.send_replace(Readiness::Ready);
-		Ok(Some(session))
+		Ok(true)
 	}
 
-	async fn failed_start(&self, failure: Failure) -> Result<Option<Session>, Error> {
+	async fn failed_start(&self, failure: Failure) -> Result<(), Error> {
 		self.store.set_state(&self.id, State::Failed, Some(failure)).await?;
 		self.ready.send_replace(Readiness::Ready);
-		Ok(None)
+		Ok(())
 	}
 
-	async fn persist_active_state(&mut self, state: State) -> bool {
+	async fn persist_active_state(&self, stopped: &mut oneshot::Receiver<()>, state: State) -> bool {
 		if self.store.set_state(&self.id, state, None).await.is_ok() {
 			return true;
 		}
 		eprintln!("Could not update the active IMAP connection state. Retrying.");
-		while until_stopped(&mut self.stopped, sleep(RETRY_DELAY)).await.is_some() {
+		while until_stopped(stopped, sleep(STORAGE_RETRY_DELAY)).await.is_some() {
 			if self.store.set_state(&self.id, state, None).await.is_ok() {
 				return true;
 			}
@@ -133,21 +133,19 @@ impl Watcher {
 		false
 	}
 
-	/// Return true when the inbox needs to be reopened and false when explicitly cancelled.
-	async fn watch(&mut self, mut session: Session) -> bool {
-		while let Some(result) = until_stopped(&mut self.stopped, session.scan_inbox()).await {
+	async fn watch(&self, mut session: Session, stopped: &mut oneshot::Receiver<()>) -> Option<Interruption> {
+		while let Some(result) = until_stopped(stopped, session.scan_inbox()).await {
 			let Ok(snapshot) = result else {
-				return true;
+				return Some(Interruption::ContactLost);
 			};
 			if !self.record_history(snapshot).await {
-				return true;
+				return Some(Interruption::HistoryWriteFailed);
 			}
-			match until_stopped(&mut self.stopped, session.wait_for_change()).await {
-				Some(Ok(())) => {}
-				result => return result.is_some(),
+			if until_stopped(stopped, session.wait_for_change()).await?.is_err() {
+				return Some(Interruption::ContactLost);
 			}
 		}
-		false
+		None
 	}
 
 	async fn record_history(&self, snapshot: InboxSnapshot) -> bool {
@@ -156,13 +154,5 @@ impl Watcher {
 		}
 		eprintln!("Could not record IMAP processing history. Reopening INBOX to catch up.");
 		false
-	}
-}
-
-async fn until_stopped<T>(stopped: &mut oneshot::Receiver<()>, operation: impl Future<Output = T>) -> Option<T> {
-	tokio::select! {
-		biased;
-		_ = stopped => None,
-		result = operation => Some(result),
 	}
 }

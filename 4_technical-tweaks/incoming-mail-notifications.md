@@ -2,6 +2,21 @@
 
 For [UC 009 — Sort incoming email](../1_features/uc-009-sort-incoming-email.md#timing), select the standard IMAP mailbox `INBOX`. Use IMAP IDLE on the open connection to receive new-mail notifications. [Mailbox naming](https://www.rfc-editor.org/rfc/rfc9051.html#section-5.1) · [IDLE](https://www.rfc-editor.org/rfc/rfc9051.html#section-6.3.13)
 
+## Scheduling automatic reconnects
+
+For [UC 150 — An active connection loses contact with its server](../1_features/uc-150-start-or-stop-imap-connection.md#an-active-connection-loses-contact-with-its-server), track the retry sequence per connection. Begin with the first range below after the initial loss of contact. Advance one range each time an automatic attempt fails or a re-established session loses contact before it has been healthy for one continuous minute.
+
+| Wait | Delay in seconds |
+| --- | --- |
+| First | 1–2 |
+| Second | 2–4 |
+| Third | 4–8 |
+| Fourth | 8–16 |
+| Fifth | 16–32 |
+| Sixth and later | 30–60 |
+
+Draw a new delay on each wait. After a session has stayed healthy for one continuous minute, use the first range again on the next loss. Measure the delay from detection of the loss or the end of the failed attempt. **Stop** cancels a pending retry. A new explicit **Start** can attempt immediately. A failed initial start leaves the connection inactive.
+
 ## Recognizing messages after reconnecting
 
 For [resumed sorting](../1_features/uc-150-start-or-stop-imap-connection.md#mail-already-in-the-inbox), persist each outcome against the saved connection ID, mailbox, `UIDVALIDITY`, and message `UID`. A UID identifies a message across sessions while the mailbox's UIDVALIDITY stays the same. If that value changes, the server may reuse UID numbers, so an old outcome cannot be matched by UID alone. [IMAP message identifiers](https://www.rfc-editor.org/rfc/rfc9051.html#section-2.3.1.1)

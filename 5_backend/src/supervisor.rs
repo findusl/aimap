@@ -1,3 +1,4 @@
+mod reconnect;
 mod worker;
 
 use std::{collections::HashMap, future::Future, sync::Arc};
