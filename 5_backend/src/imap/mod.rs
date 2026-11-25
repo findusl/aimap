@@ -1,3 +1,5 @@
+mod folders;
+mod mailbox;
 mod protocol;
 mod tls;
 
@@ -15,6 +17,10 @@ use imap_next::{
 use tokio::time::{Instant, timeout, timeout_at};
 
 use self::protocol::Protocol;
+pub(crate) use self::{
+	folders::list_folders,
+	mailbox::{Mailbox, MessageLocation, MoveResult, inbox_snapshot},
+};
 
 pub(crate) const INBOX: &str = "INBOX";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
@@ -50,6 +56,10 @@ pub(crate) enum Failure {
 	NoNotifications,
 	InboxIdentity,
 	Scan,
+	FetchMessage,
+	MarkRead,
+	MoveMessage,
+	ListFolders,
 	Protocol,
 	LostContact,
 	Timeout,
@@ -65,6 +75,10 @@ impl Failure {
 		}
 	}
 
+	#[expect(
+		clippy::too_many_lines,
+		reason = "Keep the user-facing error message for each failure in one match"
+	)]
 	pub(crate) fn message(self) -> &'static str {
 		match self {
 			Self::Unreachable => "Could not reach the IMAP server.",
@@ -77,10 +91,21 @@ impl Failure {
 			}
 			Self::InboxIdentity => "Could not confirm the identity of the selected INBOX.",
 			Self::Scan => "Could not list the messages in INBOX.",
+			Self::FetchMessage => "Could not read the message from the IMAP server.",
+			Self::MarkRead => "Could not mark the message as read.",
+			Self::MoveMessage => "Could not move the message to the selected folder.",
+			Self::ListFolders => "Could not list the folders on the IMAP server.",
 			Self::Protocol => "The IMAP server sent an unexpected response.",
 			Self::LostContact => "The connection to the IMAP server was interrupted.",
 			Self::Timeout => "The IMAP server did not respond in time.",
 		}
+	}
+
+	pub(crate) fn connection_lost(self) -> bool {
+		matches!(
+			self,
+			Self::InboxIdentity | Self::Protocol | Self::LostContact | Self::Timeout
+		)
 	}
 }
 
@@ -167,24 +192,39 @@ impl Session {
 }
 
 fn has_idle(capability: &Capability<'_>) -> bool {
-	matches!(capability, Capability::Idle)
-		|| matches!(capability, Capability::Other(_)) && capability.to_string().eq_ignore_ascii_case("IMAP4rev2")
+	matches!(capability, Capability::Idle) || is_rev2(capability)
+}
+
+fn is_rev2(capability: &Capability<'_>) -> bool {
+	matches!(capability, Capability::Other(_)) && capability.to_string().eq_ignore_ascii_case("IMAP4rev2")
 }
 
 async fn select_inbox(protocol: &mut Protocol) -> Result<(), Failure> {
-	let mut uid_validity = None::<NonZeroU32>;
 	let select = CommandBody::select(INBOX).expect("INBOX is a valid mailbox name");
+	select_mailbox(protocol, select).await.map(drop)
+}
+
+async fn select_mailbox(protocol: &mut Protocol, select: CommandBody<'static>) -> Result<u32, Failure> {
+	protocol.clear_selection();
+	let mut uid_validity = None::<NonZeroU32>;
 	protocol
 		.command(select, Failure::Mailbox, |event| {
-			if let Event::StatusReceived { status } = event
-				&& let Some(Code::UidValidity(uid)) = status.code()
-			{
-				uid_validity = Some(*uid);
-			}
+			uid_validity = reported_uid_validity(event).or(uid_validity);
 		})
 		.await?;
-	protocol.uid_validity = Some(uid_validity.ok_or(Failure::InboxIdentity)?);
-	Ok(())
+	let uid_validity = uid_validity.ok_or(Failure::InboxIdentity)?;
+	protocol.uid_validity = Some(uid_validity);
+	Ok(uid_validity.get())
+}
+
+fn reported_uid_validity(event: Event) -> Option<NonZeroU32> {
+	if let Event::StatusReceived { status } = event
+		&& let Some(Code::UidValidity(uid)) = status.code()
+	{
+		Some(*uid)
+	} else {
+		None
+	}
 }
 
 async fn enter_idle(protocol: &mut Protocol) -> Result<Idle, Failure> {

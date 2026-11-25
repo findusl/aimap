@@ -1,0 +1,132 @@
+use std::{collections::BTreeMap, str};
+
+use imap_next::{
+	client::Event,
+	imap_types::{command::CommandBody, flag::FlagNameAttribute, mailbox::Mailbox, response::Data},
+};
+use tokio::time::timeout;
+
+use super::{CONNECT_TIMEOUT, Failure, INBOX, Protocol, Settings, is_rev2};
+
+const MODIFIED_BASE64: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+,";
+
+pub(crate) async fn list_folders(settings: &Settings<'_>) -> Result<Vec<String>, Failure> {
+	timeout(CONNECT_TIMEOUT, async {
+		let mut protocol = Protocol::connect(settings).await?;
+		let utf8 = protocol.capabilities().await?.iter().any(is_rev2);
+		Ok(list_mailboxes(&mut protocol, utf8).await?.into_keys().collect())
+	})
+	.await
+	.map_err(|_| Failure::Timeout)?
+}
+
+pub(super) async fn list_mailboxes(
+	protocol: &mut Protocol,
+	utf8: bool,
+) -> Result<BTreeMap<String, Mailbox<'static>>, Failure> {
+	let mut mailboxes = Vec::new();
+	let list = CommandBody::list("", "*").expect("valid LIST arguments");
+	protocol
+		.command(list, Failure::ListFolders, |event| {
+			mailboxes.extend(selectable_mailbox(event));
+		})
+		.await?;
+	folder_paths(mailboxes, utf8)
+}
+
+fn selectable_mailbox(event: Event) -> Option<Mailbox<'static>> {
+	let Event::DataReceived {
+		data: Data::List { items, mailbox, .. },
+	} = event
+	else {
+		return None;
+	};
+	let excluded = items.iter().any(|attribute| {
+		matches!(attribute, FlagNameAttribute::Noselect)
+			|| matches!(attribute, FlagNameAttribute::Extension(_))
+				&& attribute.to_string().eq_ignore_ascii_case("\\nonexistent")
+	});
+	(!excluded).then_some(mailbox)
+}
+
+fn folder_paths(mailboxes: Vec<Mailbox<'static>>, utf8: bool) -> Result<BTreeMap<String, Mailbox<'static>>, Failure> {
+	let mut folders = BTreeMap::new();
+	for mailbox in mailboxes {
+		let path = folder_path(&mailbox, utf8)?;
+		// A display name must resolve to exactly one wire name before using it in a command.
+		if folders
+			.insert(path, mailbox.clone())
+			.is_some_and(|previous| previous != mailbox)
+		{
+			return Err(Failure::ListFolders);
+		}
+	}
+	Ok(folders)
+}
+
+fn folder_path(mailbox: &Mailbox<'_>, utf8: bool) -> Result<String, Failure> {
+	let Mailbox::Other(name) = mailbox else {
+		return Ok(INBOX.to_owned());
+	};
+	let name = str::from_utf8(name.as_ref()).map_err(|_| Failure::ListFolders)?;
+	if utf8 {
+		Ok(name.to_owned())
+	} else {
+		Ok(decode_modified_utf7(name).unwrap_or_else(|| name.to_owned()))
+	}
+}
+
+fn decode_modified_utf7(name: &str) -> Option<String> {
+	let mut decoded = String::with_capacity(name.len());
+	let mut remaining = name;
+	while let Some((ascii, shifted)) = remaining.split_once('&') {
+		decoded.push_str(ascii);
+		let (encoded, suffix) = shifted.split_once('-')?;
+		if encoded.is_empty() {
+			decoded.push('&');
+		} else {
+			decoded.push_str(&decode_utf16(encoded)?);
+		}
+		remaining = suffix;
+	}
+	decoded.push_str(remaining);
+	Some(decoded)
+}
+
+#[expect(clippy::too_many_lines, reason = "Decode and validate a single modified UTF-7 shift")]
+fn decode_utf16(encoded: &str) -> Option<String> {
+	let mut accumulator = 0_u32;
+	let mut bits = 0;
+	let mut units = Vec::new();
+	for byte in encoded.bytes() {
+		let value = MODIFIED_BASE64.iter().position(|digit| *digit == byte)? as u32;
+		accumulator = (accumulator << 6) | value;
+		bits += 6;
+		if bits >= 16 {
+			bits -= 16;
+			units.push((accumulator >> bits) as u16);
+		}
+	}
+	if bits >= 6 || accumulator & ((1 << bits) - 1) != 0 {
+		return None;
+	}
+	let decoded = String::from_utf16(&units).ok()?;
+	if decoded.is_empty() || decoded.bytes().any(|byte| matches!(byte, b' '..=b'~')) {
+		return None;
+	}
+	Some(decoded)
+}
+
+#[cfg(test)]
+mod tests {
+	use super::decode_modified_utf7;
+
+	#[test]
+	fn decodes_folder_paths_with_ampersands_and_non_ascii_segments() {
+		assert_eq!(
+			decode_modified_utf7("Invoices &- Receipts/&U,BTFw-/&ZeVnLIqe-").as_deref(),
+			Some("Invoices & Receipts/台北/日本語")
+		);
+		assert_eq!(decode_modified_utf7("Family & Friends"), None);
+	}
+}

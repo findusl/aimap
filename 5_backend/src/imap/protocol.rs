@@ -68,7 +68,7 @@ impl Protocol {
 	fn new(wire: Wire) -> Self {
 		Self {
 			wire,
-			client: Client::new(Options::default()),
+			client: Client::new(client_options()),
 			sequence: 0,
 			exists: None,
 			inbox_changed: false,
@@ -92,7 +92,7 @@ impl Protocol {
 		let Wire::Plain(socket) = self.wire else {
 			return Err(Failure::Protocol);
 		};
-		let mut options = Options::default();
+		let mut options = client_options();
 		// Discard buffered plaintext and expect a response instead of a second greeting.
 		options.discard_greeting = true;
 		self.client = Client::new(options);
@@ -154,6 +154,12 @@ impl Protocol {
 		})
 		.await?;
 		Ok(result)
+	}
+
+	pub(super) fn clear_selection(&mut self) {
+		self.exists = None;
+		self.inbox_changed = false;
+		self.uid_validity = None;
 	}
 
 	pub(super) fn enqueue(&mut self, body: CommandBody<'static>) -> (Tag<'static>, CommandHandle) {
@@ -257,6 +263,13 @@ impl Protocol {
 		}
 		Ok(())
 	}
+}
+
+fn client_options() -> Options {
+	let mut options = Options::default();
+	// Make room for FETCH framing around a 100 MiB raw message.
+	options.max_response_size += 64 * 1024;
+	options
 }
 
 fn command_result(event: &Event, tag: &Tag<'_>, rejected: Failure) -> Option<Result<(), Failure>> {
