@@ -1,65 +1,22 @@
 """Verifies BT 001 in 2_backend-tests/bt-001-processing-history-write-recovery.md."""
 
 import json
-import os
 from pathlib import Path
 import sqlite3
-import subprocess
-import sys
 import tempfile
-import time
 import unittest
 from urllib.request import Request, urlopen
 
-
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / '8_tooling/e2e/fixtures/imap/tests'))
-from wire import Fixture, PASSWORD, USERNAME
-
-
-def wait_for(description, condition):
-    deadline = time.monotonic() + 5
-    while not (result := condition()):
-        if time.monotonic() >= deadline:
-            raise AssertionError(f'Timed out waiting for {description}')
-        time.sleep(0.025)
-    return result
-
-
-def stop_backend(backend):
-    if backend.poll() is None:
-        backend.terminate()
-        try:
-            backend.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            backend.kill()
-            backend.wait()
+from backend_support import Fixture, PASSWORD, USERNAME, start_backend, wait_for
 
 
 class HistoryRecoveryTest(unittest.TestCase):
-    def start_backend(self, directory):
-        path = directory / 'aimap.sqlite3'
-        output = directory / 'backend.log'
-        binary = ROOT / '5_backend/target/debug' / ('aimap.exe' if os.name == 'nt' else 'aimap')
-        env = {**os.environ, 'AIMAP_BIND': '127.0.0.1:0', 'AIMAP_DB_PATH': str(path)}
-        with output.open('w') as log:
-            backend = subprocess.Popen([binary], env=env, stdout=log, stderr=subprocess.STDOUT)
-        self.addCleanup(stop_backend, backend)
-
-        def address():
-            self.assertIsNone(backend.poll(), 'Backend exited during startup')
-            prefix = 'AIMAP listening on '
-            lines = output.read_text().splitlines()
-            return next((line.removeprefix(prefix) for line in lines if line.startswith(prefix)), '')
-
-        return path, wait_for('the backend address', address), output
-
     def test_watcher_recovers_after_history_insert_fails(self):
         scratch = tempfile.TemporaryDirectory(prefix='aimap-history-test-')
         self.addCleanup(scratch.cleanup)
         mailbox = Fixture()
         self.addCleanup(mailbox.close)
-        path, address, output = self.start_backend(Path(scratch.name))
+        path, address, output = start_backend(self, Path(scratch.name))
         data = dict(
             displayName='History recovery', serverAddress='127.0.0.1', port=mailbox.port,
             security='unencrypted', useLogin=True, username=USERNAME, password=PASSWORD,

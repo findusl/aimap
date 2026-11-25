@@ -4,6 +4,8 @@ AIMAP uses Mapika’s `decider-4b` revision `v2.1` through the TypeSafe-compatib
 
 Send the email as `state` and its questions in `questions`, keyed by caller-chosen IDs. A request can carry one or several questions. Match each answer to its request ID. For a true-or-false question, the `noul` answer gives the probability of true. For a `choice` question, the `probabilities` map gives the probability for the option selected in the rule. Compare that probability to the user's percentage as specified in [UC 200](../1_features/uc-200-create-filtering-rule.md#conditions). [System One request and response](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md#post-v1systemone-typesafe-compatible-system-one-api)
 
+Use decoded From, To, Cc, Date and Subject headers and the readable MIME body as the email state. Prefer the plain-text representation of a multipart alternative and convert HTML body parts to text when needed.
+
 ## Request timeout
 
-A decision request that times out follows the [AI failure flow](../1_features/uc-009-sort-incoming-email.md#the-ai-cannot-answer-a-required-question). The timeout duration and how to test expiry without waiting out the production interval are still open.
+Allow 30 seconds for the complete HTTP exchange, including the response body. `AIMAP_DECIDER_TIMEOUT_MS` can override this deadline with a positive number of milliseconds. [BT 003](../2_backend-tests/bt-003-ai-decision-timeout.md) uses a shorter deadline. A decision request that times out follows the [AI failure flow](../1_features/uc-009-sort-incoming-email.md#the-ai-cannot-answer-a-required-question).
