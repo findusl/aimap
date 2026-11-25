@@ -2,7 +2,105 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>AIMAP</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./app.js"></script>
   </head>
-  <body></body>
+  <body>
+    <header class="masthead">
+      <div class="page-width wordmark">AIMAP</div>
+    </header>
+    <main class="page-width" id="content"></main>
+
+    <template id="overview">
+      <section aria-labelledby="connections-heading">
+        <div class="page-heading">
+          <h1 id="connections-heading" tabindex="-1">Connections</h1>
+          <button type="button" class="primary" data-add>Add connection</button>
+        </div>
+        <p class="notice success" role="status" data-testid="connection-added" hidden>Connection added.</p>
+        <ul class="connection-list" role="list" aria-label="Saved connections" hidden></ul>
+        <p class="panel state-message" role="status" data-loading>Loading connections…</p>
+        <p class="panel state-message" role="status" data-testid="empty-connections" hidden>No saved connections.</p>
+        <div class="panel state-message" data-load-error hidden>
+          <p class="error" role="alert"></p>
+          <button type="button" data-retry>Try again</button>
+        </div>
+      </section>
+    </template>
+
+    <template id="add-connection">
+      <button type="button" class="back" data-back>Back to connections</button>
+      <div class="page-heading">
+        <h1 id="editor-heading" tabindex="-1">Add connection</h1>
+      </div>
+      <form class="panel editor" aria-labelledby="editor-heading" novalidate>
+        <fieldset class="settings" aria-label="Connection settings">
+          <label class="field" for="displayName">
+            Display name
+            <input id="displayName" name="displayName" type="text" required>
+          </label>
+          <p class="field-error" id="displayName-error" role="alert" aria-label="Display name error" hidden></p>
+
+          <label class="field" for="serverAddress">
+            Server address
+            <input id="serverAddress" name="serverAddress" type="text" autocapitalize="off" spellcheck="false" required>
+          </label>
+          <p class="field-error" id="serverAddress-error" role="alert" aria-label="Server address error" hidden></p>
+
+          <div class="endpoint">
+            <div>
+              <div class="field">
+                <label for="security">Connection security</label>
+                <select id="security" name="security">
+                  <option value="implicitTls">Implicit TLS</option>
+                  <option value="startTls">STARTTLS</option>
+                  <option value="unencrypted">Unencrypted</option>
+                </select>
+              </div>
+              <p class="field-error" id="security-error" role="alert" aria-label="Connection security error" hidden></p>
+            </div>
+            <div>
+              <label class="field" for="port">
+                Port
+                <input id="port" name="port" type="text" inputmode="numeric" value="993" required>
+              </label>
+              <p class="field-error" id="port-error" role="alert" aria-label="Port error" hidden></p>
+            </div>
+          </div>
+
+          <div class="login-settings">
+            <label class="checkbox" for="useLogin">
+              <input type="checkbox" id="useLogin" name="useLogin" checked>
+              Use login
+            </label>
+            <p class="field-error" id="useLogin-error" role="alert" aria-label="Use login error" hidden></p>
+            <div class="credentials" data-credentials>
+              <div>
+                <label class="field" for="username">
+                  Username
+                  <input id="username" name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false">
+                </label>
+                <p class="field-error" id="username-error" role="alert" aria-label="Username error" hidden></p>
+              </div>
+              <div>
+                <label class="field" for="password">
+                  Password
+                  <input id="password" name="password" type="password" autocomplete="new-password">
+                </label>
+                <p class="field-error" id="password-error" role="alert" aria-label="Password error" hidden></p>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+        <p class="notice" data-test-result role="status" hidden></p>
+        <p class="notice error" data-editor-error role="alert" hidden></p>
+        <div class="actions">
+          <button type="button" data-test disabled>Test connection</button>
+          <button type="submit" class="primary" disabled>Save</button>
+        </div>
+      </form>
+    </template>
+  </body>
 </html>
