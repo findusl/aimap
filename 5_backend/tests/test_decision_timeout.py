@@ -7,9 +7,9 @@ import sqlite3
 import subprocess
 import tempfile
 import unittest
-from urllib.request import Request, urlopen
+from urllib.request import urlopen
 
-from backend_support import Fixture, PASSWORD, ROOT, USERNAME, start_backend, wait_for
+from backend_support import Fixture, PASSWORD, ROOT, USERNAME, post_json, start_backend, wait_for
 
 
 class DeciderFixture(Fixture):
@@ -31,13 +31,6 @@ class DeciderFixture(Fixture):
             raise
         self.url = f'http://127.0.0.1:{port}/v1/systemone'
         self.next_id = 1
-
-
-def post_json(url, data):
-    return urlopen(
-        Request(url, data=json.dumps(data).encode(), headers={'Content-Type': 'application/json'}),
-        timeout=12,
-    )
 
 
 class DecisionTimeoutTest(unittest.TestCase):

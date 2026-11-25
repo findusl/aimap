@@ -12,8 +12,8 @@ use crate::{
 
 use super::ConnectionStore;
 
-pub(crate) use self::saves::SubmittedRuleSave;
 pub(super) use self::saves::reset_rule_save_barrier;
+pub(crate) use self::{replays::RuleReplay, saves::SubmittedRuleSave};
 
 type Query<T> = rusqlite::Result<Result<T, RuleStoreError>>;
 

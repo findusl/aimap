@@ -4,9 +4,10 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::{
 	Error,
-	imap::{INBOX, InboxSnapshot},
+	imap::{INBOX, InboxSnapshot, MessageLocation},
 	model::MailboxSettings,
 	rules::{Filter, ReplayCapture},
+	store::{Outcome, history::write_sorting_outcome},
 };
 
 use super::{ConnectionStore, decode, encode};
@@ -21,9 +22,9 @@ const ELIGIBLE_INBOX: &str = "
 	WHERE a.connection_id = ?1 AND a.mailbox = ?2 AND h.outcome = 'processed'";
 
 pub(crate) struct RuleReplay {
+	sequence: i64,
 	pub(crate) filter: Filter,
-	pub(crate) uid_validity: u32,
-	pub(crate) uid: u32,
+	pub(crate) location: MessageLocation,
 }
 
 pub(crate) struct ReplayBasis {
@@ -42,22 +43,23 @@ impl ConnectionStore {
 		self.replay_wakeup.subscribe()
 	}
 
-	pub(crate) async fn has_rule_replay(&self, id: &str) -> Result<bool, Error> {
+	pub(crate) async fn next_rule_replay(&self, id: &str) -> Result<Option<RuleReplay>, Error> {
 		let id = id.to_owned();
-		self.run(move |database| {
-			database.query_row(
-				"SELECT EXISTS(SELECT 1 FROM rule_replays WHERE connection_id = ?1)",
-				[id],
-				|row| row.get(0),
-			)
-		})
-		.await
+		self.run(move |database| next_candidate(database, &id)).await
 	}
 
-	/// Claim one candidate before any external effects so it can't be applied twice.
-	pub(crate) async fn take_rule_replay(&self, id: &str) -> Result<Option<RuleReplay>, Error> {
+	/// Retire a settled candidate or claim its upcoming action plan before any IMAP write.
+	pub(crate) async fn retire_rule_replay(
+		&self,
+		id: &str,
+		replay: &RuleReplay,
+		outcome: Outcome,
+	) -> Result<bool, Error> {
 		let id = id.to_owned();
-		self.run(move |database| take_rule_replay(database, &id)).await
+		let sequence = replay.sequence;
+		let location = replay.location.clone();
+		self.run(move |database| retire_candidate(database, &id, sequence, &location, outcome))
+			.await
 	}
 }
 
@@ -124,25 +126,39 @@ fn write_candidates(
 	Ok(())
 }
 
-fn take_rule_replay(database: &mut Connection, id: &str) -> rusqlite::Result<Option<RuleReplay>> {
+#[expect(
+	clippy::too_many_lines,
+	reason = "Retire a replay and persist a settled evaluation failure in one transaction"
+)]
+fn retire_candidate(
+	database: &mut Connection,
+	id: &str,
+	sequence: i64,
+	location: &MessageLocation,
+	outcome: Outcome,
+) -> rusqlite::Result<bool> {
 	let transaction = database.transaction()?;
-	let Some((sequence, candidate)) = next_candidate(&transaction, id)? else {
-		return Ok(None);
-	};
-	transaction.execute(
-		"DELETE FROM rule_replay_messages WHERE replay_sequence = ?1 AND uid = ?2",
-		params![sequence, candidate.uid],
-	)?;
+	let retired = transaction.execute(
+		"DELETE FROM rule_replay_messages WHERE replay_sequence = ?1 AND uid = ?2 AND EXISTS
+		 (SELECT 1 FROM rule_replays WHERE sequence = ?1 AND connection_id = ?3 AND uid_validity = ?4)",
+		params![sequence, location.uid, id, location.uid_validity],
+	)? == 1;
+	if !retired {
+		return Ok(false);
+	}
+	if outcome == Outcome::Failed {
+		write_sorting_outcome(&transaction, id, location, Vec::new(), outcome)?;
+	}
 	transaction.execute(
 		"DELETE FROM rule_replays WHERE sequence = ?1
 		 AND NOT EXISTS (SELECT 1 FROM rule_replay_messages WHERE replay_sequence = ?1)",
 		[sequence],
 	)?;
 	transaction.commit()?;
-	Ok(Some(candidate))
+	Ok(true)
 }
 
-fn next_candidate(database: &Connection, id: &str) -> rusqlite::Result<Option<(i64, RuleReplay)>> {
+fn next_candidate(database: &Connection, id: &str) -> rusqlite::Result<Option<RuleReplay>> {
 	database
 		.query_row(
 			"SELECT r.sequence, r.filter, r.uid_validity, m.uid
@@ -154,13 +170,10 @@ fn next_candidate(database: &Connection, id: &str) -> rusqlite::Result<Option<(i
 		.optional()
 }
 
-fn read_candidate(row: &Row<'_>) -> rusqlite::Result<(i64, RuleReplay)> {
-	Ok((
-		row.get(0)?,
-		RuleReplay {
-			filter: decode(row, 1)?,
-			uid_validity: row.get(2)?,
-			uid: row.get(3)?,
-		},
-	))
+fn read_candidate(row: &Row<'_>) -> rusqlite::Result<RuleReplay> {
+	Ok(RuleReplay {
+		sequence: row.get(0)?,
+		filter: decode(row, 1)?,
+		location: MessageLocation::inbox(row.get(2)?, row.get(3)?),
+	})
 }

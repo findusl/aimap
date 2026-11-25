@@ -19,19 +19,26 @@ pub(crate) async fn sort_message_with_moves(
 	on_move: impl FnMut(&MessageLocation),
 	on_actions: impl FnOnce(),
 ) -> Result<(), Error> {
+	let actions = evaluate_message(mailbox, location, filters).await?;
+	if !actions.is_empty() {
+		on_actions();
+		apply_actions(mailbox, location, &actions, on_move).await?;
+	}
+	Ok(())
+}
+
+pub(crate) async fn evaluate_message<'a>(
+	mailbox: &mut Mailbox,
+	location: &MessageLocation,
+	filters: &'a [Filter],
+) -> Result<Vec<&'a Actions>, Error> {
 	let mut evaluation = Evaluation {
 		mailbox,
 		location,
 		headers: None,
 		state: None,
 	};
-	if let Some(actions) = evaluation.matching_actions(filters).await?
-		&& !actions.is_empty()
-	{
-		on_actions();
-		apply_actions(mailbox, location, &actions, on_move).await?;
-	}
-	Ok(())
+	Ok(evaluation.matching_actions(filters).await?.unwrap_or_default())
 }
 
 struct Evaluation<'a> {
@@ -171,7 +178,7 @@ fn ordered_actions<'a>(actions: &[&'a Actions]) -> impl Iterator<Item = Action<'
 	clippy::too_many_lines,
 	reason = "Preserve action order while tracking the message across folders"
 )]
-async fn apply_actions(
+pub(crate) async fn apply_actions(
 	mailbox: &mut Mailbox,
 	location: &MessageLocation,
 	actions: &[&Actions],

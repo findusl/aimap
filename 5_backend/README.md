@@ -20,7 +20,7 @@ Run these commands from the repository root. The Rust tests cover retry scheduli
 cargo test --locked --manifest-path 5_backend/Cargo.toml
 ```
 
-The integration tests for [BT 001](../2_backend-tests/bt-001-processing-history-write-recovery.md) and [BT 003](../2_backend-tests/bt-003-ai-decision-timeout.md) start the backend and external fixtures on loopback with temporary databases.
+The integration tests for [BT 001](../2_backend-tests/bt-001-processing-history-write-recovery.md), [BT 003](../2_backend-tests/bt-003-ai-decision-timeout.md), and [BT 006](../2_backend-tests/bt-006-imap-evaluation-recovery.md) start the backend and external fixtures on loopback with temporary databases.
 
 ```sh
 cargo build --locked --manifest-path 5_backend/Cargo.toml --target-dir 5_backend/target

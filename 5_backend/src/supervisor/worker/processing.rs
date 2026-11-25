@@ -15,9 +15,9 @@ use crate::{
 	Error,
 	imap::{Failure, INBOX, InboxSnapshot, Mailbox, MessageLocation, Session},
 	model::State,
-	rules::{Filter, ReplayCapture, capture_rule_replay},
-	sorting::sort_message_with_moves,
-	store::Outcome,
+	rules::{Actions, Filter, ReplayCapture, capture_rule_replay},
+	sorting::{apply_actions, evaluate_message, sort_message_with_moves},
+	store::{Outcome, RuleReplay},
 };
 
 use super::{Interruption, STORAGE_RETRY_DELAY, Watcher, until_stopped};
@@ -197,37 +197,81 @@ impl Watcher {
 		}
 	}
 
-	#[expect(
-		clippy::too_many_lines,
-		reason = "Connect before claiming a replay and settle each claimed candidate"
-	)]
 	async fn process_replays(&self, stopped: &mut oneshot::Receiver<()>) -> Result<(), Halt> {
 		let mut mailbox = None;
-		while Halt::storage(self.store.has_rule_replay(&self.id).await)? {
-			// Establish contact before claiming a candidate. A failed connect has no message-level result.
+		while let Some(replay) = Halt::storage(self.store.next_rule_replay(&self.id).await)? {
 			let command_session = self.command_session(&mut mailbox, stopped).await?;
-			let Some(replay) = Halt::storage(self.store.take_rule_replay(&self.id).await)? else {
-				break;
-			};
-			let location = MessageLocation::inbox(replay.uid_validity, replay.uid);
-			let sorted = self
-				.sort(
-					command_session,
-					location,
-					slice::from_ref(&replay.filter),
-					None,
-					stopped,
-				)
-				.await?;
-			// A replay already has a processed outcome. Only a failure changes it.
-			if sorted.outcome == Outcome::Failed {
-				self.persist_sorting(&sorted, stopped).await?;
-			}
-			if let Some(halt) = sorted.interruption {
-				return Err(halt);
-			}
+			self.process_replay(command_session, &replay, stopped).await?;
 		}
 		Ok(())
+	}
+
+	async fn process_replay(
+		&self,
+		mailbox: &mut Mailbox,
+		replay: &RuleReplay,
+		stopped: &mut oneshot::Receiver<()>,
+	) -> Result<(), Halt> {
+		let evaluation = evaluate_message(mailbox, &replay.location, slice::from_ref(&replay.filter));
+		// Evaluation can be abandoned safely. Keep its candidate durable until it settles.
+		match until_stopped(stopped, evaluation).await.ok_or(Halt::Cancelled)? {
+			Ok(actions) if !actions.is_empty() => self.apply_replay_actions(mailbox, replay, &actions, stopped).await,
+			Err(error) if evaluation_interrupted(&error) => Err(Halt::interrupted(Interruption::ContactLost)),
+			result => self.finish_replay_evaluation(replay, result.map(drop), stopped).await,
+		}
+	}
+
+	async fn finish_replay_evaluation(
+		&self,
+		replay: &RuleReplay,
+		result: Result<(), Error>,
+		stopped: &mut oneshot::Receiver<()>,
+	) -> Result<(), Halt> {
+		let (outcome, interruption) = self.sorting_outcome(&replay.location, result, None);
+		retry_outcome_write(
+			|| self.store.retire_rule_replay(&self.id, replay, outcome),
+			stopped,
+			false,
+		)
+		.await?;
+		interruption.map_or(Ok(()), Err)
+	}
+
+	#[expect(
+		clippy::too_many_lines,
+		reason = "Retire the candidate before its action plan and settle any failure"
+	)]
+	async fn apply_replay_actions(
+		&self,
+		mailbox: &mut Mailbox,
+		replay: &RuleReplay,
+		actions: &[&Actions],
+		stopped: &mut oneshot::Receiver<()>,
+	) -> Result<(), Halt> {
+		check_stopped(stopped)?;
+		// Once claimed, finish the plan on a clean stop. After a crash its effects may be ambiguous.
+		let claimed = Halt::storage(
+			self.store
+				.retire_rule_replay(&self.id, replay, Outcome::Processed)
+				.await,
+		)?;
+		if !claimed {
+			return Ok(());
+		}
+		let operation = apply_actions(mailbox, &replay.location, actions, |_| {});
+		let (result, interruption) = self.await_sorting(operation, || true, None, stopped).await?;
+		let (outcome, interruption) = self.sorting_outcome(&replay.location, result, interruption);
+		if outcome == Outcome::Failed {
+			let sorted = SortedMessage {
+				location: replay.location.clone(),
+				aliases: Vec::new(),
+				outcome,
+				interruption,
+			};
+			self.persist_sorting(&sorted, stopped).await?;
+			return sorted.interruption.map_or(Ok(()), Err);
+		}
+		interruption.map_or(Ok(()), Err)
 	}
 
 	async fn command_session<'a>(
@@ -235,9 +279,7 @@ impl Watcher {
 		mailbox: &'a mut Option<Mailbox>,
 		stopped: &mut oneshot::Receiver<()>,
 	) -> Result<&'a mut Mailbox, Halt> {
-		if !matches!(stopped.try_recv(), Err(oneshot::error::TryRecvError::Empty)) {
-			return Err(Halt::Cancelled);
-		}
+		check_stopped(stopped)?;
 		match mailbox {
 			Some(session) => Ok(session),
 			None => Ok(mailbox.insert(self.open_command_session(stopped).await?)),
@@ -283,8 +325,11 @@ impl Watcher {
 			|| actions_started.store(true, Ordering::Relaxed),
 		);
 		let (result, interruption) = self
-			.await_sorting(operation, &actions_started, watcher, stopped)
+			.await_sorting(operation, || actions_started.load(Ordering::Relaxed), watcher, stopped)
 			.await?;
+		if !actions_started.load(Ordering::Relaxed) && result.as_ref().is_err_and(evaluation_interrupted) {
+			return Err(Halt::interrupted(Interruption::ContactLost));
+		}
 		let (outcome, interruption) = self.sorting_outcome(&location, result, interruption);
 		Ok(SortedMessage {
 			location,
@@ -301,7 +346,7 @@ impl Watcher {
 	async fn await_sorting(
 		&self,
 		operation: impl Future<Output = Result<(), Error>>,
-		actions_started: &AtomicBool,
+		actions_started: impl FnOnce() -> bool,
 		watcher: Option<&mut Session>,
 		stopped: &mut oneshot::Receiver<()>,
 	) -> Result<(Result<(), Error>, Option<Halt>), Halt> {
@@ -312,7 +357,7 @@ impl Watcher {
 			() = watch_contact(watcher) => Halt::interrupted(Interruption::ContactLost),
 			result = &mut operation => return Ok((result, None)),
 		};
-		if !actions_started.load(Ordering::Relaxed) {
+		if !actions_started() {
 			return Err(interrupted);
 		}
 		if matches!(interrupted, Halt::Interrupted(..)) {
@@ -343,33 +388,54 @@ impl Watcher {
 		(Outcome::Failed, interruption)
 	}
 
-	#[expect(
-		clippy::too_many_lines,
-		reason = "Retry the completed outcome until storage recovers or the worker stops"
-	)]
 	async fn persist_sorting(&self, sorted: &SortedMessage, stopped: &mut oneshot::Receiver<()>) -> Result<(), Halt> {
-		loop {
-			let result = self
-				.store
-				.record_sorting_outcome(
+		retry_outcome_write(
+			|| {
+				self.store.record_sorting_outcome(
 					&self.id,
 					sorted.location.clone(),
 					sorted.aliases.clone(),
 					sorted.outcome,
 				)
-				.await;
-			if result.is_ok() {
-				return Ok(());
-			}
-			// An IMAP side effect may already have happened. Retry the write without sorting again.
-			eprintln!("Could not record IMAP processing history. Retrying the sorting outcome write.");
-			if matches!(sorted.interruption, Some(Halt::Cancelled)) {
-				return Err(Halt::Cancelled);
-			}
-			until_stopped(stopped, sleep(STORAGE_RETRY_DELAY))
-				.await
-				.ok_or(Halt::Cancelled)?;
+			},
+			stopped,
+			matches!(sorted.interruption, Some(Halt::Cancelled)),
+		)
+		.await
+	}
+}
+
+fn evaluation_interrupted(error: &Error) -> bool {
+	matches!(
+		error.downcast_ref::<Failure>(),
+		Some(Failure::LostContact | Failure::Timeout | Failure::InboxIdentity)
+	)
+}
+
+fn check_stopped(stopped: &mut oneshot::Receiver<()>) -> Result<(), Halt> {
+	if matches!(stopped.try_recv(), Err(oneshot::error::TryRecvError::Empty)) {
+		Ok(())
+	} else {
+		Err(Halt::Cancelled)
+	}
+}
+
+async fn retry_outcome_write<T, Operation: Future<Output = Result<T, Error>>>(
+	write: impl Fn() -> Operation,
+	stopped: &mut oneshot::Receiver<()>,
+	already_stopped: bool,
+) -> Result<T, Halt> {
+	loop {
+		if let Ok(result) = write().await {
+			return Ok(result);
 		}
+		eprintln!("Could not record IMAP processing history. Retrying the sorting outcome write.");
+		if already_stopped {
+			return Err(Halt::Cancelled);
+		}
+		until_stopped(stopped, sleep(STORAGE_RETRY_DELAY))
+			.await
+			.ok_or(Halt::Cancelled)?;
 	}
 }
 

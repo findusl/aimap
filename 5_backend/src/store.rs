@@ -12,7 +12,7 @@ use tokio::sync::broadcast;
 
 pub(crate) use self::{
 	history::Outcome,
-	rule_repository::{RuleStoreError, SubmittedRuleSave},
+	rule_repository::{RuleReplay, RuleStoreError, SubmittedRuleSave},
 };
 
 use crate::{

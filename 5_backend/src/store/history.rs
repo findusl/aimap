@@ -51,10 +51,6 @@ impl ConnectionStore {
 		.await
 	}
 
-	#[expect(
-		clippy::too_many_lines,
-		reason = "Keep the outcome and all of its inbox aliases in one transaction"
-	)]
 	pub(crate) async fn record_sorting_outcome(
 		&self,
 		id: &str,
@@ -65,21 +61,32 @@ impl ConnectionStore {
 		let id = id.to_owned();
 		self.run(move |database| {
 			let transaction = database.transaction()?;
-			let (original_validity, original_uid) = original_inbox_key(&transaction, &id, &message)?;
-			transaction.execute(
-				"INSERT INTO processing_history (connection_id, mailbox, uid_validity, uid, outcome)
-				 VALUES (?1, ?2, ?3, ?4, ?5)
-				 ON CONFLICT (connection_id, mailbox, uid_validity, uid) DO UPDATE SET outcome = 'failed'
-				 WHERE excluded.outcome = 'failed'",
-				params![id, message.folder, original_validity, original_uid, outcome.code()],
-			)?;
-			if !aliases.is_empty() {
-				write_aliases(&transaction, &id, (original_validity, original_uid), aliases)?;
-			}
+			write_sorting_outcome(&transaction, &id, &message, aliases, outcome)?;
 			transaction.commit()
 		})
 		.await
 	}
+}
+
+pub(super) fn write_sorting_outcome(
+	database: &Connection,
+	id: &str,
+	message: &MessageLocation,
+	aliases: Vec<MessageLocation>,
+	outcome: Outcome,
+) -> rusqlite::Result<()> {
+	let (original_validity, original_uid) = original_inbox_key(database, id, message)?;
+	database.execute(
+		"INSERT INTO processing_history (connection_id, mailbox, uid_validity, uid, outcome)
+		 VALUES (?1, ?2, ?3, ?4, ?5)
+		 ON CONFLICT (connection_id, mailbox, uid_validity, uid) DO UPDATE SET outcome = 'failed'
+		 WHERE excluded.outcome = 'failed'",
+		params![id, message.folder, original_validity, original_uid, outcome.code()],
+	)?;
+	if !aliases.is_empty() {
+		write_aliases(database, id, (original_validity, original_uid), aliases)?;
+	}
+	Ok(())
 }
 
 fn known_inbox_uids(

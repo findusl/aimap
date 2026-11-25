@@ -1,13 +1,22 @@
+import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import time
+from urllib.request import Request, urlopen
 
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / '8_tooling/e2e/fixtures/imap/tests'))
 from wire import Fixture, PASSWORD, USERNAME
+
+
+def post_json(url, data):
+    return urlopen(
+        Request(url, data=json.dumps(data).encode(), headers={'Content-Type': 'application/json'}),
+        timeout=12,
+    )
 
 
 def wait_for(description, condition):
