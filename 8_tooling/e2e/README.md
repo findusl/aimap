@@ -19,6 +19,9 @@ Playwright builds the Rust fixture binaries from the [fixture workspace](fixture
 at the start of a run. Each test launches the services it uses and shuts them
 down afterward. Playwright's fixture controls use private subprocess pipes.
 
+The current runner sets up each acceptance case independently. The planned runner
+reuses verified states across cases as specified in [End-to-end test chains](test-chains.md).
+
 Check [Rust style](../../4_technical-tweaks/backend.md#rust-style) for both fixtures with
 
 ```sh
