@@ -33,6 +33,8 @@ The user can apply **NOT** to the result of any condition and nest conditions us
 
 This option is off each time the user opens a rule for creation or editing. When selected, a successful save runs the saved rule alone, once, on messages this connection has already [recorded as processed](uc-009-sort-incoming-email.md#business-rules) and that are still in its inbox at save time. Handle [sorting errors](uc-009-sort-incoming-email.md#sorting-errors) as for incoming mail.
 
+If sorting is paused or interrupted while a message is still being evaluated, resume the saved rule's evaluation when sorting resumes and the message is still in the inbox. Leave mail that has since moved out of the inbox where it is.
+
 ## Alternative flows
 
 ### The rule is incomplete or invalid

@@ -16,3 +16,11 @@ The online connection and saved **File receipts** rule meet [State 013 — Activ
 1. Set [AI_DECIDER](../../8_tooling/e2e/fixtures/ai/spec.md#ai_decider) to answer “Is this approved?” with true for the first earlier invoice and false for the second.
 2. Add **Read approved mail** after **File receipts** with that true-or-false question, **Mark as read**, and stop after a match. Select the option to apply it to previously processed inbox mail and save.
 3. Verify the first invoice becomes read and the second stays unread. Both remain in the inbox even though both match **File receipts**. Verify [State 023](state-023-active-connection-to-imap-push-online-text-move-rule-before-ai-read-rule.md).
+
+## TC 031-03 — Resume a saved rule's pending evaluation after stopping the connection
+
+**Use case** — [UC 200 — Apply to existing inbox mail on save](../../1_features/uc-200-create-filtering-rule.md#apply-to-existing-inbox-mail-on-save) and [UC 150](../../1_features/uc-150-start-or-stop-imap-connection.md).
+
+1. Have [AI_DECIDER](../../8_tooling/e2e/fixtures/ai/spec.md#ai_decider) hold the answer to “Is this approved?” for the first invoice and answer false for the second. Add **Read approved mail** as in TC 031-02 and apply it to previously processed inbox mail. Confirm the save and wait until AI_DECIDER has the first question on hold. The first invoice is still unread in the inbox.
+2. Stop the connection with that question still unanswered. Verify **Not connected** and that the first invoice is still unread in the inbox. Move the second invoice unread to Archive through another mail client. Have AI_DECIDER answer true for any new questions about either invoice.
+3. Start the connection. Verify **Connected** and a new approval question for the first invoice. Verify that the first invoice becomes read in the inbox and the second stays unread in Archive. The two saved rules and the active connection meet [State 023](state-023-active-connection-to-imap-push-online-text-move-rule-before-ai-read-rule.md).

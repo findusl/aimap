@@ -112,6 +112,34 @@ test('TC 031-02 — Applying a new AI rule leaves the earlier move rule idle', a
   await expectMessage(mailbox, second, 'INBOX', false);
 });
 
+test('TC 031-03 — A saved rule resumes its pending evaluation after Stop and Start', async ({ scenario, ai }) => {
+  const account = await saveRuleForFutureInvoices(scenario);
+  const { ui, mailbox, name, first, second } = account;
+  const originalDecision = await ai.hold(first, approvalQuestion);
+  await ai.answer(second, approvalQuestion, false);
+  await ui.create(readApproved, { applyExisting: true });
+  await expectQuestion(ai, first, approvalQuestion);
+  await expectMessage(mailbox, first, 'INBOX', false);
+
+  await scenario.overview();
+  expect(await originalDecision.pending()).toBe(true);
+  await scenario.toggle(name);
+  await scenario.expectState(account, 'Not connected');
+  await expect.poll(() => mailbox.sessions()).toBe(0);
+  await expectMessage(mailbox, first, 'INBOX', false);
+  await mailbox.move(second, 'Archive');
+  await expectMessage(mailbox, second, 'Archive', false);
+  await ai.answer(first, approvalQuestion, true);
+  await ai.answer(second, approvalQuestion, true);
+
+  await scenario.toggle(name);
+  await scenario.expectState(account, 'Connected');
+  await expect.poll(() => ai.count(first, approvalQuestion)).toBe(2);
+  await expectMessage(mailbox, first, 'INBOX', true);
+  await expectMessage(mailbox, second, 'Archive', false);
+  await expectSortingState(account, [fileReceipts, readApproved]);
+});
+
 test('TC 032-01 — A matching invoice waits in the inbox during a manual stop', async ({ scenario }) => {
   await addWaitingInvoice(scenario);
 });
