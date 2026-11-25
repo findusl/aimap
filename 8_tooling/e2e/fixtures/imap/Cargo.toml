@@ -4,9 +4,6 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
-[lints]
-workspace = true
-
 [dependencies]
 chrono = "0.4"
 imap-next = { version = "0.3.4", default-features = false, features = ["ext_id", "ext_namespace", "starttls"] }

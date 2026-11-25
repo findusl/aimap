@@ -4,4 +4,4 @@ Write the AIMAP backend in Rust.
 
 ## Rust style
 
-All Rust code, including the fixtures, follows the repository’s [rustfmt configuration](../.rustfmt.toml). Enable `clippy::too_many_lines` as a warning in each Rust workspace. Use the [function length threshold](../clippy.toml) to identify functions worth splitting.
+The [rustfmt configuration](../.rustfmt.toml) and [Cargo lint defaults](../.cargo/config.toml) apply throughout the repository. Clippy warns when a function exceeds the [configured length threshold](../clippy.toml).

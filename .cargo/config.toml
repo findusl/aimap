@@ -1,0 +1,2 @@
+[build]
+rustflags = ["-W", "clippy::too_many_lines"]
