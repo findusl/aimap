@@ -19,7 +19,7 @@
           <h1 id="connections-heading" tabindex="-1">Connections</h1>
           <button type="button" class="primary" data-add>Add connection</button>
         </div>
-        <p class="notice success" role="status" data-testid="connection-added" hidden>Connection added.</p>
+        <p class="notice" role="status" data-overview-notice hidden></p>
         <ul class="connection-list" role="list" aria-label="Saved connections" hidden></ul>
         <p class="panel state-message" role="status" data-loading>Loading connections…</p>
         <p class="panel state-message" role="status" data-testid="empty-connections" hidden>No saved connections.</p>
@@ -30,11 +30,52 @@
       </section>
     </template>
 
-    <template id="add-connection">
+    <template id="connection-item">
+      <li class="panel connection">
+        <div class="connection-heading">
+          <div>
+            <h2 data-testid="connection-name"></h2>
+            <p data-testid="connection-address"></p>
+          </div>
+          <span class="connection-status" role="status" data-testid="connection-status"></span>
+        </div>
+        <p class="notice error" data-start-failure hidden></p>
+        <div class="connection-actions">
+          <button class="watch-toggle" type="button" role="switch" aria-checked="false" data-activity>
+            <span class="toggle-track" aria-hidden="true"></span>
+            Watch inbox
+          </button>
+          <a data-rules>Filtering rules</a>
+          <button type="button" data-edit>Edit</button>
+          <button type="button" data-delete>Delete</button>
+        </div>
+      </li>
+    </template>
+
+    <template id="delete-connection">
+      <dialog class="panel delete-dialog" aria-labelledby="delete-heading" aria-describedby="delete-description">
+        <h2 id="delete-heading">Delete connection?</h2>
+        <p class="delete-identity">
+          <strong data-testid="connection-name"></strong>
+          <span data-testid="connection-address"></span>
+        </p>
+        <p id="delete-description">Deleting this connection preserves the mailbox and its messages.</p>
+        <p class="notice" role="status" data-delete-progress hidden>Deleting connection…</p>
+        <p class="notice error" role="alert" data-delete-error hidden></p>
+        <div class="actions">
+          <button type="button" data-cancel autofocus>Cancel</button>
+          <button type="button" class="danger" data-confirm>Delete</button>
+        </div>
+      </dialog>
+    </template>
+
+    <template id="connection-editor">
       <button type="button" class="back" data-back>Back to connections</button>
       <div class="page-heading">
         <h1 id="editor-heading" tabindex="-1">Add connection</h1>
       </div>
+      <p class="panel state-message" role="status" data-detail-loading hidden>Loading connection…</p>
+      <p class="panel state-message error" role="alert" data-detail-error hidden></p>
       <form class="panel editor" aria-labelledby="editor-heading" novalidate>
         <fieldset class="settings" aria-label="Connection settings">
           <label class="field" for="displayName">
@@ -90,6 +131,7 @@
                   <input id="password" name="password" type="password" autocomplete="new-password">
                 </label>
                 <p class="field-error" id="password-error" role="alert" aria-label="Password error" hidden></p>
+                <p class="field-note" id="stored-password-note" data-testid="stored-password" hidden>Leave the password blank to keep the stored password.</p>
               </div>
             </div>
           </div>
@@ -101,6 +143,22 @@
           <button type="submit" class="primary" disabled>Save</button>
         </div>
       </form>
+    </template>
+
+    <template id="filtering-rules">
+      <button type="button" class="back" data-back>Back to connections</button>
+      <section aria-labelledby="rules-heading">
+        <div class="page-heading">
+          <div>
+            <h1 id="rules-heading" tabindex="-1">Filtering rules</h1>
+            <p class="rules-connection" data-testid="connection-name"></p>
+          </div>
+        </div>
+        <p class="panel state-message" role="status" data-detail-loading>Loading filtering rules…</p>
+        <p class="panel state-message error" role="alert" data-detail-error hidden></p>
+        <p class="panel state-message" role="status" data-testid="no-saved-rules" hidden>No saved rules.</p>
+        <ul class="connection-list" role="list" aria-label="Saved rules" hidden></ul>
+      </section>
     </template>
   </body>
 </html>

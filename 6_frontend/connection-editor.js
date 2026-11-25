@@ -1,4 +1,4 @@
-import { ApiError, request } from './api.js';
+import { ApiError, connectionPath, errorMessage, request } from './api.js';
 
 const fields = ['displayName', 'serverAddress', 'port', 'security', 'useLogin', 'username', 'password'];
 const testFailureNotices = {
@@ -28,7 +28,7 @@ function validServerAddress(address) {
   }
 }
 
-function validate(settings, port) {
+function validate(settings, port, hasStoredPassword) {
   const errors = {};
   if (!settings.displayName.trim()) errors.displayName = 'Enter a display name.';
   if (!settings.serverAddress) {
@@ -41,12 +41,12 @@ function validate(settings, port) {
   }
   if (settings.useLogin) {
     if (!settings.username) errors.username = 'Enter a username.';
-    if (!settings.password) errors.password = 'Enter a password.';
+    if (!settings.password && !hasStoredPassword) errors.password = 'Enter a password.';
   }
   return errors;
 }
 
-export function activateConnectionEditor(form, signal, onSaved) {
+export function activateConnectionEditor(form, { connection, signal, onSaved }) {
   const inputs = Object.fromEntries(fields.map((field) => [field, form.elements.namedItem(field)]));
   const errors = Object.fromEntries(fields.map((field) => [field, form.querySelector(`#${field}-error`)]));
   const fieldset = form.querySelector('fieldset');
@@ -55,8 +55,21 @@ export function activateConnectionEditor(form, signal, onSaved) {
   const saveButton = form.querySelector('[type="submit"]');
   const testResult = form.querySelector('[data-test-result]');
   const requestError = form.querySelector('[data-editor-error]');
+  const storedPasswordNote = form.querySelector('[data-testid="stored-password"]');
+  const hasStoredPassword = Boolean(connection?.hasStoredPassword);
+  const savePath = connection ? connectionPath(connection.id) : '/connections';
+  const testPath = connection ? `${savePath}/test` : '/connection-tests';
 
-  let customPort = false;
+  if (connection) {
+    inputs.displayName.value = connection.displayName;
+    inputs.serverAddress.value = connection.serverAddress;
+    inputs.port.value = connection.port;
+    inputs.security.value = connection.security;
+    inputs.useLogin.checked = connection.useLogin;
+    inputs.username.value = connection.username ?? '';
+  }
+
+  let customPort = inputs.port.value !== defaultPort(inputs.security.value);
   let saving = false;
   let activeTest;
   const serverErrors = {};
@@ -71,15 +84,17 @@ export function activateConnectionEditor(form, signal, onSaved) {
     };
     if (settings.useLogin) {
       settings.username = inputs.username.value;
-      settings.password = inputs.password.value;
+      if (inputs.password.value) settings.password = inputs.password.value;
     }
     return settings;
   }
 
   function renderValidation(settings) {
-    const problems = { ...validate(settings, inputs.port.value), ...serverErrors };
+    const problems = { ...validate(settings, inputs.port.value, hasStoredPassword), ...serverErrors };
     credentials.hidden = !settings.useLogin;
-    inputs.username.required = inputs.password.required = settings.useLogin;
+    storedPasswordNote.hidden = !settings.useLogin || !hasStoredPassword;
+    inputs.username.required = settings.useLogin;
+    inputs.password.required = settings.useLogin && !hasStoredPassword;
     inputs.username.disabled = inputs.password.disabled = !settings.useLogin;
 
     for (const field of fields) {
@@ -87,19 +102,21 @@ export function activateConnectionEditor(form, signal, onSaved) {
       const alert = errors[field];
       if (alert.textContent !== message) alert.textContent = message;
       alert.hidden = !message;
-      if (message) {
-        inputs[field].setAttribute('aria-invalid', 'true');
-        inputs[field].setAttribute('aria-describedby', alert.id);
-      } else {
-        inputs[field].removeAttribute('aria-invalid');
-        inputs[field].removeAttribute('aria-describedby');
-      }
+      if (message) inputs[field].setAttribute('aria-invalid', 'true');
+      else inputs[field].removeAttribute('aria-invalid');
+
+      const descriptions = message ? [alert.id] : [];
+      if (field === 'password' && !storedPasswordNote.hidden) descriptions.push(storedPasswordNote.id);
+      if (descriptions.length) inputs[field].setAttribute('aria-describedby', descriptions.join(' '));
+      else inputs[field].removeAttribute('aria-describedby');
     }
 
     const invalid = Object.keys(problems).length > 0;
     fieldset.disabled = saving;
-    saveButton.disabled = invalid || saving;
-    testButton.disabled = invalid || saving || Boolean(activeTest);
+    saveButton.disabled = invalid;
+    saveButton.setAttribute('aria-disabled', saving);
+    testButton.disabled = invalid || saving;
+    testButton.setAttribute('aria-disabled', Boolean(activeTest));
     return !invalid;
   }
 
@@ -122,7 +139,7 @@ export function activateConnectionEditor(form, signal, onSaved) {
       if (error.issues.length > 0 && unassigned.length === 0) return;
     }
     requestError.hidden = false;
-    requestError.textContent = error instanceof ApiError ? error.message : fallback;
+    requestError.textContent = errorMessage(error, fallback);
   }
 
   form.addEventListener('input', ({ target }) => {
@@ -146,7 +163,7 @@ export function activateConnectionEditor(form, signal, onSaved) {
 
   testButton.addEventListener('click', async () => {
     const settings = readSettings();
-    if (testButton.disabled || !renderValidation(settings)) return;
+    if (activeTest || testButton.disabled || !renderValidation(settings)) return;
 
     const test = new AbortController();
     activeTest = test;
@@ -154,7 +171,7 @@ export function activateConnectionEditor(form, signal, onSaved) {
     requestError.hidden = true;
     showTestResult('Testing connection…');
     try {
-      const result = await request('/connection-tests', { method: 'POST', body: settings, signal: test.signal });
+      const result = await request(testPath, { method: 'POST', body: settings, signal: test.signal });
       if (test.signal.aborted) return;
       if (result.outcome === 'passed') {
         showTestResult('Connection test succeeded.', 'success', 'connection-test-success');
@@ -185,7 +202,7 @@ export function activateConnectionEditor(form, signal, onSaved) {
     renderValidation(settings);
     requestError.hidden = true;
     try {
-      await request('/connections', { method: 'POST', body: settings });
+      await request(savePath, { method: connection ? 'PUT' : 'POST', body: settings });
     } catch (error) {
       if (!signal.aborted) {
         showRequestError(error, 'Could not save the connection.');

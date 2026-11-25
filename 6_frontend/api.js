@@ -6,6 +6,14 @@ export class ApiError extends Error {
   }
 }
 
+export function connectionPath(id) {
+  return `/connections/${encodeURIComponent(id)}`;
+}
+
+export function errorMessage(error, fallback) {
+  return error instanceof ApiError ? error.message : fallback;
+}
+
 export async function request(path, { method = 'GET', body, signal } = {}) {
   const headers = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -17,12 +25,14 @@ export async function request(path, { method = 'GET', body, signal } = {}) {
     signal,
     cache: 'no-store',
   });
+  if (response.status === 204) return;
+
   const json = response.headers.get('content-type')?.includes('application/json')
     ? await response.json()
     : undefined;
 
   if (!response.ok) throw new ApiError(response.status, json);
-  if (response.status !== 204 && json === undefined) {
+  if (json === undefined) {
     throw new Error('The application did not return a JSON response.');
   }
   return json;

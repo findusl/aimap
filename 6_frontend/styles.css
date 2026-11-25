@@ -92,15 +92,18 @@ h2 {
 }
 
 .connection {
+  padding: 1.125rem 1.25rem;
+}
+
+.connection-heading {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 0.5rem 1.25rem;
-  padding: 1.125rem 1.25rem;
 }
 
-.connection p {
+.connection [data-testid="connection-address"], .rules-connection {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -124,6 +127,56 @@ h2 {
   color: #674900;
 }
 
+.connection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-start: 0.9rem;
+  padding-block-start: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.connection-actions a {
+  display: grid;
+  min-height: 2.65rem;
+  margin-inline: 0.35rem 0.5rem;
+  align-items: center;
+  color: var(--primary-hover);
+  font-weight: 650;
+  text-underline-offset: 0.18em;
+}
+
+.watch-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.toggle-track {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  width: 2rem;
+  height: 1.18rem;
+  padding: 0.125rem;
+  border-radius: 99px;
+  background: #596c7a;
+}
+
+.toggle-track::after {
+  width: 0.93rem;
+  height: 0.93rem;
+  border-radius: 50%;
+  background: #fff;
+  content: "";
+}
+
+.watch-toggle[aria-checked="true"] .toggle-track {
+  justify-content: end;
+  background: var(--primary);
+}
+
 button, input, select {
   font: inherit;
 }
@@ -140,7 +193,7 @@ button {
   overflow-wrap: anywhere;
 }
 
-button:hover:not(:disabled) {
+button:hover:not(:disabled, [aria-disabled="true"]) {
   background: #eef2f4;
 }
 
@@ -150,15 +203,25 @@ button.primary {
   color: #fff;
 }
 
-button.primary:hover:not(:disabled) {
+button.primary:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--primary-hover);
 }
 
-button:disabled {
+button:is(:disabled, [aria-disabled="true"]) {
   border-color: var(--border);
   background: #edf1f4;
   color: var(--muted);
   cursor: default;
+}
+
+button.danger:not([aria-disabled="true"]) {
+  border-color: var(--error);
+  background: var(--error);
+  color: #fff;
+}
+
+button.danger:hover:not([aria-disabled="true"]) {
+  background: #782020;
 }
 
 button.back {
@@ -233,6 +296,12 @@ h1[tabindex="-1"]:focus {
   font-size: 0.875rem;
 }
 
+.field-note {
+  margin-block-start: 0.25rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 .settings > .field + .field-error {
   margin-block-start: -0.5rem;
 }
@@ -301,6 +370,39 @@ h1[tabindex="-1"]:focus {
 
 .error {
   color: var(--error);
+}
+
+.delete-dialog {
+  width: min(100% - 2.5rem, 29rem);
+  padding: clamp(1.25rem, 4vw, 1.75rem);
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.delete-dialog::backdrop {
+  background: #202c3670;
+}
+
+.delete-identity, .rules-connection {
+  margin-block-start: 0.5rem;
+}
+
+.delete-identity {
+  margin-block-end: 0.75rem;
+}
+
+.delete-identity span {
+  display: block;
+  color: var(--muted);
+}
+
+.delete-dialog .actions {
+  justify-content: end;
+}
+
+.saved-rule {
+  padding: 1.125rem 1.25rem;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 31rem) {
