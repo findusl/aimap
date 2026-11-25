@@ -31,3 +31,13 @@ The connection and its **Read invoices** rule meet [State 014 — Active connect
 
 1. Edit **Read invoices**, add a move to Work/Receipts and select the option to apply it to previously processed inbox mail. Use browser Back before saving.
 2. Reopen the editor. Verify the move action is absent, the checkbox is unchecked and the identified read invoice is still in the inbox. The destination is [State 037](state-037-active-connection-to-imap-push-online-invoice-marked-read-by-rule.md).
+
+## TC 037-05 — Changing the server address preserves processing history
+
+**Use case** — [UC 130 — Edit an IMAP connection](../../1_features/uc-130-edit-imap-connection.md#business-rules).
+
+**Fixture** — A second server address reaches the same live IMAP_PUSH mailbox.
+
+1. As another mail client, mark the previously sorted invoice unread. Edit the saved connection, change only its server address to the second address, and save. Verify the updated connection reconnects to that mailbox.
+2. Rename **Read invoices** to **Read relocated invoices** and save with **Apply to previously processed mail still in the inbox** unchecked. The confirmation establishes that [inbox catch-up has finished](../../1_features/uc-150-start-or-stop-imap-connection.md#mail-already-in-the-inbox). The earlier invoice is still unread.
+3. Deliver a fresh unread invoice. Verify it becomes read in the inbox and the earlier one stays unread. Restore the original rule title. The new invoice is the identified message for [State 037](state-037-active-connection-to-imap-push-online-invoice-marked-read-by-rule.md) at the updated address.

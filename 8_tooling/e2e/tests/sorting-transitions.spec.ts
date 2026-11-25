@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
-import { test, type ConnectionScenario } from '../support/connections';
+import { connectionEditor } from '../support/connection-editor';
+import { secondAddress, test, type ConnectionScenario } from '../support/connections';
 import { fileAndRead, fileReceipts, readInvoices, receipts, RuleUI } from '../support/rules';
 import { addAccount, expectMessage, expectSavedRules, expectSortingState, sortingConnection } from '../support/sorting';
 
@@ -108,6 +109,36 @@ test('TC 037-04 — leaving a checked rule edit discards the requested run', asy
   await expect(ui.applyExisting).toBeChecked({ checked: false });
   await expectMessage(mailbox, invoice, 'INBOX', true);
   await expectSortingState(account, [readInvoices]);
+});
+
+test('TC 037-05 — Changing the server address preserves processing history', async ({ scenario, page }) => {
+  const { account, invoice } = await processedInvoice(scenario);
+  const { mailbox, name, ui } = account;
+  const alternate = account.serverAddress === secondAddress ? process.env.AIMAP_IMAP_HOST || '127.0.0.1' : secondAddress;
+  expect(alternate, 'The two fixture hostnames must be distinct').not.toBe(account.serverAddress);
+  await mailbox.setRead(invoice, false);
+  await expectMessage(mailbox, invoice, 'INBOX', false);
+
+  const priorLogins = await mailbox.successfulLogins();
+  await scenario.edit(name);
+  await connectionEditor(page).getByLabel('Server address', { exact: true }).fill(alternate);
+  const edited = await scenario.save(mailbox, name, true, alternate);
+  await scenario.expectState(edited, 'Connected');
+  await expect.poll(() => mailbox.successfulLogins()).toBeGreaterThan(priorLogins);
+  const renamedRule = 'Read relocated invoices';
+  await ui.edit(readInvoices.title);
+  await ui.title.fill(renamedRule);
+  await expect(ui.applyExisting).not.toBeChecked();
+  await ui.save('edit');
+  await expectMessage(mailbox, invoice, 'INBOX', false);
+
+  const next = await mailbox.deliver({ subject: 'new invoice at the updated address' });
+  await expectMessage(mailbox, next, 'INBOX', true);
+  await expectMessage(mailbox, invoice, 'INBOX', false);
+  await ui.edit(renamedRule);
+  await ui.title.fill(readInvoices.title);
+  await ui.save('edit');
+  await expectSortingState({ ...edited, ui }, [readInvoices]);
 });
 
 test('TC 043-01 — the filing connection handles the same invoice after the reading connection', async ({ scenario }) => {

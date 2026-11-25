@@ -4,10 +4,9 @@ import {
   connectionEditor, expectEmptyOverview, fillConnectionEditor,
 } from '../support/connection-editor';
 import {
-  test, expectNotice, type ConnectionScenario, type ConnectionStatus, type SavedConnection,
+  test, expectNotice, secondAddress, type ConnectionScenario, type ConnectionStatus, type SavedConnection,
 } from '../support/connections';
 
-const secondAddress = process.env.AIMAP_IMAP_SECOND_HOST || 'localhost';
 const notificationError = 'This server cannot notify the service when new mail arrives, so automatic sorting is unavailable.';
 
 async function expectTestResult(scenario: ConnectionScenario, outcome: 'success' | 'no push' | 'offline' | 'login') {
@@ -78,10 +77,10 @@ async function expectUnreadInbox(mailbox: ImapMailbox, ids: string[]) {
   for (const id of ids) expect(await mailbox.inspect(id)).toMatchObject({ folder: 'INBOX', read: false });
 }
 
-async function expectStoredSettings(scenario: ConnectionScenario, { name, mailbox }: SavedConnection) {
+async function expectStoredSettings(scenario: ConnectionScenario, { name, mailbox, serverAddress }: SavedConnection) {
   const editor = connectionEditor(scenario.page);
   await expect(editor.getByLabel('Display name', { exact: true })).toHaveValue(name);
-  await expect(editor.getByLabel('Server address', { exact: true })).toHaveValue(mailbox.settings.serverAddress);
+  await expect(editor.getByLabel('Server address', { exact: true })).toHaveValue(serverAddress);
   await expect(editor.getByLabel('Port', { exact: true })).toHaveValue(String(mailbox.settings.port));
   await expect(editor.getByRole('combobox', { name: 'Connection security', exact: true }).getByRole('option', { selected: true }))
     .toHaveText(mailbox.settings.security);
