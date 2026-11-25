@@ -119,7 +119,13 @@ fn decode_utf16(encoded: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-	use super::decode_modified_utf7;
+	use tokio::{
+		io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+		net::{TcpListener, TcpStream},
+	};
+
+	use super::{Failure, Settings, decode_modified_utf7, list_folders};
+	use crate::imap::Security;
 
 	#[test]
 	fn decodes_folder_paths_with_ampersands_and_non_ascii_segments() {
@@ -128,5 +134,61 @@ mod tests {
 			Some("Invoices & Receipts/台北/日本語")
 		);
 		assert_eq!(decode_modified_utf7("Family & Friends"), None);
+	}
+
+	// BT 004 — 2_backend-tests/bt-004-imap-rev2-quoted-folder-paths.md
+	#[tokio::test]
+	async fn lists_ascii_and_utf8_folder_paths_from_an_imap4rev2_peer() {
+		let literal = "Personal/日本語";
+		let responses = format!(
+			"{}{}{}* LIST () \"/\" {{{}}}\r\n{literal}\r\n",
+			"* LIST () \"/\" \"Archive\"\r\n",
+			"* LIST (\\Noselect) \"/\" \"Work\"\r\n",
+			"* LIST () \"/\" \"Work/R&-D/日本語 \\\"2026\\\" \\\\ receipts\"\r\n",
+			literal.len(),
+		);
+		assert_eq!(
+			list_from_rev2_peer(responses.into_bytes()).await.unwrap(),
+			["Archive", literal, "Work/R&-D/日本語 \"2026\" \\ receipts"],
+		);
+	}
+
+	// BT 004 — 2_backend-tests/bt-004-imap-rev2-quoted-folder-paths.md
+	#[tokio::test]
+	async fn rejects_malformed_utf8_in_an_imap4rev2_folder_path() {
+		let responses = b"* LIST () \"/\" \"Work/\xc0\xaf\"\r\n";
+		assert_eq!(list_from_rev2_peer(responses.to_vec()).await, Err(Failure::Protocol));
+	}
+
+	async fn list_from_rev2_peer(responses: Vec<u8>) -> Result<Vec<String>, Failure> {
+		let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+		let settings = Settings {
+			host: "127.0.0.1",
+			port: listener.local_addr().unwrap().port(),
+			security: Security::Unencrypted,
+			credentials: None,
+		};
+		let peer = tokio::spawn(serve_rev2_peer(listener, responses));
+		let result = list_folders(&settings).await;
+		peer.await.unwrap();
+		result
+	}
+
+	async fn serve_rev2_peer(listener: TcpListener, responses: Vec<u8>) {
+		let (socket, _) = listener.accept().await.unwrap();
+		let mut stream = BufReader::new(socket);
+		stream.write_all(b"* PREAUTH Test IMAP peer ready\r\n").await.unwrap();
+		reply_to(&mut stream, "CAPABILITY", b"* CAPABILITY IMAP4rev2\r\n").await;
+		reply_to(&mut stream, "LIST \"\" *", &responses).await;
+	}
+
+	async fn reply_to(stream: &mut BufReader<TcpStream>, expected: &str, responses: &[u8]) {
+		let mut request = String::new();
+		stream.read_line(&mut request).await.unwrap();
+		let (tag, command) = request.trim_end().split_once(' ').unwrap();
+		assert_eq!(command, expected);
+		let mut reply = responses.to_vec();
+		reply.extend_from_slice(format!("{tag} OK Completed\r\n").as_bytes());
+		stream.write_all(&reply).await.unwrap();
 	}
 }

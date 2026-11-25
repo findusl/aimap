@@ -8,7 +8,7 @@ publish = false
 axum = "0.8"
 fastrand = "2"
 idna = "1"
-imap-next = { version = "0.3.4", default-features = false, features = ["starttls"] }
+imap-next = { version = "0.3.4", default-features = false, features = ["starttls", "ext_utf8"] }
 mail-parser = { version = "0.11", features = ["full_encoding"] }
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider"] }
