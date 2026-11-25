@@ -9,6 +9,7 @@ axum = "0.8"
 fastrand = "2"
 idna = "1"
 imap-next = { version = "0.3.4", default-features = false, features = ["starttls"] }
+regex = "1"
 rusqlite = { version = "0.40", features = ["bundled"] }
 rustls-platform-verifier = "0.7"
 serde = { version = "1", features = ["derive"] }

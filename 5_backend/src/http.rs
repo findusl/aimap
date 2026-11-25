@@ -1,4 +1,5 @@
 mod input;
+mod rules;
 
 use axum::{
 	Json, Router,
@@ -13,22 +14,23 @@ use tower_http::services::ServeDir;
 use crate::{
 	imap,
 	model::{SavedConnection, StartFailure},
+	store::ConnectionStore,
 	supervisor::{ActionError, Connections, complete_mutation},
 };
 
 use self::input::{Issue, Payload};
 
-pub(crate) fn router(connections: Connections) -> Router {
+pub(crate) fn router(connections: Connections, store: ConnectionStore) -> Router {
 	let frontend_root = concat!(env!("CARGO_MANIFEST_DIR"), "/../6_frontend");
 	let api = Router::new()
 		.route("/connections", get(list_connections).post(create_connection))
 		.route("/connections/{id}", put(update_connection).delete(delete_connection))
 		.route("/connections/{id}/activity", put(set_connection_activity))
 		.route("/connections/{id}/test", post(test_edited_connection))
-		.route("/connections/{id}/rules", get(list_rules))
 		.route("/connection-tests", post(test_new_connection))
-		.fallback(StatusCode::NOT_FOUND)
-		.with_state(connections);
+		.with_state(connections)
+		.merge(rules::routes(store))
+		.fallback(StatusCode::NOT_FOUND);
 	Router::new()
 		.nest("/api", api)
 		.fallback_service(ServeDir::new(frontend_root))
@@ -94,11 +96,6 @@ async fn test_edited_connection(
 ) -> Result<Json<TestResponse>, ApiError> {
 	let draft = input::connection_draft(payload)?;
 	Ok(Json(connections.test_saved(&id, draft).await?.into()))
-}
-
-async fn list_rules(State(connections): State<Connections>, Path(id): Path<String>) -> Result<Json<[(); 0]>, ApiError> {
-	connections.summary(&id).await?;
-	Ok(Json([]))
 }
 
 #[derive(Serialize)]

@@ -1,0 +1,123 @@
+use std::collections::HashSet;
+
+use rusqlite::{Connection, OptionalExtension, Row, params};
+
+use crate::{
+	Error,
+	imap::{INBOX, InboxSnapshot},
+	rules::{Filter, ReplayCapture},
+};
+
+use super::{ConnectionStore, decode, encode};
+
+pub(crate) struct RuleReplay {
+	pub(crate) filter: Filter,
+	pub(crate) uid_validity: u32,
+	pub(crate) uid: u32,
+}
+
+impl ConnectionStore {
+	pub(crate) async fn processed_inbox_keys(&self, id: &str) -> Result<HashSet<(u32, u32)>, Error> {
+		let id = id.to_owned();
+		self.run(move |database| {
+			let mut statement = database.prepare(
+				"SELECT uid_validity, uid FROM processing_history
+				 WHERE connection_id = ?1 AND mailbox = ?2 AND outcome = 'processed'",
+			)?;
+			statement
+				.query_map(params![id, INBOX], |row| Ok((row.get(0)?, row.get(1)?)))?
+				.collect()
+		})
+		.await
+	}
+
+	pub(crate) fn replay_wakeups(&self) -> tokio::sync::broadcast::Receiver<String> {
+		self.replay_wakeup.subscribe()
+	}
+
+	/// Claim one candidate before any external effects so it can't be applied twice.
+	pub(crate) async fn take_rule_replay(&self, id: &str) -> Result<Option<RuleReplay>, Error> {
+		let id = id.to_owned();
+		self.run(move |database| take_rule_replay(database, &id)).await
+	}
+}
+
+pub(super) fn record_replay(
+	database: &Connection,
+	id: &str,
+	filter: &Filter,
+	capture: ReplayCapture,
+) -> rusqlite::Result<()> {
+	let ReplayCapture::Captured(Some(InboxSnapshot { uid_validity, uids })) = capture else {
+		return Ok(());
+	};
+	if uids.is_empty() {
+		return Ok(());
+	}
+	database.execute(
+		"INSERT INTO rule_replays (connection_id, filter, uid_validity) VALUES (?1, ?2, ?3)",
+		params![id, encode(filter)?, uid_validity],
+	)?;
+	write_candidates(database, id, database.last_insert_rowid(), uid_validity, &uids)
+}
+
+fn write_candidates(
+	database: &Connection,
+	id: &str,
+	sequence: i64,
+	uid_validity: u32,
+	uids: &[u32],
+) -> rusqlite::Result<()> {
+	let count = database.execute(
+		"INSERT INTO rule_replay_messages (replay_sequence, uid)
+		 SELECT ?1, uid FROM processing_history
+		 WHERE connection_id = ?2 AND mailbox = ?3 AND uid_validity = ?4 AND outcome = 'processed'
+		 AND uid IN (SELECT value FROM json_each(?5))",
+		params![sequence, id, INBOX, uid_validity, encode(&uids)?],
+	)?;
+	if count == 0 {
+		database.execute("DELETE FROM rule_replays WHERE sequence = ?1", [sequence])?;
+	}
+	Ok(())
+}
+
+fn take_rule_replay(database: &mut Connection, id: &str) -> rusqlite::Result<Option<RuleReplay>> {
+	let transaction = database.transaction()?;
+	let Some((sequence, candidate)) = next_candidate(&transaction, id)? else {
+		return Ok(None);
+	};
+	transaction.execute(
+		"DELETE FROM rule_replay_messages WHERE replay_sequence = ?1 AND uid = ?2",
+		params![sequence, candidate.uid],
+	)?;
+	transaction.execute(
+		"DELETE FROM rule_replays WHERE sequence = ?1
+		 AND NOT EXISTS (SELECT 1 FROM rule_replay_messages WHERE replay_sequence = ?1)",
+		[sequence],
+	)?;
+	transaction.commit()?;
+	Ok(Some(candidate))
+}
+
+fn next_candidate(database: &Connection, id: &str) -> rusqlite::Result<Option<(i64, RuleReplay)>> {
+	database
+		.query_row(
+			"SELECT r.sequence, r.filter, r.uid_validity, m.uid
+		 FROM rule_replays r JOIN rule_replay_messages m ON m.replay_sequence = r.sequence
+		 WHERE r.connection_id = ?1 ORDER BY r.sequence, m.uid LIMIT 1",
+			[id],
+			read_candidate,
+		)
+		.optional()
+}
+
+fn read_candidate(row: &Row<'_>) -> rusqlite::Result<(i64, RuleReplay)> {
+	Ok((
+		row.get(0)?,
+		RuleReplay {
+			filter: decode(row, 1)?,
+			uid_validity: row.get(2)?,
+			uid: row.get(3)?,
+		},
+	))
+}

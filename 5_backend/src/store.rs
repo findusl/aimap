@@ -1,3 +1,5 @@
+mod rule_repository;
+
 use std::{
 	io,
 	path::Path,
@@ -5,6 +7,9 @@ use std::{
 };
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, TransactionBehavior, params};
+use tokio::sync::broadcast;
+
+pub(crate) use self::rule_repository::{RuleStoreError, SubmittedRuleSave};
 
 use crate::{
 	Error,
@@ -17,11 +22,13 @@ const SUMMARY_FIELDS: &str =
 const MIGRATIONS: &[&str] = &[
 	include_str!("../migrations/001_connections.sql"),
 	include_str!("../migrations/002_activity_and_history.sql"),
+	include_str!("../migrations/003_rules.sql"),
 ];
 
 #[derive(Clone)]
 pub(crate) struct ConnectionStore {
 	database: Arc<Mutex<Connection>>,
+	replay_wakeup: broadcast::Sender<String>,
 }
 
 impl ConnectionStore {
@@ -33,6 +40,7 @@ impl ConnectionStore {
 		migrate(&mut database)?;
 		Ok(Self {
 			database: Arc::new(Mutex::new(database)),
+			replay_wakeup: broadcast::channel(64).0,
 		})
 	}
 
@@ -93,17 +101,8 @@ impl ConnectionStore {
 
 	pub(crate) async fn set_state(&self, id: &str, state: State, failure: Option<imap::Failure>) -> Result<(), Error> {
 		let id = id.to_owned();
-		self.run(move |database| {
-			let code = failure.map(imap::Failure::code);
-			let message = failure.map(imap::Failure::message);
-			database
-				.execute(
-					"UPDATE connections SET state = ?1, start_failure_code = ?2, start_failure_message = ?3 WHERE id = ?4",
-					params![state.code(), code, message, id],
-				)
-				.map(drop)
-		})
-		.await
+		self.run(move |database| write_state(database, &id, state, failure))
+			.await
 	}
 
 	pub(crate) async fn mark_recovering(&self) -> Result<(), Error> {
@@ -138,6 +137,25 @@ impl ConnectionStore {
 		})
 		.await?
 	}
+}
+
+fn write_state(
+	database: &mut Connection,
+	id: &str,
+	state: State,
+	failure: Option<imap::Failure>,
+) -> rusqlite::Result<()> {
+	let code = failure.map(imap::Failure::code);
+	let message = failure.map(imap::Failure::message);
+	let transaction = database.transaction()?;
+	transaction.execute(
+		"UPDATE connections SET state = ?1, start_failure_code = ?2, start_failure_message = ?3 WHERE id = ?4",
+		params![state.code(), code, message, id],
+	)?;
+	if !state.needs_worker() {
+		rule_repository::reset_rule_save_barrier(&transaction, id)?;
+	}
+	transaction.commit()
 }
 
 fn read_settings(row: &Row<'_>) -> rusqlite::Result<(ConnectionSettings, State)> {

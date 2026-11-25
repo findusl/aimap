@@ -12,13 +12,16 @@ type Object = Map<String, Value>;
 
 #[derive(Serialize)]
 pub(super) struct Issue {
-	path: &'static str,
+	path: String,
 	message: &'static str,
 }
 
 impl Issue {
-	pub(super) fn new(path: &'static str, message: &'static str) -> Self {
-		Self { path, message }
+	pub(super) fn new(path: impl Into<String>, message: &'static str) -> Self {
+		Self {
+			path: path.into(),
+			message,
+		}
 	}
 }
 

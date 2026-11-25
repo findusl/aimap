@@ -1,6 +1,7 @@
 mod http;
 mod imap;
 mod model;
+mod rules;
 mod store;
 mod supervisor;
 
@@ -18,8 +19,8 @@ async fn main() -> Result<(), Error> {
 		.unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/aimap.sqlite3")));
 	let listener = TcpListener::bind(bind.to_str().ok_or("AIMAP_BIND must be a UTF-8 address")?).await?;
 	let store = store::ConnectionStore::open(&database_path)?;
-	let connections = supervisor::Connections::restore(store).await?;
+	let connections = supervisor::Connections::restore(store.clone()).await?;
 	println!("AIMAP listening on http://{}", listener.local_addr()?);
-	axum::serve(listener, http::router(connections)).await?;
+	axum::serve(listener, http::router(connections, store)).await?;
 	Ok(())
 }
