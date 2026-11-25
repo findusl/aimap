@@ -153,12 +153,207 @@
             <h1 id="rules-heading" tabindex="-1">Filtering rules</h1>
             <p class="rules-connection" data-testid="connection-name"></p>
           </div>
+          <button type="button" class="primary" data-add-rule disabled>Add rule</button>
         </div>
+        <p class="notice success" role="status" data-rule-feedback hidden></p>
+        <p class="notice error" role="alert" data-rule-list-error hidden></p>
         <p class="panel state-message" role="status" data-detail-loading>Loading filtering rules…</p>
         <p class="panel state-message error" role="alert" data-detail-error hidden></p>
         <p class="panel state-message" role="status" data-testid="no-saved-rules" hidden>No saved rules.</p>
-        <ul class="connection-list" role="list" aria-label="Saved rules" hidden></ul>
+        <ul class="rule-list" role="list" aria-label="Saved rules" hidden></ul>
       </section>
+    </template>
+
+    <template id="saved-rule">
+      <li class="panel saved-rule">
+        <h2 data-testid="rule-title"></h2>
+        <div class="rule-actions">
+          <button type="button" data-edit-rule>Edit rule</button>
+          <button type="button" data-delete-rule>Delete rule</button>
+          <button type="button" data-move-up>Move up</button>
+          <button type="button" data-move-down>Move down</button>
+        </div>
+      </li>
+    </template>
+
+    <template id="delete-rule">
+      <dialog class="panel delete-dialog" aria-labelledby="delete-rule-heading" aria-describedby="delete-rule-title">
+        <h2 id="delete-rule-heading">Delete rule?</h2>
+        <p class="delete-identity" id="delete-rule-title"><strong data-testid="rule-title"></strong></p>
+        <p class="notice error" role="alert" data-delete-error hidden></p>
+        <div class="actions">
+          <button type="button" data-cancel autofocus>Cancel</button>
+          <button type="button" class="danger" data-confirm>Delete</button>
+        </div>
+      </dialog>
+    </template>
+
+    <template id="rule-editor">
+      <button type="button" class="back" data-back>Back to filtering rules</button>
+      <div class="page-heading">
+        <div>
+          <h1 tabindex="-1">Add rule</h1>
+          <p class="rules-connection" data-testid="connection-name"></p>
+        </div>
+      </div>
+      <p class="panel state-message" role="status" data-detail-loading>Loading rule settings…</p>
+      <p class="panel state-message error" role="alert" data-detail-error hidden></p>
+      <form class="panel editor rule-editor" aria-label="Rule editor" novalidate hidden>
+        <fieldset class="settings" aria-label="Rule settings">
+          <div class="rule-identity">
+            <div>
+              <label class="field">
+                Title
+                <input type="text" name="title" data-rule-field="/rule/title" required>
+              </label>
+              <p class="field-error" role="alert" aria-label="Title error" data-rule-error="/rule/title" hidden></p>
+            </div>
+            <div>
+              <label class="field">
+                Position
+                <input type="number" name="position" min="1" step="1" data-rule-field="/rule/position" required>
+              </label>
+              <p class="field-error" role="alert" aria-label="Position error" data-rule-error="/rule/position" hidden></p>
+            </div>
+          </div>
+
+          <section class="rule-section" aria-labelledby="conditions-heading">
+            <h2 id="conditions-heading">Conditions</h2>
+            <label class="field condition-control">
+              Match conditions
+              <select name="match" data-rule-field="/rule/match">
+                <option value="all">All</option>
+                <option value="any">Any</option>
+              </select>
+            </label>
+            <p class="field-error" role="alert" aria-label="Match conditions error" data-rule-error="/rule/match" hidden></p>
+            <div class="condition-list" data-rule-conditions></div>
+            <p class="field-error" role="alert" aria-label="Conditions error" data-rule-error="/rule/conditions" hidden></p>
+            <button type="button" data-add-condition>Add condition</button>
+          </section>
+
+          <section class="rule-section" aria-labelledby="actions-heading">
+            <h2 id="actions-heading">Actions</h2>
+            <label class="checkbox"><input type="checkbox" name="move"> Move to folder</label>
+            <div class="folder-field" data-folder-field hidden>
+              <label class="field" for="destination-folder">Destination folder</label>
+              <input id="destination-folder" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                aria-controls="folder-suggestions" autocomplete="off" spellcheck="false" data-rule-field="/rule/actions/moveToFolder">
+              <ul id="folder-suggestions" class="folder-suggestions" role="listbox" aria-label="Destination folders" hidden></ul>
+              <p class="field-error" role="alert" aria-label="Destination folder error" data-rule-error="/rule/actions/moveToFolder" hidden></p>
+            </div>
+            <label class="checkbox">
+              <input type="checkbox" name="markAsRead" data-rule-field="/rule/actions/markAsRead"> Mark as read
+            </label>
+            <p class="field-error" role="alert" aria-label="Mark as read error" data-rule-error="/rule/actions/markAsRead" hidden></p>
+            <p class="field-error" role="alert" aria-label="Actions error" data-rule-error="/rule/actions" hidden></p>
+          </section>
+
+          <div class="rule-section">
+            <label class="checkbox">
+              <input type="checkbox" name="continueAfterMatch" data-rule-field="/rule/continueAfterMatch"> Continue after match
+            </label>
+            <p class="field-error" role="alert" aria-label="Continue after match error" data-rule-error="/rule/continueAfterMatch" hidden></p>
+            <label class="checkbox">
+              <input type="checkbox" name="applyToExistingInboxMail" data-rule-field="/applyToExistingInboxMail">
+              Apply to previously processed mail still in the inbox
+            </label>
+            <p class="field-error" role="alert" aria-label="Apply to previously processed mail still in the inbox error"
+              data-rule-error="/applyToExistingInboxMail" hidden></p>
+          </div>
+        </fieldset>
+        <p class="notice" role="status" data-rule-save-status hidden></p>
+        <p class="notice error" role="alert" data-rule-save-error hidden></p>
+        <div class="actions">
+          <button type="submit" class="primary" disabled>Save</button>
+        </div>
+      </form>
+    </template>
+
+    <template id="rule-condition">
+      <fieldset class="rule-condition">
+        <legend></legend>
+        <div class="condition-settings">
+          <label class="field" data-condition-type>
+            <span>Condition type</span>
+            <select name="kind" data-rule-field="kind">
+              <option value="text">Text</option>
+              <option value="trueOrFalse">True or false</option>
+              <option value="multipleChoice">Multiple choice</option>
+              <option value="all">All</option>
+              <option value="any">Any</option>
+            </select>
+          </label>
+          <div class="condition-fields" data-condition-fields></div>
+          <div class="rule-actions">
+            <label class="checkbox" data-negate-condition>
+              <input type="checkbox" name="negated" data-rule-field="negated">
+              <span>Negate condition</span>
+            </label>
+            <button type="button" data-remove-condition>Remove condition</button>
+          </div>
+        </div>
+      </fieldset>
+    </template>
+
+    <template id="rule-condition-text">
+      <div class="condition-pair">
+        <div>
+          <label class="field">
+            Field
+            <select name="field" data-rule-field="field">
+              <option value="senderName">Sender name</option>
+              <option value="senderAddress">Sender address</option>
+              <option value="subject">Subject</option>
+            </select>
+          </label>
+        </div>
+        <div>
+          <label class="field">
+            Comparison
+            <select name="comparison" data-rule-field="comparison">
+              <option value="contains">Contains</option>
+              <option value="startsWith">Starts with</option>
+              <option value="endsWith">Ends with</option>
+              <option value="matchesRegex">Matches regex</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <label class="field">
+        Value
+        <input type="text" name="value" data-rule-field="value" required>
+      </label>
+    </template>
+
+    <template id="rule-condition-ai">
+      <label class="field">
+        Question
+        <input type="text" name="question" data-rule-field="question" required>
+      </label>
+      <div class="condition-fields" data-choice-fields></div>
+      <label class="field condition-control">
+        Minimum confidence (%)
+        <input type="number" name="minimumConfidencePercent" min="0" max="100" step="any"
+          data-rule-field="minimumConfidencePercent" required>
+      </label>
+    </template>
+
+    <template id="rule-condition-choices">
+      <label class="field">
+        Answer options
+        <textarea name="options" data-rule-field="options" rows="3" required></textarea>
+      </label>
+      <p class="field-note" data-options-note>Enter one option per line.</p>
+      <label class="field">
+        Option to check
+        <select name="checkedOption" data-rule-field="checkedOption" required></select>
+      </label>
+    </template>
+
+    <template id="rule-condition-group">
+      <p class="field-error" role="alert" aria-label="Conditions error" data-rule-error="conditions" hidden></p>
+      <button type="button" data-add-condition>Add condition to</button>
     </template>
   </body>
 </html>

@@ -83,7 +83,7 @@ h2 {
   margin-block-start: 0.75rem;
 }
 
-.connection-list {
+.connection-list, .rule-list {
   display: grid;
   gap: 0.75rem;
   margin: 0;
@@ -127,7 +127,7 @@ h2 {
   color: #674900;
 }
 
-.connection-actions {
+.connection-actions, .rule-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -177,7 +177,7 @@ h2 {
   background: var(--primary);
 }
 
-button, input, select {
+button, input, select, textarea {
   font: inherit;
 }
 
@@ -274,7 +274,7 @@ h1[tabindex="-1"]:focus {
   font-weight: 620;
 }
 
-.field input, .field select {
+.field :is(input, select, textarea), .folder-field input {
   width: 100%;
   min-width: 0;
   min-height: 2.55rem;
@@ -286,7 +286,7 @@ h1[tabindex="-1"]:focus {
   font-weight: 400;
 }
 
-.field input[aria-invalid="true"], .field select[aria-invalid="true"] {
+.field [aria-invalid="true"], .folder-field input[aria-invalid="true"] {
   border-color: var(--error);
 }
 
@@ -405,8 +405,149 @@ h1[tabindex="-1"]:focus {
   overflow-wrap: anywhere;
 }
 
+.rule-editor {
+  max-width: none;
+}
+
+.rule-editor > .actions {
+  justify-content: end;
+}
+
+.rule-identity, .condition-pair {
+  display: grid;
+  gap: 0.65rem 1rem;
+}
+
+.rule-identity {
+  grid-template-columns: minmax(0, 3fr) minmax(5rem, 1fr);
+}
+
+.condition-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.condition-control {
+  width: min(100%, 21rem);
+}
+
+.rule-section {
+  margin-block-start: 1.25rem;
+  padding-block-start: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.rule-section > h2 {
+  margin-block-end: 0.65rem;
+}
+
+.condition-list, .condition-fields, .condition-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+}
+
+.condition-list:empty, .condition-fields:empty {
+  display: none;
+}
+
+.rule-section > .condition-list {
+  margin-block: 0.65rem;
+}
+
+.rule-section > [data-add-condition] {
+  margin-block-start: 0.65rem;
+}
+
+.rule-condition {
+  min-width: 0;
+  margin: 0;
+  padding: 0.75rem clamp(0.5rem, 2vw, 1rem);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.condition-children {
+  margin-block-start: 0.55rem;
+  margin-inline-start: 0.35rem;
+  padding-inline-start: 0.55rem;
+  border-inline-start: 1px solid var(--border);
+}
+
+/* Condition numbers still show ancestry when further indentation would crowd the controls. */
+:where(.condition-children .condition-children .condition-children) .condition-children {
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+
+.condition-children .rule-condition {
+  padding-inline: clamp(0.4rem, 1vw, 0.75rem);
+}
+
+.rule-condition legend {
+  padding-inline: 0.35rem;
+  color: var(--muted);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.rule-condition .rule-actions {
+  justify-content: space-between;
+  margin-block-start: 0;
+  padding-block-start: 0;
+  border: 0;
+}
+
+.rule-editor .checkbox input {
+  flex-shrink: 0;
+}
+
+.rule-condition [data-add-condition] {
+  justify-self: start;
+}
+
+.rule-condition textarea {
+  resize: vertical;
+}
+
+.folder-field {
+  max-width: 32rem;
+  margin-block: 0.25rem 0.75rem;
+}
+
+.folder-field input {
+  margin-block-start: 0.3rem;
+}
+
+.folder-suggestions {
+  max-height: 13rem;
+  overflow: auto;
+  margin: 0.3rem 0 0;
+  padding: 0.25rem;
+  border: 1px solid var(--control-border);
+  border-radius: 0.4rem;
+  list-style-type: none;
+}
+
+.folder-suggestions [role="option"] {
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.25rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.folder-suggestions [role="option"]:is(:hover, [aria-selected="true"]) {
+  background: #e5f3ee;
+  color: var(--primary-hover);
+}
+
 @media (max-width: 31rem) {
   .endpoint, .credentials {
     grid-template-columns: 1fr;
+  }
+
+  .condition-pair {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

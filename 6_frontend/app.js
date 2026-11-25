@@ -1,22 +1,28 @@
-import { ApiError, connectionPath, errorMessage, request } from './api.js';
+import { ApiError, errorMessage, request, rulePath } from './api.js';
 import { activateConnectionEditor } from './connection-editor.js';
 import { activateOverview } from './connections-overview.js';
+import { activateRuleEditor } from './rule-editor.js';
+import { activateRulesList } from './rules-list.js';
 
 const content = document.querySelector('main');
 let activeView;
-let nextFeedback;
+let nextConnectionFeedback;
+let nextRuleFeedback;
 
-function viewUrl(view, id) {
+function viewUrl(view, id, ruleId) {
   const url = new URL(location.href);
   url.searchParams.delete('view');
   url.searchParams.delete('connection');
+  url.searchParams.delete('rule');
   if (view) url.searchParams.set('view', view);
   if (id !== undefined) url.searchParams.set('connection', id);
+  if (ruleId !== undefined) url.searchParams.set('rule', ruleId);
   return url;
 }
 
-function openDetail(view, connection) {
-  history.pushState({ fromOverview: true }, '', viewUrl(view, connection?.id));
+function openDetail(view, connection, { fromRules = false, ruleId } = {}) {
+  const state = fromRules ? { fromRules: true } : { fromOverview: true };
+  history.pushState(state, '', viewUrl(view, connection?.id, ruleId));
   showCurrentView({ moveFocus: true, connection });
 }
 
@@ -52,7 +58,7 @@ async function openEditor({ id, connection, signal, exit }) {
     connection,
     signal,
     onSaved() {
-      nextFeedback = connection
+      nextConnectionFeedback = connection
         ? { message: 'Connection updated.', id: 'connection-updated' }
         : { message: 'Connection added.', id: 'connection-added' };
       exit();
@@ -60,30 +66,54 @@ async function openEditor({ id, connection, signal, exit }) {
   });
 }
 
-async function openRules({ id, connection, signal }) {
+async function openRules({ id, connection, ruleEditor, ruleId, signal, exit }) {
   const connectionName = content.querySelector('[data-testid="connection-name"]');
   const loading = content.querySelector('[data-detail-loading]');
   const errorNotice = content.querySelector('[data-detail-error]');
-  const empty = content.querySelector('[data-testid="no-saved-rules"]');
-  const list = content.querySelector('[aria-label="Saved rules"]');
+  const feedback = nextRuleFeedback?.connectionId === id ? nextRuleFeedback : undefined;
+  nextRuleFeedback = undefined;
+  if (feedback && !ruleEditor) {
+    const notice = content.querySelector('[data-rule-feedback]');
+    notice.textContent = feedback.message;
+    notice.dataset.testid = feedback.id;
+    notice.hidden = false;
+  }
   try {
     const savedConnection = connection ?? await loadConnection(id, signal);
     if (signal.aborted) return;
     connectionName.textContent = savedConnection.displayName;
-    const rules = await request(`${connectionPath(id)}/rules`, { signal });
+    const rules = await request(rulePath(id), { signal });
     if (signal.aborted) return;
-    for (const { rule } of rules) {
-      const item = document.createElement('li');
-      item.className = 'panel saved-rule';
-      item.dataset.testid = 'rule-title';
-      item.textContent = rule.title;
-      list.append(item);
+
+    if (ruleEditor) {
+      const saved = rules.find((entry) => entry.id === ruleId);
+      if (ruleId !== undefined && !saved) throw new ApiError(404, { message: 'This rule is no longer available.' });
+      const form = content.querySelector('form');
+      activateRuleEditor(form, {
+        connectionId: id,
+        saved,
+        maximumPosition: rules.length + (saved ? 0 : 1),
+        signal,
+        onSaved() {
+          nextRuleFeedback = saved
+            ? { connectionId: id, message: 'Rule updated.', id: 'rule-updated' }
+            : { connectionId: id, message: 'Rule added.', id: 'rule-added' };
+          exit();
+        },
+      });
+      form.hidden = false;
+    } else {
+      activateRulesList(content, {
+        connectionId: id,
+        rules,
+        signal,
+        onAdd: () => openDetail('add-rule', savedConnection, { fromRules: true }),
+        onEdit: (selected) => openDetail('edit-rule', savedConnection, { fromRules: true, ruleId: selected }),
+      });
     }
-    list.hidden = rules.length === 0;
-    empty.hidden = rules.length > 0;
   } catch (error) {
     if (signal.aborted) return;
-    errorNotice.textContent = errorMessage(error, 'Could not load filtering rules.');
+    errorNotice.textContent = errorMessage(error, ruleEditor ? 'Could not load rule settings.' : 'Could not load filtering rules.');
     errorNotice.hidden = false;
   } finally {
     loading.hidden = true;
@@ -97,35 +127,41 @@ function showCurrentView({ moveFocus = false, connection } = {}) {
   const params = new URLSearchParams(location.search);
   const view = params.get('view');
   const id = params.get('connection') || undefined;
+  const ruleId = params.get('rule') || undefined;
   const isEdit = view === 'edit-connection' && id !== undefined;
   const isEditor = view === 'add-connection' || isEdit;
   const isRules = view === 'filtering-rules' && id !== undefined;
-  const template = document.getElementById(isEditor ? 'connection-editor' : isRules ? 'filtering-rules' : 'overview');
+  const isRuleEditor = id !== undefined && (view === 'add-rule' || (view === 'edit-rule' && ruleId !== undefined));
+  const templateId = isEditor ? 'connection-editor' : isRuleEditor ? 'rule-editor' : isRules ? 'filtering-rules' : 'overview';
+  const template = document.getElementById(templateId);
   content.replaceChildren(template.content.cloneNode(true));
 
   let leaving = false;
   function exit() {
     if (leaving || signal.aborted) return;
     leaving = true;
-    if (history.state?.fromOverview) {
+    const routedFromParent = isRuleEditor ? history.state?.fromRules : history.state?.fromOverview;
+    if (routedFromParent) {
       history.back();
     } else {
-      history.replaceState(null, '', viewUrl());
+      const parent = isRuleEditor ? viewUrl('filtering-rules', id) : viewUrl();
+      history.replaceState(null, '', parent);
       showCurrentView({ moveFocus: true });
     }
   }
 
-  if (isEditor || isRules) content.querySelector('[data-back]').addEventListener('click', exit);
+  if (isEditor || isRules || isRuleEditor) content.querySelector('[data-back]').addEventListener('click', exit);
   const heading = content.querySelector('h1');
   if (isEditor) {
     if (isEdit) heading.textContent = 'Edit connection';
     void openEditor({ id: isEdit ? id : undefined, connection, signal, exit });
-  } else if (isRules) {
-    void openRules({ id, connection, signal });
+  } else if (isRules || isRuleEditor) {
+    if (view === 'edit-rule') heading.textContent = 'Edit rule';
+    void openRules({ id, connection, ruleEditor: isRuleEditor, ruleId: view === 'edit-rule' ? ruleId : undefined, signal, exit });
   } else {
     activateOverview(content, {
       signal,
-      feedback: nextFeedback,
+      feedback: nextConnectionFeedback,
       routes: {
         openAdd: () => openDetail('add-connection'),
         openEditor: (selected) => openDetail('edit-connection', selected),
@@ -133,7 +169,7 @@ function showCurrentView({ moveFocus = false, connection } = {}) {
         rulesUrl: (selectedId) => viewUrl('filtering-rules', selectedId),
       },
     });
-    nextFeedback = undefined;
+    nextConnectionFeedback = undefined;
   }
 
   document.title = `${heading.textContent} | AIMAP`;
