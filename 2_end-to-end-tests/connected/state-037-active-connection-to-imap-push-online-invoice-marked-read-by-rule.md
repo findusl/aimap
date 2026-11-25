@@ -41,3 +41,11 @@ The connection and its **Read invoices** rule meet [State 014 — Active connect
 1. As another mail client, mark the previously sorted invoice unread. Edit the saved connection, change only its server address to the second address, and save. Verify the updated connection reconnects to that mailbox.
 2. Rename **Read invoices** to **Read relocated invoices** and save with **Apply to previously processed mail still in the inbox** unchecked. The confirmation establishes that [inbox catch-up has finished](../../1_features/uc-150-start-or-stop-imap-connection.md#mail-already-in-the-inbox). The earlier invoice is still unread.
 3. Deliver a fresh unread invoice. Verify it becomes read in the inbox and the earlier one stays unread. Restore the original rule title. The new invoice is the identified message for [State 037](state-037-active-connection-to-imap-push-online-invoice-marked-read-by-rule.md) at the updated address.
+
+## TC 037-06 — Retry an opted-in edit after the mailbox becomes unavailable
+
+**Use case** — [UC 200 — The service cannot check the inbox for an opted-in save](../../1_features/uc-200-create-filtering-rule.md#the-service-cannot-check-the-inbox-for-an-opted-in-save) · [UC 220](../../1_features/uc-220-edit-filtering-rule.md).
+
+1. Edit **Read invoices**. Rename it **File and read invoices**, add a move to Work/Receipts, and select **Apply to previously processed mail still in the inbox**.
+2. Take the mailbox offline and submit the edit. Verify the editor reports the inbox check failed and keeps the edited settings and opt-in ready to retry. The invoice is still read in the inbox. Open the saved rule in a separate browser tab and verify **Read invoices** still has only the read action.
+3. Bring the mailbox back online and wait for the connection to resume. Save the retained draft. Verify the update confirmation and that the earlier invoice is now read in Work/Receipts and absent from the inbox. Verify [State 015](state-015-active-connection-to-imap-push-online-one-move-and-mark-as-read-rule.md).

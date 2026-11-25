@@ -17,3 +17,7 @@ The user can change the [rule settings](uc-200-create-filtering-rule.md#business
 ### The edited rule is incomplete or invalid
 
 Follow the [correction flow in UC 200](uc-200-create-filtering-rule.md#the-rule-is-incomplete-or-invalid).
+
+### The service cannot check the inbox for an opted-in save
+
+Follow the [retry flow in UC 200](uc-200-create-filtering-rule.md#the-service-cannot-check-the-inbox-for-an-opted-in-save).

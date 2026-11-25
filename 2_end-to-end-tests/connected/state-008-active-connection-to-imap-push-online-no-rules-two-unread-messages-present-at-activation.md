@@ -17,7 +17,7 @@
 **Starting condition** — Use two distinguishable earlier messages whose subjects both contain `invoice`.
 
 1. Add **File receipts** with subject contains `invoice`, a move to Work/Receipts, and continue after a match. Verify **Apply to previously processed mail still in the inbox** is unchecked. Leave it unchecked and save.
-2. Confirm the saved rule. Both invoices from before the rule was added are still unread in the inbox and absent from Work/Receipts. Verify [State 031](state-031-active-connection-to-imap-push-online-move-rule-and-two-earlier-unread-messages.md). [UC 009 — No rule matches](../../1_features/uc-009-sort-incoming-email.md#no-rule-matches)
+2. Confirm the saved rule, then deliver a new unread invoice. Wait for it to appear unread in Work/Receipts. Both invoices from before the rule was added are still unread in the inbox and absent from Work/Receipts. Verify [State 031](state-031-active-connection-to-imap-push-online-move-rule-and-two-earlier-unread-messages.md). [UC 009](../../1_features/uc-009-sort-incoming-email.md)
 
 ## TC 008-03 — A new rule moves only the earlier invoice still in the inbox at save
 

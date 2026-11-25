@@ -18,4 +18,6 @@ Deletion opens a dialog showing the selected title with **Delete** and **Cancel*
 
 When a save is waiting for this connection’s inbox catch-up, a visible notice with test identifier `rule-save-queued` identifies the pending save. The usual save confirmation appears after the rule is saved. [UC 150](../1_features/uc-150-start-or-stop-imap-connection.md#mail-already-in-the-inbox)
 
+If the inbox check fails for an opted-in save, the editor shows an alert named **Rule save error** explaining the failure. It keeps the draft and opt-in selected, with **Save** available to retry. [UC 200](../1_features/uc-200-create-filtering-rule.md#the-service-cannot-check-the-inbox-for-an-opted-in-save)
+
 The [shared UI contract](ui-contract.md#filtering-rules) names the checkbox for applying a rule to existing inbox mail.

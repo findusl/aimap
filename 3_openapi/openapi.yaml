@@ -145,6 +145,7 @@ paths:
         '202': { $ref: '#/components/responses/RuleSaveQueued' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/InvalidInput' }
+        '503': { $ref: '#/components/responses/RuleReplayUnavailable' }
 
   /connections/{connectionId}/rules/{ruleId}:
     parameters:
@@ -159,6 +160,7 @@ paths:
         '202': { $ref: '#/components/responses/RuleSaveQueued' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/InvalidInput' }
+        '503': { $ref: '#/components/responses/RuleReplayUnavailable' }
     delete:
       operationId: deleteRule
       summary: Remove the confirmed rule (UC 230)
@@ -200,7 +202,9 @@ paths:
       summary: Follow a rule save queued during inbox catch-up (UC 150)
       responses:
         '200':
-          description: Read again while queued. A saved or failed result is final for this save.
+          description: |
+            Read again while queued. A saved or failed result is final for this save.
+            If the inbox check fails for an opted-in save, the result is failed and the rule is unchanged.
           content:
             application/json:
               schema:
@@ -295,6 +299,11 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/SavedRule' }
+    RuleReplayUnavailable:
+      description: The inbox check for an opted-in save could not complete. The rule is unchanged. The submission can be retried.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     RuleSaveQueued:
       description: |
         The save is waiting for this connection's inbox catch-up. Poll the Location

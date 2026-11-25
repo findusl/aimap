@@ -38,3 +38,7 @@ This option is off each time the user opens a rule for creation or editing. When
 ### The rule is incomplete or invalid
 
 The service identifies what needs correction, such as an invalid regular expression. The user can correct the rule and save it.
+
+### The service cannot check the inbox for an opted-in save
+
+The service keeps the saved rules as they were and explains that it could not check the inbox. The draft and its opt-in remain available for the user to retry.
