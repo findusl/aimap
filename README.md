@@ -12,6 +12,8 @@ cargo run --locked --manifest-path 5_backend/Cargo.toml
 
 Open [http://127.0.0.1:8080](http://127.0.0.1:8080) and add your IMAP account. The server must support new-mail notifications. Moving messages also requires native IMAP move support. [Add an IMAP server](1_features/uc-100-add-imap-server.md) · [IMAP move actions](4_technical-tweaks/backend.md#imap-move-actions)
 
+Edit the existing connection to keep its processing history when the same mailbox changes address or login, and add a new connection for a different mailbox. [Edit an IMAP connection](1_features/uc-130-edit-imap-connection.md)
+
 Text rules work without an AI service. To use AI conditions, set `AIMAP_DECIDER_URL` to the complete System One endpoint URL. Set `AIMAP_DECIDER_TIMEOUT_MS` to override the 30-second request deadline. For a private IMAP certificate authority, set `AIMAP_IMAP_CA_FILE` to its PEM trust bundle. [Backend settings](5_backend/README.md) · [AI decision service](4_technical-tweaks/ai-decision-service.md)
 
 ## Deployment
