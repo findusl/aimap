@@ -4,28 +4,31 @@ use std::{
 	sync::{Arc, Mutex},
 };
 
-use rusqlite::{Connection, Row, TransactionBehavior};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, TransactionBehavior, params};
 
-use crate::Error;
+use crate::{
+	Error,
+	imap::{self, InboxSnapshot, Security},
+	model::{ConnectionSettings, SavedConnection, StartFailure, State},
+};
+
+const SUMMARY_FIELDS: &str =
+	"id, display_name, server_address, port, security, username, state, start_failure_code, start_failure_message";
+const MIGRATIONS: &[&str] = &[
+	include_str!("../migrations/001_connections.sql"),
+	include_str!("../migrations/002_activity_and_history.sql"),
+];
 
 #[derive(Clone)]
 pub(crate) struct ConnectionStore {
 	database: Arc<Mutex<Connection>>,
 }
 
-pub(crate) struct SavedConnection {
-	pub(crate) id: String,
-	pub(crate) display_name: String,
-	pub(crate) server_address: String,
-	pub(crate) port: u16,
-	pub(crate) security: String,
-	pub(crate) username: Option<String>,
-	pub(crate) has_stored_password: bool,
-}
-
 impl ConnectionStore {
 	pub(crate) fn open(path: &Path) -> Result<Self, Error> {
-		let mut database = Connection::open(path)?;
+		#[cfg(unix)]
+		protect_database(path)?;
+		let mut database = Connection::open_with_flags(path, OpenFlags::default() & !OpenFlags::SQLITE_OPEN_URI)?;
 		database.pragma_update(None, "foreign_keys", true)?;
 		migrate(&mut database)?;
 		Ok(Self {
@@ -34,49 +37,231 @@ impl ConnectionStore {
 	}
 
 	pub(crate) async fn list(&self) -> Result<Vec<SavedConnection>, Error> {
+		self.run(|database| {
+			let mut query = database.prepare(&format!("SELECT {SUMMARY_FIELDS} FROM connections ORDER BY id"))?;
+			query.query_map([], read_summary)?.collect()
+		})
+		.await
+	}
+
+	pub(crate) async fn summary(&self, id: &str) -> Result<Option<SavedConnection>, Error> {
+		let id = id.to_owned();
+		self.run(move |database| {
+			let sql = format!("SELECT {SUMMARY_FIELDS} FROM connections WHERE id = ?1");
+			database.query_row(&sql, [id], read_summary).optional()
+		})
+		.await
+	}
+
+	pub(crate) async fn settings(&self, id: &str) -> Result<Option<(ConnectionSettings, State)>, Error> {
+		let id = id.to_owned();
+		self.run(move |database| {
+			let sql = format!("SELECT {SUMMARY_FIELDS}, password FROM connections WHERE id = ?1");
+			database.query_row(&sql, [id], read_settings).optional()
+		})
+		.await
+	}
+
+	pub(crate) async fn insert(&self, id: String, settings: ConnectionSettings) -> Result<ConnectionSettings, Error> {
+		self.run(move |database| {
+			write_settings(database, &id, &settings)?;
+			Ok(settings)
+		})
+		.await
+	}
+
+	pub(crate) async fn update(
+		&self,
+		id: String,
+		settings: ConnectionSettings,
+		restart: bool,
+	) -> Result<ConnectionSettings, Error> {
+		self.run(move |database| {
+			update_settings(database, &id, &settings, restart)?;
+			Ok(settings)
+		})
+		.await
+	}
+
+	pub(crate) async fn delete(&self, id: String) -> Result<(), Error> {
+		self.run(move |database| {
+			database.execute("DELETE FROM connections WHERE id = ?1", [id])?;
+			Ok(())
+		})
+		.await
+	}
+
+	pub(crate) async fn set_state(&self, id: &str, state: State, failure: Option<imap::Failure>) -> Result<(), Error> {
+		let id = id.to_owned();
+		self.run(move |database| {
+			let code = failure.map(imap::Failure::code);
+			let message = failure.map(imap::Failure::message);
+			database
+				.execute(
+					"UPDATE connections SET state = ?1, start_failure_code = ?2, start_failure_message = ?3 WHERE id = ?4",
+					params![state.code(), code, message, id],
+				)
+				.map(drop)
+		})
+		.await
+	}
+
+	pub(crate) async fn mark_recovering(&self) -> Result<(), Error> {
+		self.run(|database| {
+			database.execute(
+				"UPDATE connections SET state = 'reconnecting' WHERE state = 'connected'",
+				[],
+			)?;
+			Ok(())
+		})
+		.await
+	}
+
+	pub(crate) async fn record_processed(&self, id: &str, snapshot: InboxSnapshot) -> Result<(), Error> {
+		if snapshot.uids.is_empty() {
+			return Ok(());
+		}
+		let id = id.to_owned();
+		self.run(move |database| insert_history(database, &id, snapshot)).await
+	}
+
+	async fn run<T: Send + 'static>(
+		&self,
+		operation: impl FnOnce(&mut Connection) -> rusqlite::Result<T> + Send + 'static,
+	) -> Result<T, Error> {
 		let database = Arc::clone(&self.database);
 		tokio::task::spawn_blocking(move || {
-			let database = database
+			let mut database = database
 				.lock()
 				.map_err(|_| io::Error::other("SQLite connection lock poisoned"))?;
-			Ok(load_connections(&database)?)
+			Ok(operation(&mut database)?)
 		})
 		.await?
 	}
 }
 
-fn load_connections(database: &Connection) -> rusqlite::Result<Vec<SavedConnection>> {
-	let mut statement = database.prepare(
-		"SELECT id, display_name, server_address, port, security, username, password IS NOT NULL
-		 FROM connections
-		 ORDER BY id",
-	)?;
-	statement.query_map([], read_connection)?.collect()
+fn read_settings(row: &Row<'_>) -> rusqlite::Result<(ConnectionSettings, State)> {
+	let summary = read_summary(row)?;
+	let state = summary.state;
+	Ok((summary.into_settings(row.get("password")?), state))
 }
 
-fn read_connection(row: &Row<'_>) -> rusqlite::Result<SavedConnection> {
+fn read_summary(row: &Row<'_>) -> rusqlite::Result<SavedConnection> {
 	Ok(SavedConnection {
-		id: row.get(0)?,
-		display_name: row.get(1)?,
-		server_address: row.get(2)?,
-		port: row.get(3)?,
-		security: row.get(4)?,
-		username: row.get(5)?,
-		has_stored_password: row.get(6)?,
+		id: row.get("id")?,
+		display_name: row.get("display_name")?,
+		server_address: row.get("server_address")?,
+		port: row.get("port")?,
+		security: Security::from_code(&row.get::<_, String>("security")?).ok_or(rusqlite::Error::InvalidQuery)?,
+		username: row.get("username")?,
+		state: State::from_code(&row.get::<_, String>("state")?).ok_or(rusqlite::Error::InvalidQuery)?,
+		start_failure: read_failure(row)?,
 	})
+}
+
+fn read_failure(row: &Row<'_>) -> rusqlite::Result<Option<StartFailure>> {
+	Ok(row
+		.get::<_, Option<String>>("start_failure_code")?
+		.zip(row.get("start_failure_message")?)
+		.map(|(code, message)| StartFailure { code, message }))
+}
+
+fn write_settings(database: &Connection, id: &str, settings: &ConnectionSettings) -> rusqlite::Result<()> {
+	settings_statement(
+		database,
+		"INSERT INTO connections (id, display_name, server_address, port, security, username, password, state)
+		 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+		id,
+		settings,
+		State::Starting.code(),
+	)
+}
+
+fn update_settings(
+	database: &Connection,
+	id: &str,
+	settings: &ConnectionSettings,
+	restart: bool,
+) -> rusqlite::Result<()> {
+	settings_statement(
+		database,
+		"UPDATE connections SET display_name = ?2, server_address = ?3, port = ?4, security = ?5,
+		 username = ?6, password = ?7, state = coalesce(?8, state),
+		 start_failure_code = CASE WHEN ?8 IS NULL THEN start_failure_code END,
+		 start_failure_message = CASE WHEN ?8 IS NULL THEN start_failure_message END
+		 WHERE id = ?1",
+		id,
+		settings,
+		restart.then_some(State::Starting.code()),
+	)
+}
+
+fn settings_statement(
+	database: &Connection,
+	sql: &str,
+	id: &str,
+	settings: &ConnectionSettings,
+	state: impl rusqlite::ToSql,
+) -> rusqlite::Result<()> {
+	let mailbox = &settings.mailbox;
+	let credentials = mailbox.credentials.as_ref();
+	let parameters = params![
+		id,
+		settings.display_name,
+		mailbox.server_address,
+		mailbox.port,
+		mailbox.security.code(),
+		credentials.map(|value| &value.username),
+		credentials.map(|value| &value.password),
+		state,
+	];
+	database.execute(sql, parameters).map(drop)
+}
+
+fn insert_history(database: &mut Connection, id: &str, snapshot: InboxSnapshot) -> rusqlite::Result<()> {
+	let transaction = database.transaction()?;
+	{
+		let mut insert = transaction.prepare(
+			"INSERT INTO processing_history (connection_id, mailbox, uid_validity, uid, outcome)
+			 VALUES (?1, ?2, ?3, ?4, 'processed')
+			 ON CONFLICT (connection_id, mailbox, uid_validity, uid) DO NOTHING",
+		)?;
+		for uid in snapshot.uids {
+			insert.execute(params![id, imap::INBOX, snapshot.uid_validity, uid])?;
+		}
+	}
+	transaction.commit()
 }
 
 fn migrate(database: &mut Connection) -> Result<(), Error> {
 	let transaction = database.transaction_with_behavior(TransactionBehavior::Immediate)?;
-	let version: u32 = transaction.pragma_query_value(None, "user_version", |row| row.get(0))?;
-	match version {
-		0 => {
-			transaction.execute_batch(include_str!("../migrations/001_connections.sql"))?;
-			transaction.pragma_update(None, "user_version", 1)?;
-		}
-		1 => {}
-		_ => return Err(format!("Unsupported SQLite schema version {version}").into()),
+	let version = transaction.pragma_query_value(None, "user_version", |row| row.get::<_, u32>(0))? as usize;
+	if version > MIGRATIONS.len() {
+		return Err(format!("Unsupported SQLite schema version {version}").into());
 	}
+	for migration in &MIGRATIONS[version..] {
+		transaction.execute_batch(migration)?;
+	}
+	transaction.pragma_update(None, "user_version", MIGRATIONS.len() as u32)?;
 	transaction.commit()?;
 	Ok(())
+}
+
+#[cfg(unix)]
+fn protect_database(path: &Path) -> io::Result<()> {
+	use std::{
+		fs::{OpenOptions, Permissions},
+		os::unix::fs::{OpenOptionsExt, PermissionsExt},
+	};
+	if path == Path::new(":memory:") {
+		return Ok(());
+	}
+	let file = OpenOptions::new()
+		.read(true)
+		.write(true)
+		.create(true)
+		.truncate(false)
+		.mode(0o600)
+		.open(path)?;
+	file.set_permissions(Permissions::from_mode(0o600))
 }

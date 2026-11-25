@@ -1,34 +1,104 @@
-use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
+mod input;
+
+use axum::{
+	Json, Router,
+	extract::{Path, State},
+	http::{StatusCode, header},
+	response::{IntoResponse, Response},
+	routing::{get, post, put},
+};
 use serde::Serialize;
 use tower_http::services::ServeDir;
 
-use crate::store::{ConnectionStore, SavedConnection};
+use crate::{
+	imap,
+	model::{SavedConnection, StartFailure},
+	supervisor::{ActionError, Connections, complete_mutation},
+};
 
-pub(crate) fn router(store: ConnectionStore) -> Router {
+use self::input::{Issue, Payload};
+
+pub(crate) fn router(connections: Connections) -> Router {
 	let frontend_root = concat!(env!("CARGO_MANIFEST_DIR"), "/../6_frontend");
 	let api = Router::new()
-		.route("/connections", get(list_connections))
+		.route("/connections", get(list_connections).post(create_connection))
+		.route("/connections/{id}", put(update_connection).delete(delete_connection))
+		.route("/connections/{id}/activity", put(set_connection_activity))
+		.route("/connections/{id}/test", post(test_edited_connection))
+		.route("/connections/{id}/rules", get(list_rules))
+		.route("/connection-tests", post(test_new_connection))
 		.fallback(StatusCode::NOT_FOUND)
-		.with_state(store);
+		.with_state(connections);
 	Router::new()
 		.nest("/api", api)
 		.fallback_service(ServeDir::new(frontend_root))
 }
 
-async fn list_connections(
-	State(store): State<ConnectionStore>,
-) -> Result<Json<Vec<ConnectionResponse>>, (StatusCode, Json<ErrorResponse>)> {
-	store
+async fn list_connections(State(connections): State<Connections>) -> Result<impl IntoResponse, ApiError> {
+	let body: Vec<_> = connections
 		.list()
-		.await
-		.map(|connections| Json(connections.into_iter().map(ConnectionResponse::from).collect()))
-		.map_err(|error| {
-			eprintln!("Could not read saved connections: {error}");
-			let response = ErrorResponse {
-				message: "Could not read saved connections.",
-			};
-			(StatusCode::INTERNAL_SERVER_ERROR, Json(response))
-		})
+		.await?
+		.into_iter()
+		.map(ConnectionResponse::from)
+		.collect();
+	Ok(([(header::CACHE_CONTROL, "no-store")], Json(body)))
+}
+
+async fn create_connection(
+	State(connections): State<Connections>,
+	payload: Payload,
+) -> Result<(StatusCode, Json<ConnectionResponse>), ApiError> {
+	let draft = input::connection_draft(payload)?;
+	let saved = complete_mutation(async move { connections.create(draft).await }).await?;
+	Ok((StatusCode::CREATED, Json(saved.into())))
+}
+
+async fn update_connection(
+	State(connections): State<Connections>,
+	Path(id): Path<String>,
+	payload: Payload,
+) -> Result<Json<ConnectionResponse>, ApiError> {
+	let draft = input::connection_draft(payload)?;
+	let saved = complete_mutation(async move { connections.update(id, draft).await }).await?;
+	Ok(Json(saved.into()))
+}
+
+async fn set_connection_activity(
+	State(connections): State<Connections>,
+	Path(id): Path<String>,
+	payload: Payload,
+) -> Result<Json<ConnectionResponse>, ApiError> {
+	let active = input::connection_activity(payload)?;
+	let saved = complete_mutation(async move { connections.set_active(&id, active).await }).await?;
+	Ok(Json(saved.into()))
+}
+
+async fn delete_connection(
+	State(connections): State<Connections>,
+	Path(id): Path<String>,
+) -> Result<StatusCode, ApiError> {
+	complete_mutation(async move { connections.delete(id).await }).await?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+async fn test_new_connection(payload: Payload) -> Result<Json<TestResponse>, ApiError> {
+	let draft = input::connection_draft(payload)?;
+	let settings = draft.resolve(None).map_err(ActionError::from)?;
+	Ok(Json(settings.mailbox.test().await.into()))
+}
+
+async fn test_edited_connection(
+	State(connections): State<Connections>,
+	Path(id): Path<String>,
+	payload: Payload,
+) -> Result<Json<TestResponse>, ApiError> {
+	let draft = input::connection_draft(payload)?;
+	Ok(Json(connections.test_saved(&id, draft).await?.into()))
+}
+
+async fn list_rules(State(connections): State<Connections>, Path(id): Path<String>) -> Result<Json<[(); 0]>, ApiError> {
+	connections.summary(&id).await?;
+	Ok(Json([]))
 }
 
 #[derive(Serialize)]
@@ -38,31 +108,120 @@ struct ConnectionResponse {
 	display_name: String,
 	server_address: String,
 	port: u16,
-	security: String,
+	security: &'static str,
 	use_login: bool,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	username: Option<String>,
 	has_stored_password: bool,
 	status: &'static str,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	start_failure: Option<FailureResponse>,
 }
 
 impl From<SavedConnection> for ConnectionResponse {
 	fn from(connection: SavedConnection) -> Self {
+		let use_login = connection.username.is_some();
 		Self {
 			id: connection.id,
 			display_name: connection.display_name,
 			server_address: connection.server_address,
 			port: connection.port,
-			security: connection.security,
-			use_login: connection.username.is_some(),
+			security: connection.security.code(),
+			use_login,
 			username: connection.username,
-			has_stored_password: connection.has_stored_password,
-			status: "notConnected",
+			has_stored_password: use_login,
+			status: connection.state.status(),
+			start_failure: connection.start_failure.map(FailureResponse::from),
 		}
 	}
 }
 
 #[derive(Serialize)]
+struct FailureResponse {
+	code: String,
+	message: String,
+}
+
+impl From<StartFailure> for FailureResponse {
+	fn from(failure: StartFailure) -> Self {
+		Self {
+			code: failure.code,
+			message: failure.message,
+		}
+	}
+}
+
+#[derive(Serialize)]
+#[serde(tag = "outcome", rename_all = "camelCase")]
+enum TestResponse {
+	Passed,
+	Failed { failure: FailureResponse },
+}
+
+impl From<Result<(), imap::Failure>> for TestResponse {
+	fn from(result: Result<(), imap::Failure>) -> Self {
+		match result {
+			Ok(()) => Self::Passed,
+			Err(failure) => Self::Failed {
+				failure: FailureResponse {
+					code: failure.code().to_owned(),
+					message: failure.message().to_owned(),
+				},
+			},
+		}
+	}
+}
+
+struct ApiError {
+	status: StatusCode,
+	body: ErrorResponse,
+}
+
+#[derive(Serialize)]
 struct ErrorResponse {
 	message: &'static str,
+	#[serde(skip_serializing_if = "Vec::is_empty")]
+	issues: Vec<Issue>,
+}
+
+impl ApiError {
+	fn message(status: StatusCode, message: &'static str) -> Self {
+		Self {
+			status,
+			body: ErrorResponse {
+				message,
+				issues: Vec::new(),
+			},
+		}
+	}
+}
+
+impl From<Issue> for ApiError {
+	fn from(issue: Issue) -> Self {
+		let mut error = Self::message(StatusCode::UNPROCESSABLE_ENTITY, "Correct the connection settings.");
+		error.body.issues.push(issue);
+		error
+	}
+}
+
+impl From<ActionError> for ApiError {
+	fn from(error: ActionError) -> Self {
+		match error {
+			ActionError::NotFound => Self::message(StatusCode::NOT_FOUND, "Connection not found."),
+			ActionError::MissingPassword => Issue::new("/password", "Enter a password.").into(),
+			ActionError::Internal => {
+				eprintln!("Could not complete a saved connection operation.");
+				Self::message(
+					StatusCode::INTERNAL_SERVER_ERROR,
+					"Could not complete the connection operation.",
+				)
+			}
+		}
+	}
+}
+
+impl IntoResponse for ApiError {
+	fn into_response(self) -> Response {
+		(self.status, Json(self.body)).into_response()
+	}
 }
