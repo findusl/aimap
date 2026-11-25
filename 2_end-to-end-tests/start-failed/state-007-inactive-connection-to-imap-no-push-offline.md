@@ -1,6 +1,6 @@
 # State 007 — Inactive connection to IMAP_NO_PUSH (offline)
 
-- The saved settings belong to [IMAP_NO_PUSH](../imap-fixtures.md#imap_no_push). That server is offline.
+- The saved settings belong to [IMAP_NO_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_no_push). That server is offline.
 - The connections overview lists exactly one connection with the saved display name and server address. After the failed start, it shows **Not connected**, the reason when known, and an off toggle available for retry. [UC 150](../../1_features/uc-150-start-or-stop-imap-connection.md#the-connection-cannot-start)
 
 ## TC 007-01 — Retry after the server returns reports missing new-mail notifications

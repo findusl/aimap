@@ -1,7 +1,7 @@
 # State 012 — One active and one manually stopped connection to IMAP_PUSH (online), no rules
 
 - Both saved connections are listed with their respective display names and addresses. The entry the user stopped is switched off and shows **Not connected**. The other is switched on and shows **Connected**. Each connection's **Filtering rules** view shows **No saved rules**.
-- Each address belongs to a separate online instance of [IMAP_PUSH](../imap-fixtures.md#imap_push). Only the active connection's fixture has AIMAP watching its mailbox.
+- Each address belongs to a separate online instance of [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push). Only the active connection's fixture has AIMAP watching its mailbox.
 
 ## TC 012-01 — Restart one mailbox while the other stays active
 

@@ -1,6 +1,6 @@
 # State 021 — Active connection to IMAP_PUSH (online), review rule before receipts rule
 
-One connection to [IMAP_PUSH](../imap-fixtures.md#imap_push) is **Connected**. The two continuing subject-contains-`invoice` rules are ordered **Review invoices** (Work/Review) then **File receipts** (Work/Receipts).
+One connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) is **Connected**. The two continuing subject-contains-`invoice` rules are ordered **Review invoices** (Work/Review) then **File receipts** (Work/Receipts).
 
 ## TC 021-01 — After reordering, new mail follows the last matching move rule
 

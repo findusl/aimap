@@ -1,0 +1,112 @@
+"""Run after building the fixture with python3 fixtures/imap/tests/wire.py."""
+
+import imaplib
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import unittest
+
+BINARY = Path(__file__).resolve().parents[2] / 'target' / 'debug' / (
+    'aimap-imap-fixture.exe' if os.name == 'nt' else 'aimap-imap-fixture'
+)
+USERNAME = 'wire@example.test'
+PASSWORD = 'fixture-password'
+
+
+class Fixture:
+    def __init__(self, **options):
+        config = dict(
+            bindHost='127.0.0.1', port=0, online=True,
+            security='Unencrypted', username=USERNAME, password=PASSWORD,
+            push=True, folders=['Archive'],
+        )
+        config.update(options)
+        self.process = subprocess.Popen(
+            [BINARY], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+            env={**os.environ, 'AIMAP_IMAP_CONFIG': json.dumps(config)},
+        )
+        try:
+            ready = self.process.stdout.readline()
+            if not ready:
+                raise RuntimeError('Fixture exited before reporting readiness')
+            self.port = json.loads(ready)['ready']['port']
+        except BaseException:
+            self.close()
+            raise
+        self.next_id = 1
+
+    def request(self, command, **options):
+        request = dict(id=self.next_id, command=command, **options)
+        self.next_id += 1
+        self.process.stdin.write(json.dumps(request) + '\n')
+        self.process.stdin.flush()
+        reply = json.loads(self.process.stdout.readline())
+        if reply['id'] != request['id']:
+            raise AssertionError(f'Unexpected fixture reply {reply}')
+        if 'error' in reply:
+            raise RuntimeError(reply['error'])
+        return reply['result']
+
+    def close(self):
+        try:
+            self.process.stdin.close()
+            if self.process.wait(timeout=5) != 0:
+                raise RuntimeError('Fixture exited unsuccessfully')
+        finally:
+            if self.process.poll() is None:
+                self.process.kill()
+                self.process.wait()
+            self.process.stdout.close()
+
+
+class ImapWireTest(unittest.TestCase):
+    def test_idle_and_scoped_mutation_refusals(self):
+        fixture = Fixture()
+        self.addCleanup(fixture.close)
+        watcher = socket.create_connection(('127.0.0.1', fixture.port), timeout=5)
+        self.addCleanup(watcher.close)
+        stream = watcher.makefile('rb')
+        self.addCleanup(stream.close)
+        self.assertTrue(stream.readline().startswith(b'* OK'))
+        watcher.sendall(f'a1 LOGIN {USERNAME} {PASSWORD}\r\na2 SELECT INBOX\r\na3 IDLE\r\n'.encode())
+        lines = []
+        while not any(line.startswith(b'+') for line in lines):
+            line = stream.readline()
+            self.assertTrue(line, 'Client disconnected before IDLE')
+            lines.append(line)
+        self.assertTrue(any(line.startswith(b'a2 OK') for line in lines))
+
+        invoice = 'invoice@example.test'
+        bystander = 'bystander@example.test'
+        fixture.request('reject', message=invoice, action='move', reject=True)
+        fixture.request('reject', message=invoice, action='read', reject=True)
+        fixture.request('deliver', messages=[
+            {'id': invoice, 'subject': 'Invoice'}, {'id': bystander, 'subject': 'Bystander'},
+        ])
+        self.assertEqual(stream.readline(), b'* 2 EXISTS\r\n')
+
+        client = imaplib.IMAP4('127.0.0.1', fixture.port, timeout=5)
+        self.addCleanup(client.logout)
+        client.login(USERNAME, PASSWORD)
+        self.assertEqual(client.select('INBOX'), ('OK', [b'2']))
+        result, uids = client.uid('SEARCH', None, 'UNSEEN')
+        self.assertEqual(result, 'OK')
+        first, second = uids[0].split()
+        self.assertEqual(client.uid('MOVE', first, 'Archive')[0], 'NO')
+        self.assertEqual(client.uid('STORE', first, '+FLAGS.SILENT', r'(\Seen)')[0], 'NO')
+        self.assertEqual(client.uid('STORE', second, '+FLAGS.SILENT', r'(\Seen)')[0], 'OK')
+        self.assertEqual(client.uid('MOVE', second, 'Archive')[0], 'OK')
+        for action in ('read', 'move'):
+            self.assertEqual(fixture.request('rejections', message=invoice, action=action), [['INBOX']])
+            self.assertEqual(fixture.request('rejections', message=bystander, action=action), [])
+        locations = fixture.request('inspect', ids=[invoice, bystander])
+        self.assertEqual([(copy['folder'], copy['read']) for copy in locations[invoice]], [('INBOX', False)])
+        self.assertEqual([(copy['folder'], copy['read']) for copy in locations[bystander]], [('Archive', True)])
+        fixture.request('reject', message=invoice, action='read', reject=False)
+        self.assertEqual(client.uid('STORE', first, '+FLAGS.SILENT', r'(\Seen)')[0], 'OK')
+
+
+if __name__ == '__main__':
+    unittest.main()

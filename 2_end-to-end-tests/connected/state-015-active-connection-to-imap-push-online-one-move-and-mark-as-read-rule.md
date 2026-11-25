@@ -1,6 +1,6 @@
 # State 015 — Active connection to IMAP_PUSH (online), one move and mark as read rule
 
-The connection to [IMAP_PUSH](../imap-fixtures.md#imap_push) is **Connected**. Its only rule is **File and read invoices**. It matches subject contains `invoice`, moves matches to Work/Receipts, marks them as read and stops after a match.
+The connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) is **Connected**. Its only rule is **File and read invoices**. It matches subject contains `invoice`, moves matches to Work/Receipts, marks them as read and stops after a match.
 
 ## TC 015-01 — Move and mark the same message as read
 

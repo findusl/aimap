@@ -6,7 +6,7 @@ The connections overview shows its empty-state message and lists no connections.
 
 **Use case** — [UC 100 — Add an IMAP server](../../1_features/uc-100-add-imap-server.md).
 
-**Fixture** — [IMAP_PUSH](../imap-fixtures.md#imap_push).
+**Fixture** — [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push).
 
 1. Open **Add connection**, enter `Personal mail` as the display name and use the fixture’s mailbox settings. **Save** becomes available.
 2. **Optional** — Select **Test connection**. The editor reports success. [UC 140](../../1_features/uc-140-test-imap-connection.md)
@@ -17,7 +17,7 @@ The connections overview shows its empty-state message and lists no connections.
 
 **Use case** — [UC 100 — Add an IMAP server](../../1_features/uc-100-add-imap-server.md#business-rules).
 
-**Fixture** — [IMAP_NO_PUSH](../imap-fixtures.md#imap_no_push).
+**Fixture** — [IMAP_NO_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_no_push).
 
 1. Open **Add connection** and enter a display name and the fixture settings. **Save** becomes available.
 2. **Optional** — Select **Test connection**. The editor shows the new-mail notification error specified in [UC 140](../../1_features/uc-140-test-imap-connection.md#the-test-fails).
@@ -27,7 +27,7 @@ The connections overview shows its empty-state message and lists no connections.
 
 **Use case** — [UC 100 — Add an IMAP server](../../1_features/uc-100-add-imap-server.md#business-rules).
 
-**Fixture** — [IMAP_PUSH](../imap-fixtures.md#imap_push), offline.
+**Fixture** — [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push), offline.
 
 1. Open **Add connection** and enter a display name and the fixture settings. **Save** becomes available.
 2. **Optional** — Select **Test connection**. The editor reports that the connection attempt failed and gives the reason when known. [UC 140](../../1_features/uc-140-test-imap-connection.md#the-test-fails)
@@ -37,7 +37,7 @@ The connections overview shows its empty-state message and lists no connections.
 
 **Use case** — [UC 100 — Leave before saving](../../1_features/uc-100-add-imap-server.md#leave-before-saving).
 
-**Fixture** — [IMAP_PUSH](../imap-fixtures.md#imap_push).
+**Fixture** — [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push).
 
 1. Open **Add connection** and enter a display name and the mailbox settings. **Save** becomes available.
 2. **Optional** — Select **Test connection**. The editor reports success. [UC 140](../../1_features/uc-140-test-imap-connection.md)
@@ -66,7 +66,7 @@ The connections overview shows its empty-state message and lists no connections.
 
 **Use case** — [UC 100 — Add an IMAP server](../../1_features/uc-100-add-imap-server.md#business-rules).
 
-**Fixture** — [IMAP_NO_PUSH](../imap-fixtures.md#imap_no_push), offline.
+**Fixture** — [IMAP_NO_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_no_push), offline.
 
 1. Open **Add connection** and enter a display name and the fixture settings. **Save** becomes available.
 2. **Optional** — Select **Test connection**. The editor reports a connection failure and gives the reason when known. [UC 140](../../1_features/uc-140-test-imap-connection.md#the-test-fails)
@@ -76,7 +76,7 @@ The connections overview shows its empty-state message and lists no connections.
 
 **Use case** — [UC 150 — Mail already in the inbox](../../1_features/uc-150-start-or-stop-imap-connection.md#mail-already-in-the-inbox).
 
-**Fixture** — [IMAP_PUSH](../imap-fixtures.md#imap_push), online. Before opening **Add connection**, place two distinguishable unread messages in its inbox and record their identities.
+**Fixture** — [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push), online. Before opening **Add connection**, place two distinguishable unread messages in its inbox and record their identities.
 
 1. Add the connection using the fixture settings and select **Save**. The overview confirms the addition and shows **Connected** after the automatic start. [UC 100](../../1_features/uc-100-add-imap-server.md)
 2. Inspect both original messages through the fixture. Verify [State 008 — Active connection to IMAP_PUSH (online), no rules, two unread messages present at activation](../connected/state-008-active-connection-to-imap-push-online-no-rules-two-unread-messages-present-at-activation.md).

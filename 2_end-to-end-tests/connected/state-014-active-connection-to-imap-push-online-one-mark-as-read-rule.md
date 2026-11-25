@@ -1,6 +1,6 @@
 # State 014 — Active connection to IMAP_PUSH (online), one mark as read rule
 
-The connection to [IMAP_PUSH](../imap-fixtures.md#imap_push) is **Connected**. Its only rule, **Read invoices**, matches subject contains `invoice`, marks matching mail as read, and stops after a match.
+The connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) is **Connected**. Its only rule, **Read invoices**, matches subject contains `invoice`, marks matching mail as read, and stops after a match.
 
 ## TC 014-01 — Mark a matching message as read in place
 

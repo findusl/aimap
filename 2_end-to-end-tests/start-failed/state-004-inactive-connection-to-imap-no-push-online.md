@@ -1,6 +1,6 @@
 # State 004 — Inactive connection to IMAP_NO_PUSH (online)
 
-- The connection uses the [IMAP_NO_PUSH](../imap-fixtures.md#imap_no_push) fixture.
+- The connection uses the [IMAP_NO_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_no_push) fixture.
 - The connections overview lists exactly one saved connection. Its display name and server address match the values entered. Its status is **Not connected** and its start/stop toggle is off and available for retry.
 - The overview identifies the lack of new-mail notifications as the reason the connection could not start. [UC 150](../../1_features/uc-150-start-or-stop-imap-connection.md#the-connection-cannot-start)
 
@@ -17,7 +17,7 @@
 
 **Starting condition** — This connection has no saved filtering rules.
 
-1. Open **Edit** for the saved connection. Keep its display name and replace its server settings with those of [IMAP_PUSH](../imap-fixtures.md#imap_push).
+1. Open **Edit** for the saved connection. Keep its display name and replace its server settings with those of [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push).
 2. Select **Save**. The overview confirms the update. Verify the entry shows the new fixture’s address and **Connected**. The new fixture sees AIMAP watching its inbox without a separate start action. The destination is [State 002 — Active connection to IMAP_PUSH (online), no rules](../connected/state-002-active-connection-to-imap-push-online-no-rules.md).
 
 ## TC 004-03 — Delete the connection

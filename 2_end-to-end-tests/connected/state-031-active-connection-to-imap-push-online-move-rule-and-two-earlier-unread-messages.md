@@ -13,6 +13,6 @@ The online connection and saved **File receipts** rule meet [State 013 — Activ
 
 **Use case** — [UC 200 — Apply to existing inbox mail on save](../../1_features/uc-200-create-filtering-rule.md#apply-to-existing-inbox-mail-on-save).
 
-1. Set [AI_DECIDER](../ai-fixtures.md#ai_decider) to answer “Is this approved?” with true for the first earlier invoice and false for the second.
+1. Set [AI_DECIDER](../../8_tooling/e2e/fixtures/ai/spec.md#ai_decider) to answer “Is this approved?” with true for the first earlier invoice and false for the second.
 2. Add **Read approved mail** after **File receipts** with that true-or-false question, **Mark as read**, and stop after a match. Select the option to apply it to previously processed inbox mail and save.
 3. Verify the first invoice becomes read and the second stays unread. Both remain in the inbox even though both match **File receipts**. Verify [State 023](state-023-active-connection-to-imap-push-online-text-move-rule-before-ai-read-rule.md).

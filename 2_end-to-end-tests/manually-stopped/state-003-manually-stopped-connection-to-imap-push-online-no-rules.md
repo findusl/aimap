@@ -2,7 +2,7 @@
 
 - The connections overview lists exactly one saved connection with its currently saved display name and server address. Its start/stop toggle is off and its status is **Not connected**. [UC 150](../../1_features/uc-150-start-or-stop-imap-connection.md#business-rules)
 - The connection’s **Filtering rules** view shows **No saved rules**. [UC 210](../../1_features/uc-210-view-filtering-rules.md#the-account-has-no-rules)
-- [IMAP_PUSH](../imap-fixtures.md#imap_push) is available and has no AIMAP session watching the saved mailbox.
+- [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) is available and has no AIMAP session watching the saved mailbox.
 
 ## TC 003-01 — Start the stopped connection
 
@@ -22,7 +22,7 @@
 
 **Use case** — [UC 130 — Edit an IMAP connection](../../1_features/uc-130-edit-imap-connection.md#business-rules).
 
-**Fixture** — Two online instances of [IMAP_PUSH](../imap-fixtures.md#imap_push) at distinct addresses. The saved connection uses login and has a stored password.
+**Fixture** — Two online instances of [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) at distinct addresses. The saved connection uses login and has a stored password.
 
 **Input variants** — Keep the stored password when the second server accepts it. Enter a replacement when the second server requires a different password and rejects the original.
 

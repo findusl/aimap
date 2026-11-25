@@ -1,6 +1,6 @@
 # State 022 — Active connection to IMAP_PUSH (online), receipts rule stops evaluation
 
-One connection to [IMAP_PUSH](../imap-fixtures.md#imap_push) is **Connected**. Both rules match subject contains `invoice`. **File receipts** is first, moves to Work/Receipts and stops after a match. **Review invoices** is second and moves to Work/Review.
+One connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) is **Connected**. Both rules match subject contains `invoice`. **File receipts** is first, moves to Work/Receipts and stops after a match. **Review invoices** is second and moves to Work/Review.
 
 ## TC 022-01 — Stop before the second matching rule
 

@@ -1,6 +1,6 @@
 # State 005 — Inactive connection to IMAP_PUSH (offline)
 
-- The saved settings belong to [IMAP_PUSH](../imap-fixtures.md#imap_push). That server is offline.
+- The saved settings belong to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push). That server is offline.
 - The connections overview lists exactly one saved connection. Its display name and server address match the values entered. Its status is **Not connected** and its start/stop toggle is off and available for retry.
 - The overview gives the reason the connection could not start when known. [UC 150](../../1_features/uc-150-start-or-stop-imap-connection.md#the-connection-cannot-start)
 
@@ -17,7 +17,7 @@
 
 **Starting condition** — This connection has no saved filtering rules.
 
-1. Leave the original endpoint offline. Open **Edit** and replace its settings with those of an online instance of [IMAP_PUSH](../imap-fixtures.md#imap_push) at a different endpoint. Keep the display name.
+1. Leave the original endpoint offline. Open **Edit** and replace its settings with those of an online instance of [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) at a different endpoint. Keep the display name.
 2. Select **Save**. The overview confirms the update. Verify the entry shows the new fixture’s address and **Connected**. The new fixture sees AIMAP watching its inbox without a separate start action. The destination is [State 002 — Active connection to IMAP_PUSH (online), no rules](../connected/state-002-active-connection-to-imap-push-online-no-rules.md).
 
 ## TC 005-03 — Delete the connection while the server is offline
@@ -33,5 +33,5 @@
 
 **Starting condition** — This connection has no saved filtering rules.
 
-1. Start [IMAP_PUSH](../imap-fixtures.md#imap_push) at the saved address and port with the saved credentials. Before any user action, the toggle stays off and the fixture sees no connection attempt from AIMAP.
+1. Start [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) at the saved address and port with the saved credentials. Before any user action, the toggle stays off and the fixture sees no connection attempt from AIMAP.
 2. From **Connections**, turn on the toggle. Verify the entry shows **Connected** and the restored fixture sees AIMAP watching its inbox. The destination is [State 002 — Active connection to IMAP_PUSH (online), no rules](../connected/state-002-active-connection-to-imap-push-online-no-rules.md).

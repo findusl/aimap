@@ -1,6 +1,6 @@
 # State 018 — Active connection to IMAP_PUSH (online), one multiple choice AI rule
 
-The connection to [IMAP_PUSH](../imap-fixtures.md#imap_push) is **Connected**. Its only rule, **Read AI receipts**, asks “Which category fits?” with options Receipt and Other. It selects Receipt at a minimum confidence of 80%, marks matches as read and stops after a match. Decisions come from [AI_DECIDER](../ai-fixtures.md#ai_decider).
+The connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) is **Connected**. Its only rule, **Read AI receipts**, asks “Which category fits?” with options Receipt and Other. It selects Receipt at a minimum confidence of 80%, marks matches as read and stops after a match. Decisions come from [AI_DECIDER](../../8_tooling/e2e/fixtures/ai/spec.md#ai_decider).
 
 ## TC 018-01 — The selected AI option matches at or above its confidence threshold
 

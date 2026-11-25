@@ -1,6 +1,6 @@
 # State 016 — Active connection to IMAP_PUSH (online), one grouped text rule
 
-The connection to [IMAP_PUSH](../imap-fixtures.md#imap_push) is **Connected**. Its only rule, **Read shop mail**, marks mail as read and stops after a match. Its saved condition is sender address ends with `@shop.test` **AND** (subject contains `invoice` **OR NOT** sender name starts with `Robot`).
+The connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) is **Connected**. Its only rule, **Read shop mail**, marks mail as read and stops after a match. Its saved condition is sender address ends with `@shop.test` **AND** (subject contains `invoice` **OR NOT** sender name starts with `Robot`).
 
 ## TC 016-01 — Only mail matching the grouped AND, OR and NOT conditions is marked read
 

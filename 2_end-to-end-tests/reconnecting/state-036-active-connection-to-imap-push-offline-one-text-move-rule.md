@@ -1,6 +1,6 @@
 # State 036 — Active connection to IMAP_PUSH (offline), one text move rule
 
-The saved rule and its selected text comparison are those of [State 013 — Active connection to IMAP_PUSH (online), one text move rule](../connected/state-013-active-connection-to-imap-push-online-one-text-move-rule.md). The connection to [IMAP_PUSH](../imap-fixtures.md#imap_push) lost contact while active. Its toggle is on and the overview shows it is reconnecting. The endpoint is offline and the mailbox persists.
+The saved rule and its selected text comparison are those of [State 013 — Active connection to IMAP_PUSH (online), one text move rule](../connected/state-013-active-connection-to-imap-push-online-one-text-move-rule.md). The connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) lost contact while active. Its toggle is on and the overview shows it is reconnecting. The endpoint is offline and the mailbox persists.
 
 ## TC 036-01 — Matching and nonmatching mail wait in the inbox during an outage
 

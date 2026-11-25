@@ -1,6 +1,6 @@
 # State 009 — Manually stopped connection to IMAP_PUSH (online), no rules, two unread messages waiting
 
-- The overview shows one connection to [IMAP_PUSH](../imap-fixtures.md#imap_push), with its toggle off and status **Not connected**. Its **Filtering rules** view shows **No saved rules**.
+- The overview shows one connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push), with its toggle off and status **Not connected**. Its **Filtering rules** view shows **No saved rules**.
 - Two identified messages arrived in the inbox after the user stopped the connection. Both are unread and the fixture has no AIMAP session watching the mailbox.
 
 ## TC 009-01 — Resuming without rules leaves waiting mail unread in the inbox

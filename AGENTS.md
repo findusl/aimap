@@ -7,6 +7,7 @@ Use the written specification as the source of truth. AI agents implement the sp
 - `3_web_interface/` defines browser views, available actions, observable outcomes, and explicit presentation requirements. Start with the [UI contract](3_web_interface/ui-contract.md).
 - `3_openapi/` is reserved for OpenAPI descriptions of REST interfaces.
 - `4_technical-tweaks/` defines implementation constraints and adjustments where specified. Its scope is limited to implementation. Feature behavior and interface requirements are governed by their respective specifications.
+- [External test fixtures](8_tooling/e2e/fixtures/) live under tooling. Each fixture keeps its specification beside its implementation. Use the [fixture-authoring skill](.agents/skills/create-end-to-end-fixtures/SKILL.md) when creating or changing one.
 
 When intended behavior or an interface requirement changes, or its specification is missing or ambiguous, update the relevant specification before changing the implementation. When the implementation diverges from a clear specification, fix the implementation and add regression coverage where needed.
 

@@ -1,6 +1,6 @@
 # State 008 — Active connection to IMAP_PUSH (online), no rules, two unread messages present at activation
 
-- The overview shows the saved connection to [IMAP_PUSH](../imap-fixtures.md#imap_push) switched on and **Connected**. Its **Filtering rules** view shows **No saved rules**.
+- The overview shows the saved connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) switched on and **Connected**. Its **Filtering rules** view shows **No saved rules**.
 - Two identified unread messages were in this mailbox before the service began or resumed watching it. The fixture still finds each of them unread in the inbox.
 
 ## TC 008-01 — New and earlier messages stay unread without rules

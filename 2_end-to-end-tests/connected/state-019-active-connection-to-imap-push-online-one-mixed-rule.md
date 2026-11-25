@@ -1,12 +1,12 @@
 # State 019 — Active connection to IMAP_PUSH (online), one mixed rule
 
-The connection to [IMAP_PUSH](../imap-fixtures.md#imap_push) is **Connected**. Its only rule, **Read checked invoices**, marks mail as read and stops after a match. Its **All** group contains three conditions.
+The connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) is **Connected**. Its only rule, **Read checked invoices**, marks mail as read and stops after a match. Its **All** group contains three conditions.
 
 - Subject contains `invoice`.
-- “Is payment due?” is true.
+- “Is payment due?” checks yes at a minimum of 80%.
 - **NOT** “Which category fits?” with options Spam and Business, checking Spam at a minimum of 80%.
 
-[AI_DECIDER](../ai-fixtures.md#ai_decider) supplies answers by question and message.
+[AI_DECIDER](../../8_tooling/e2e/fixtures/ai/spec.md#ai_decider) supplies answers by question and message.
 
 ## TC 019-01 — Mail is marked read only when the text and both AI conditions match
 

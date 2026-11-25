@@ -17,12 +17,12 @@ Give the rule a descriptive title, at least one condition, and at least one acti
 | Condition | When it matches |
 | --- | --- |
 | Text | Choose the sender's display name, sender's email address, or subject. Compare it with text using **contains**, **starts with**, or **ends with**, or check a pattern using **matches a regular expression**. |
-| Multiple-choice AI question | The user supplies a question and its answer options, chooses the option to check, and sets a minimum confidence. The model's confidence in that option meets or exceeds the minimum. |
-| True-or-false AI question | The model answers the user's question about the email with **true**. |
+| Multiple-choice AI question | The user supplies the question and answer options and chooses the option to check. |
+| True-or-false AI question | The user supplies a yes-or-no question. The option checked is **yes**. |
 
-For either AI condition, the model answers the question directly from the email in a single decision.
+For either AI condition, the model answers directly from the email in a single decision. The user must supply a minimum confidence for each question. It starts unset. The condition matches when the confidence in the checked option is at or above that minimum.
 
-The user can negate any condition with **NOT** and nest groups of conditions using **all (AND)** or **any (OR)**.
+The user can apply **NOT** to the result of any condition and nest conditions using **all (AND)** or **any (OR)**.
 
 ### Actions
 

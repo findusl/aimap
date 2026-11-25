@@ -1,6 +1,6 @@
 # State 013 — Active connection to IMAP_PUSH (online), one text move rule
 
-One connection to [IMAP_PUSH](../imap-fixtures.md#imap_push) is **Connected**. Its only saved rule is **File receipts**, position 1, with one positive text condition, a move to Work/Receipts and continue after a match. Reopen the rule to check the field, comparison and value chosen by the incoming case.
+One connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) is **Connected**. Its only saved rule is **File receipts**, position 1, with one positive text condition, a move to Work/Receipts and continue after a match. Reopen the rule to check the field, comparison and value chosen by the incoming case.
 
 **Text examples** — On creation, use each comparison with each field (sender name, sender address, subject). The example strings can be used verbatim in any of the three fields.
 

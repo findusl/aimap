@@ -13,6 +13,8 @@ Check the connection's [rules](uc-200-create-filtering-rule.md#business-rules) i
 
 Apply the collected actions in rule order. If several matching rules move the email, the last move reached determines its final folder. A move made while sorting counts as part of the original arrival.
 
+Marking an email as read succeeds if another client has already marked it read.
+
 Each saved connection keeps its own processing history, including failed emails. Record an email as processed once all applicable actions succeed.
 
 ## Timing
@@ -29,14 +31,18 @@ Record the email as processed.
 
 The service stops processing that email and continues with other arrivals.
 
+### Another client moves the email out of the inbox during evaluation
+
+Leave the email in the folder the other client chose and skip this arrival's outstanding actions.
+
 ### Sorting errors
 
-Log the error and continue with other arrivals.
+Log the error, mark the email as failed, and continue with other arrivals.
 
 #### The AI cannot answer a required question
 
-Skip all actions for the email.
+Skip all actions for the email without retrying the failed request.
 
 #### An action fails
 
-Mark the email as failed and skip its remaining actions.
+Keep earlier successful changes and skip the remaining actions.

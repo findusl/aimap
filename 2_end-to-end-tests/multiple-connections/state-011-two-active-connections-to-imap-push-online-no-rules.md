@@ -1,7 +1,7 @@
 # State 011 — Two active connections to IMAP_PUSH (online), no rules
 
 - The overview lists two connections with distinct display names and server addresses. Each row pairs the correct name and address, shows **Connected**, and has its toggle on. Each connection’s **Filtering rules** view shows **No saved rules**.
-- The addresses belong to separate online instances of [IMAP_PUSH](../imap-fixtures.md#imap_push). Each fixture sees AIMAP watching its own mailbox.
+- The addresses belong to separate online instances of [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push). Each fixture sees AIMAP watching its own mailbox.
 
 ## TC 011-01 — Stopping one connection leaves the other active
 

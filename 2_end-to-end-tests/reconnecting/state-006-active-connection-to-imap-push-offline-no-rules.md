@@ -1,6 +1,6 @@
 # State 006 — Active connection to IMAP_PUSH (offline), no rules
 
-- [IMAP_PUSH](../imap-fixtures.md#imap_push) went offline while AIMAP was watching its mailbox. The saved settings still identify that mailbox.
+- [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) went offline while AIMAP was watching its mailbox. The saved settings still identify that mailbox.
 - The overview lists the same single connection, shows that it is reconnecting, and keeps its start/stop toggle on. Its filtering rules view shows **No saved rules**.
 
 ## TC 006-01 — Reconnect automatically when the server returns

@@ -1,6 +1,6 @@
 # State 002 — Active connection to IMAP_PUSH (online), no rules
 
-AIMAP has exactly one saved connection to [IMAP_PUSH](../imap-fixtures.md#imap_push). Its status is **Connected** and it has no saved filtering rules.
+AIMAP has exactly one saved connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push). Its status is **Connected** and it has no saved filtering rules.
 
 ## TC 002-01 — Stop the connection
 
@@ -29,14 +29,14 @@ AIMAP has exactly one saved connection to [IMAP_PUSH](../imap-fixtures.md#imap_p
 
 **Use case** — [UC 130 — Edit an IMAP connection](../../1_features/uc-130-edit-imap-connection.md).
 
-1. Open **Edit** for the connection. Keep its display name and replace its server settings with those of [IMAP_NO_PUSH](../imap-fixtures.md#imap_no_push).
+1. Open **Edit** for the connection. Keep its display name and replace its server settings with those of [IMAP_NO_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_no_push).
 2. Select **Save**. The overview confirms the update. Verify that AIMAP disconnects from the original mailbox and that the saved connection reaches [State 004 — Inactive connection to IMAP_NO_PUSH (online)](../start-failed/state-004-inactive-connection-to-imap-no-push-online.md).
 
 ## TC 002-05 — Switching to an offline server leaves the connection inactive
 
 **Use case** — [UC 130 — Edit an IMAP connection](../../1_features/uc-130-edit-imap-connection.md).
 
-1. Open **Edit** for the connection. Keep its display name and enter settings for a second instance of [IMAP_PUSH](../imap-fixtures.md#imap_push). Leave that server offline.
+1. Open **Edit** for the connection. Keep its display name and enter settings for a second instance of [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push). Leave that server offline.
 2. Select **Save**. The overview confirms the update. Verify that AIMAP disconnects from the original mailbox and that the saved connection reaches [State 005 — Inactive connection to IMAP_PUSH (offline)](../start-failed/state-005-inactive-connection-to-imap-push-offline.md).
 
 ## TC 002-06 — An active connection starts reconnecting when its server goes offline
@@ -50,7 +50,7 @@ AIMAP has exactly one saved connection to [IMAP_PUSH](../imap-fixtures.md#imap_p
 
 **Use case** — [UC 140 — Test an IMAP connection](../../1_features/uc-140-test-imap-connection.md).
 
-**Fixture** — A second online [IMAP_PUSH](../imap-fixtures.md#imap_push) at a different address, with its own username and password.
+**Fixture** — A second online [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) at a different address, with its own username and password.
 
 1. Open **Edit** for the active connection. In the draft, enter the second address, its username, and a wrong password. Select **Test connection**. The second server rejects the login and the editor reports failure with the reason when known.
 2. Change only the draft password to the correct one and test again. The second server accepts the login and the editor reports success. The first fixture still has AIMAP watching its mailbox.
@@ -60,7 +60,7 @@ AIMAP has exactly one saved connection to [IMAP_PUSH](../imap-fixtures.md#imap_p
 
 **Use case** — [UC 100 — Add an IMAP server](../../1_features/uc-100-add-imap-server.md).
 
-**Fixture** — A second online [IMAP_PUSH](../imap-fixtures.md#imap_push) at a different server address with a separate mailbox.
+**Fixture** — A second online [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) at a different server address with a separate mailbox.
 
 1. From **Connections**, add the second server under a different display name and select **Save**. The overview confirms the addition.
 2. Check each overview entry against its own fixture and saved settings. The destination is [State 011 — Two active connections to IMAP_PUSH (online), no rules](../multiple-connections/state-011-two-active-connections-to-imap-push-online-no-rules.md). [UC 110](../../1_features/uc-110-view-imap-connections.md)
@@ -69,7 +69,7 @@ AIMAP has exactly one saved connection to [IMAP_PUSH](../imap-fixtures.md#imap_p
 
 **Use case** — [UC 200](../../1_features/uc-200-create-filtering-rule.md).
 
-**Fixtures** — [IMAP_PUSH](../imap-fixtures.md#imap_push) has both Work/Receipts and Home/Receipts. Choose one field and comparison from the text examples in the destination state for each run.
+**Fixtures** — [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) has both Work/Receipts and Home/Receipts. Choose one field and comparison from the text examples in the destination state for each run.
 
 1. From this connection’s **Filtering rules**, add a rule titled **File receipts**. Set its text condition, position 1, and continue after a match. Add a move action and type “Receipts”. Verify that both full paths are offered and select Work/Receipts.
 2. Save. The service confirms the addition. Reopen the list and its only rule. Verify the saved field, comparison, value, action, full path and continue setting in [State 013 — Active connection to IMAP_PUSH (online), one text move rule](state-013-active-connection-to-imap-push-online-one-text-move-rule.md). [UC 210](../../1_features/uc-210-view-filtering-rules.md)
@@ -99,8 +99,8 @@ AIMAP has exactly one saved connection to [IMAP_PUSH](../imap-fixtures.md#imap_p
 
 **Use case** — [UC 200](../../1_features/uc-200-create-filtering-rule.md).
 
-1. Add **File AI receipts** with the true-or-false question “Is this a receipt?” and actions to move to Work/Receipts and mark as read. Choose stop after a match.
-2. Save and reopen the rule. Verify the question type, wording and both actions in [State 017 — Active connection to IMAP_PUSH (online), one true or false AI rule](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md). [UC 210](../../1_features/uc-210-view-filtering-rules.md)
+1. Add **File AI receipts** with the true-or-false question “Is this a receipt?” and actions to move to Work/Receipts and mark as read. Choose stop after a match. Leave the new minimum confidence field blank and verify saving is unavailable.
+2. Set the minimum confidence to 80%, save and reopen the rule. Verify the question type, wording, threshold and both actions in [State 017 — Active connection to IMAP_PUSH (online), one true or false AI rule](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md). [UC 210](../../1_features/uc-210-view-filtering-rules.md)
 
 ## TC 002-14 — Create a multiple-choice AI rule
 
@@ -136,7 +136,7 @@ AIMAP has exactly one saved connection to [IMAP_PUSH](../imap-fixtures.md#imap_p
 
 **Use case** — [UC 200](../../1_features/uc-200-create-filtering-rule.md#the-rule-is-incomplete-or-invalid).
 
-**Input variants** — Leave the multiple-choice question blank, leave its answer options empty, omit the option to check, or clear the minimum confidence. Supply the other settings wherever they can be entered.
+**Input variants** — Leave the multiple-choice question blank, leave its answer options empty, omit the option to check, or leave the minimum confidence unset. For the last variant, verify the new condition starts with the confidence field empty. Supply the other settings wherever they can be entered.
 
 1. Add **Read AI receipts**, with **Mark as read** and stop after a match. Enter the selected incomplete condition. Verify the editor identifies the missing information and prevents saving.
 2. Complete the question “Which category fits?” with the options Receipt and Other, select Receipt and set its minimum confidence to 80%. Save, reopen and verify [State 018 — Active connection to IMAP_PUSH (online), one multiple choice AI rule](state-018-active-connection-to-imap-push-online-one-multiple-choice-ai-rule.md).

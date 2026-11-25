@@ -1,6 +1,6 @@
 # State 020 — Active connection to IMAP_PUSH (online), receipts rule before review rule
 
-One connection to [IMAP_PUSH](../imap-fixtures.md#imap_push) is **Connected**. Its list shows **File receipts** first (move to Work/Receipts) and **Review invoices** second (move to Work/Review). Both match subject contains `invoice` and continue after a match.
+One connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) is **Connected**. Its list shows **File receipts** first (move to Work/Receipts) and **Review invoices** second (move to Work/Review). Both match subject contains `invoice` and continue after a match.
 
 ## TC 020-01 — The last matching move rule determines the final folder
 

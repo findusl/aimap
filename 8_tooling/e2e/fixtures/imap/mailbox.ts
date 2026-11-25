@@ -1,0 +1,132 @@
+import { randomUUID } from 'node:crypto';
+import { FixtureProcess } from '../process';
+
+export type ImapKind = 'IMAP_PUSH' | 'IMAP_NO_PUSH';
+type Action = 'move' | 'read';
+type Security = 'Implicit TLS' | 'STARTTLS' | 'Unencrypted';
+
+export interface MailboxOptions {
+  folders?: string[];
+  online?: boolean;
+  serverAddress?: string;
+  username?: string;
+  password?: string;
+  security?: Security;
+  port?: number;
+}
+
+export interface Delivery {
+  id?: string;
+  subject: string;
+  senderName?: string;
+  senderAddress?: string;
+  body?: string;
+  folder?: string;
+  read?: boolean;
+  sizeBytes?: number;
+}
+
+export interface StoredMessage {
+  folder: string;
+  read: boolean;
+  sizeBytes: number;
+}
+
+export type ConnectionEvent =
+  | { kind: 'startTls' | 'tlsEstablished' }
+  | { kind: 'login'; tls: boolean; succeeded: boolean };
+
+export interface MailboxConnection {
+  events: ConnectionEvent[];
+  authenticated: boolean;
+  watchingInbox: boolean;
+  disconnected: boolean;
+}
+
+interface Counters {
+  attempts: number;
+  sessions: number;
+  watchers: number;
+  successfulLogins: number;
+  failedLogins: number;
+}
+
+export class ImapMailbox {
+  private constructor(
+    private readonly process: FixtureProcess<{ port: number }>,
+    readonly settings: {
+      serverAddress: string;
+      port: number;
+      security: Security;
+      username: string;
+      password: string;
+    },
+  ) {}
+
+  static async create(kind: ImapKind, options: MailboxOptions = {}) {
+    const username = options.username ?? `mail-${randomUUID()}@example.test`;
+    const password = options.password ?? randomUUID();
+    const security = options.security ?? 'Unencrypted';
+    const serverAddress = options.serverAddress ?? process.env.AIMAP_IMAP_HOST ?? '127.0.0.1';
+    const service = await FixtureProcess.start<{ port: number }>('imap', [], {
+      AIMAP_IMAP_CONFIG: JSON.stringify({
+        bindHost: process.env.AIMAP_IMAP_BIND_HOST || '127.0.0.1',
+        port: options.port ?? 0,
+        online: options.online ?? true,
+        push: kind === 'IMAP_PUSH',
+        folders: options.folders ?? [],
+        security, username, password,
+      }),
+    });
+    return new ImapMailbox(service, { serverAddress, port: service.ready.port, security, username, password });
+  }
+
+  async setOnline(online: boolean) { await this.process.request({ command: 'setOnline', online }); }
+  async close() { await this.process.close(); }
+
+  private counters() { return this.process.request<Counters>({ command: 'counters' }); }
+  async attempts() { return (await this.counters()).attempts; }
+  async sessions() { return (await this.counters()).sessions; }
+  async watchers() { return (await this.counters()).watchers; }
+  async successfulLogins() { return (await this.counters()).successfulLogins; }
+  async failedLogins() { return (await this.counters()).failedLogins; }
+  connections() { return this.process.request<MailboxConnection[]>({ command: 'connections' }); }
+
+  async addFolder(folder: string) { await this.process.request({ command: 'addFolder', folder }); }
+
+  async deliver(input: Delivery) { return (await this.deliverBatch([input]))[0]; }
+  deliverBatch(messages: Delivery[]) {
+    return this.process.request<string[]>({
+      command: 'deliver',
+      messages: messages.map(message => ({ ...message, id: message.id ?? `${randomUUID()}@example.test` })),
+    });
+  }
+
+  async inspectMany(ids: readonly string[]) {
+    const matches = await this.process.request<Record<string, StoredMessage[]>>({ command: 'inspect', ids });
+    return new Map(ids.map(id => [id, Object.hasOwn(matches, id) ? matches[id] : []]));
+  }
+
+  async inspectAll(id: string) { return (await this.inspectMany([id])).get(id)!; }
+  async inspect(id: string) {
+    const matches = await this.inspectAll(id);
+    if (matches.length > 1) throw new Error(`Message ${id} occurs in multiple locations`);
+    return matches[0];
+  }
+
+  async setRead(message: string, read: boolean) { await this.process.request({ command: 'setRead', message, read }); }
+  async move(message: string, folder: string) { await this.process.request({ command: 'move', message, folder }); }
+  async remove(message: string) { await this.process.request({ command: 'remove', message }); }
+
+  async reject(message: string, action: Action) {
+    await this.process.request({ command: 'reject', message, action, reject: true });
+  }
+  async allow(message: string, action: Action) {
+    await this.process.request({ command: 'reject', message, action, reject: false });
+  }
+  private rejections(message: string, action: Action) {
+    return this.process.request<string[][]>({ command: 'rejections', message, action });
+  }
+  async rejectionCount(id: string, action: Action) { return (await this.rejections(id, action)).length; }
+  async foldersAtFirstRejection(id: string, action: Action) { return (await this.rejections(id, action))[0]; }
+}

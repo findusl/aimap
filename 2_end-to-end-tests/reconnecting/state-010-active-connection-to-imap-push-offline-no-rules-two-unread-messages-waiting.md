@@ -1,6 +1,6 @@
 # State 010 — Active connection to IMAP_PUSH (offline), no rules, two unread messages waiting
 
-- The overview shows one connection to [IMAP_PUSH](../imap-fixtures.md#imap_push) switched on and reconnecting after an outage. Its **Filtering rules** view shows **No saved rules**.
+- The overview shows one connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) switched on and reconnecting after an outage. Its **Filtering rules** view shows **No saved rules**.
 - Two identified unread messages arrived in the fixture inbox during the outage. The IMAP endpoint is still offline.
 
 ## TC 010-01 — Automatic reconnection without rules leaves waiting mail unread

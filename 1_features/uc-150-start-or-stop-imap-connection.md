@@ -16,6 +16,8 @@ The user wants to control when the service watches a saved account for incoming 
 
 On the first start, the service sorts every email already in the inbox. When it resumes after a deliberate stop or a service interruption, it sorts all inbox emails except those already recorded as processed or failed.
 
+If the user saves a new or edited rule during this catch-up, the service finishes processing the mail that was waiting for this connection before saving the rule.
+
 ## Alternative flows
 
 ### The connection cannot start

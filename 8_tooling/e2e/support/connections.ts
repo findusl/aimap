@@ -1,0 +1,197 @@
+import { expect, test as base, type Locator, type Page } from '@playwright/test';
+import { ImapMailbox, type ImapKind, type MailboxOptions } from '../fixtures/imap/mailbox';
+import {
+  connectionEditor, connectionList, connectionsOverview, expectEmptyOverview, fillConnectionEditor, openConnectionEditor,
+} from './connection-editor';
+import { visibleValue } from './visible-value';
+
+export type SavedConnection = { name: string; mailbox: ImapMailbox };
+export type ConnectionStatus = 'Connected' | 'Not connected' | 'Reconnecting';
+
+export async function expectNotice(container: Page | Locator, id: string) {
+  const notice = container.getByTestId(id);
+  await expect(notice).toBeVisible();
+  await expect(notice).toHaveText(/\S/, { useInnerText: true });
+}
+
+export async function expectEmptyRules(region: Locator) {
+  await expectNotice(region, 'no-saved-rules');
+  await expect(region.getByRole('listitem')).toHaveCount(0);
+}
+
+export class ConnectionScenario {
+  private mailboxes: ImapMailbox[] = [];
+  private owned = new Map<string, { mailbox: ImapMailbox; addresses: Set<string> }>();
+
+  constructor(readonly page: Page) {}
+
+  async overview() {
+    await this.page.goto('');
+    await expect(connectionsOverview(this.page)).toBeVisible();
+  }
+
+  async mailbox(kind: ImapKind = 'IMAP_PUSH', options: MailboxOptions = {}) {
+    const mailbox = await ImapMailbox.create(kind, options);
+    this.mailboxes.push(mailbox);
+    return mailbox;
+  }
+
+  row(name: string) {
+    return connectionList(this.page).getByRole('listitem').filter({
+      has: visibleValue(this.page, 'connection-name', name),
+    });
+  }
+
+  async draft(mailbox: ImapMailbox, name: string) {
+    await openConnectionEditor(this.page);
+    await fillConnectionEditor(this.page, { displayName: name, ...mailbox.settings });
+    await expect(connectionEditor(this.page).getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+  }
+
+  // Register ownership before Save so a partially completed save can also be cleaned up.
+  async save(mailbox: ImapMailbox, name: string, edit = false): Promise<SavedConnection> {
+    const addresses = this.owned.get(name)?.addresses ?? new Set<string>();
+    addresses.add(mailbox.settings.serverAddress);
+    this.owned.set(name, { mailbox, addresses });
+    const overview = connectionsOverview(this.page);
+    const outcome = edit ? 'connection-updated' : 'connection-added';
+    await expect(overview.getByTestId(outcome)).toBeHidden();
+    await connectionEditor(this.page).getByRole('button', { name: 'Save', exact: true }).click();
+    await expectNotice(overview, outcome);
+    await expect(visibleValue(this.row(name), 'connection-address', mailbox.settings.serverAddress)).toBeVisible();
+    return { name, mailbox };
+  }
+
+  async add(mailbox: ImapMailbox, name = 'IMAP_PUSH') {
+    await this.draft(mailbox, name);
+    return this.save(mailbox, name);
+  }
+
+  async connected(options: MailboxOptions = {}) {
+    const saved = await this.add(await this.mailbox('IMAP_PUSH', options));
+    await this.expectState(saved, 'Connected');
+    await expect.poll(() => saved.mailbox.watchers()).toBeGreaterThan(0);
+    await this.expectNoRules(saved.name);
+    return saved;
+  }
+
+  async expectCount(count: number) {
+    await expect(connectionsOverview(this.page)).toBeVisible();
+    if (count === 0) {
+      await expectEmptyOverview(this.page);
+    } else {
+      const list = connectionList(this.page);
+      await expect(list).toBeVisible();
+      await expect(list.getByRole('listitem')).toHaveCount(count);
+    }
+  }
+
+  async expectState({ name, mailbox }: SavedConnection, status: ConnectionStatus) {
+    const row = this.row(name);
+    await expect(row).toBeVisible();
+    await expect(visibleValue(row, 'connection-address', mailbox.settings.serverAddress)).toBeVisible();
+    await expect(visibleValue(row, 'connection-status', status)).toBeVisible();
+    const toggle = row.getByRole('switch');
+    await expect(toggle).toBeEnabled();
+    await expect(toggle).toBeChecked({ checked: status !== 'Not connected' });
+  }
+
+  async expectAllConnected() {
+    await this.overview();
+    await this.expectCount(this.owned.size);
+    for (const [name, { mailbox }] of this.owned) {
+      await this.expectState({ name, mailbox }, 'Connected');
+    }
+  }
+
+  async toggle(name: string) {
+    await this.row(name).getByRole('switch').click();
+  }
+
+  async edit(name: string) {
+    await this.row(name).getByRole('button', { name: 'Edit', exact: true }).click();
+    await expect(connectionEditor(this.page)).toBeVisible();
+  }
+
+  async openRules(name: string) {
+    await this.row(name).getByRole('link', { name: 'Filtering rules', exact: true }).click();
+    const rules = this.page.getByRole('region', { name: 'Filtering rules', exact: true });
+    await expect(visibleValue(rules, 'connection-name', name)).toBeVisible();
+  }
+
+  async expectNoRules(name: string) {
+    await this.openRules(name);
+    await expectEmptyRules(this.page.getByRole('region', { name: 'Filtering rules', exact: true }));
+    await this.overview();
+  }
+
+  private async deletionDialog(name: string, address: string) {
+    await this.row(name).getByRole('button', { name: 'Delete', exact: true }).click();
+    const dialog = this.page.getByRole('dialog');
+    await expect(visibleValue(dialog, 'connection-name', name)).toBeVisible();
+    await expect(visibleValue(dialog, 'connection-address', address)).toBeVisible();
+    return dialog;
+  }
+
+  async delete(saved: SavedConnection, confirm = true) {
+    const dialog = await this.deletionDialog(saved.name, saved.mailbox.settings.serverAddress);
+    const overview = connectionsOverview(this.page);
+    await expect(overview.getByTestId('connection-deleted')).toBeHidden();
+    await dialog.getByRole('button', { name: confirm ? 'Delete' : 'Cancel', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    if (confirm) {
+      await expectNotice(overview, 'connection-deleted');
+      await expect(this.row(saved.name)).toHaveCount(0);
+      this.owned.delete(saved.name);
+    }
+  }
+
+  private async removeOwned(name: string, addresses: Set<string>) {
+    await this.overview();
+    // Wait for saved data to load before treating a missing row as an already-completed deletion.
+    const empty = connectionsOverview(this.page).getByTestId('empty-connections');
+    const populated = connectionList(this.page).getByRole('listitem');
+    await expect(empty.or(populated).filter({ visible: true }).first()).toBeVisible();
+    const row = this.row(name);
+    if (await row.count() === 0) return;
+    await expect(row).toHaveCount(1);
+    for (const address of addresses) {
+      if (!await visibleValue(row, 'connection-address', address).isVisible()) continue;
+      const dialog = await this.deletionDialog(name, address);
+      await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+      await expect(row).toHaveCount(0);
+      return;
+    }
+    throw new Error(`Unexpected endpoint for test connection ${name} (expected one of ${[...addresses].join(', ')})`);
+  }
+
+  async dispose() {
+    const failures: unknown[] = [];
+    try {
+      for (const [name, { addresses }] of this.owned) {
+        try {
+          await this.removeOwned(name, addresses);
+        } catch (error) {
+          failures.push(error);
+        }
+      }
+      if (failures.length) throw new AggregateError(failures, 'Unable to clean up scenario connections');
+      if (this.owned.size) await expectEmptyOverview(this.page);
+    } finally {
+      await Promise.all(this.mailboxes.map(mailbox => mailbox.close()));
+    }
+  }
+}
+
+export const test = base.extend<{ scenario: ConnectionScenario }>({
+  scenario: async ({ page }, use) => {
+    await page.goto('');
+    await expectEmptyOverview(page);
+    const scenario = new ConnectionScenario(page);
+    try {
+      await use(scenario);
+    } finally {
+      await scenario.dispose();
+    }
+  },
+});

@@ -1,6 +1,6 @@
 # State 043 — Two active connections to IMAP_PUSH (online), shared inbox
 
-Two separately named connections show **Connected** to the same [IMAP_PUSH](../imap-fixtures.md#imap_push) inbox. Both match subjects containing `invoice`. One connection marks matches as read. The other moves them to Work/Receipts.
+Two separately named connections show **Connected** to the same [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) inbox. Both match subjects containing `invoice`. One connection marks matches as read. The other moves them to Work/Receipts.
 
 ## TC 043-01 — Process an invoice already handled by the other connection
 
