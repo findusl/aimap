@@ -1,0 +1,481 @@
+openapi: 3.1.2
+info:
+  title: AIMAP web API
+  version: 0.1.0
+  description: |
+    HTTP contract used by the [web interface](../3_web_interface/ui-contract.md).
+    The [use cases](../1_features/) define sorting and connection behavior.
+    All resource IDs are opaque strings. Error messages are safe to display and omit credentials.
+    Authentication for this API is pending. See the [user access roadmap](../todo.md#user-access).
+servers:
+  - url: /api
+paths:
+  /connections:
+    get:
+      operationId: listConnections
+      summary: List saved connections and their current status (UC 110)
+      responses:
+        '200':
+          description: One entry per saved connection. An empty array represents an empty overview.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Connection' }
+    post:
+      operationId: createConnection
+      summary: Save the settings and attempt the first start (UC 100, UC 150)
+      requestBody: { $ref: '#/components/requestBodies/NewConnection' }
+      responses:
+        '201':
+          description: The connection was saved, including when its first start failed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Connection' }
+        '422': { $ref: '#/components/responses/InvalidInput' }
+
+  /connection-tests:
+    post:
+      operationId: testNewConnection
+      summary: Test a draft without saving it (UC 140)
+      requestBody: { $ref: '#/components/requestBodies/NewConnection' }
+      responses:
+        '200': { $ref: '#/components/responses/TestResult' }
+        '422': { $ref: '#/components/responses/InvalidInput' }
+
+  /connections/{connectionId}:
+    parameters:
+      - { $ref: '#/components/parameters/ConnectionId' }
+    put:
+      operationId: updateConnection
+      summary: Save edited settings and return the resulting status (UC 130, UC 150)
+      requestBody: { $ref: '#/components/requestBodies/EditedConnection' }
+      responses:
+        '200': { $ref: '#/components/responses/SavedConnection' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/InvalidInput' }
+    delete:
+      operationId: deleteConnection
+      summary: Remove the confirmed connection (UC 120)
+      responses:
+        '204': { description: The saved connection was removed. }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /connections/{connectionId}/test:
+    parameters:
+      - { $ref: '#/components/parameters/ConnectionId' }
+    post:
+      operationId: testEditedConnection
+      summary: Test the editor's current settings while preserving the saved connection (UC 140)
+      requestBody: { $ref: '#/components/requestBodies/EditedConnection' }
+      responses:
+        '200': { $ref: '#/components/responses/TestResult' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/InvalidInput' }
+
+  /connections/{connectionId}/activity:
+    parameters:
+      - { $ref: '#/components/parameters/ConnectionId' }
+    put:
+      operationId: setConnectionActivity
+      summary: Start or stop the saved connection (UC 150)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [active]
+              properties:
+                active: { type: boolean }
+      responses:
+        '200': { $ref: '#/components/responses/SavedConnection' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/InvalidInput' }
+
+  /connections/{connectionId}/folders:
+    parameters:
+      - { $ref: '#/components/parameters/ConnectionId' }
+    get:
+      operationId: suggestFolders
+      summary: Suggest matching destination folder paths for this connection (UC 200)
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Full selectable paths, including distinct folders with the same leaf name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string }
+              example: [Work/Receipts, Personal/Receipts]
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503':
+          description: The mailbox is unavailable for folder lookup.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /connections/{connectionId}/rules:
+    parameters:
+      - { $ref: '#/components/parameters/ConnectionId' }
+    get:
+      operationId: listRules
+      summary: Read this connection's rules in evaluation order (UC 210)
+      responses:
+        '200':
+          description: Includes each rule's current settings for viewing or editing. An empty array means no saved rules.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SavedRule' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      operationId: createRule
+      summary: Save a new rule (UC 200)
+      requestBody: { $ref: '#/components/requestBodies/SaveRule' }
+      responses:
+        '201': { $ref: '#/components/responses/RuleSaved' }
+        '202': { $ref: '#/components/responses/RuleSaveQueued' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/InvalidInput' }
+
+  /connections/{connectionId}/rules/{ruleId}:
+    parameters:
+      - { $ref: '#/components/parameters/ConnectionId' }
+      - { $ref: '#/components/parameters/RuleId' }
+    post:
+      operationId: saveEditedRule
+      summary: Save the complete edited rule (UC 220)
+      requestBody: { $ref: '#/components/requestBodies/SaveRule' }
+      responses:
+        '200': { $ref: '#/components/responses/RuleSaved' }
+        '202': { $ref: '#/components/responses/RuleSaveQueued' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/InvalidInput' }
+    delete:
+      operationId: deleteRule
+      summary: Remove the confirmed rule (UC 230)
+      responses:
+        '204': { description: The saved rule was removed. }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /connections/{connectionId}/rules/{ruleId}/position:
+    parameters:
+      - { $ref: '#/components/parameters/ConnectionId' }
+      - { $ref: '#/components/parameters/RuleId' }
+    put:
+      operationId: moveRule
+      summary: Move this rule to a one-based position in its connection's list (UC 240)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [position]
+              properties:
+                position: { $ref: '#/components/schemas/Position' }
+      responses:
+        '204': { description: The new order is saved and available through listRules. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/InvalidInput' }
+
+  /connections/{connectionId}/rule-saves/{saveId}:
+    parameters:
+      - { $ref: '#/components/parameters/ConnectionId' }
+      - name: saveId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      operationId: getRuleSave
+      summary: Follow a rule save queued during inbox catch-up (UC 150)
+      responses:
+        '200':
+          description: Read again while queued. A saved or failed result is final for this save.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    additionalProperties: false
+                    required: [status]
+                    properties:
+                      status: { const: queued }
+                  - type: object
+                    additionalProperties: false
+                    required: [status, rule]
+                    properties:
+                      status: { const: saved }
+                      rule: { $ref: '#/components/schemas/SavedRule' }
+                  - type: object
+                    additionalProperties: false
+                    required: [status, error]
+                    properties:
+                      status: { const: failed }
+                      error: { $ref: '#/components/schemas/Error' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  parameters:
+    ConnectionId:
+      name: connectionId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    RuleId:
+      name: ruleId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+
+  requestBodies:
+    NewConnection:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ConnectionInput'
+            dependentRequired: { username: [password] }
+    EditedConnection:
+      required: true
+      description: With login enabled, omit password to use this connection's stored password. If none is stored, supply one.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ConnectionInput' }
+    SaveRule:
+      required: true
+      description: Each submission is a separate save. After a queued response, read its status to follow the original save.
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [rule]
+            properties:
+              rule: { $ref: '#/components/schemas/RuleDefinition' }
+              applyToExistingInboxMail:
+                type: boolean
+                default: false
+                description: Applies to this save only, as specified in UC 200.
+
+  responses:
+    SavedConnection:
+      description: Current state after the requested change, including the reason for a failed start when known.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Connection' }
+    TestResult:
+      description: Outcome of the mailbox test. A failed test leaves the draft available for editing or saving.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - type: object
+                additionalProperties: false
+                required: [outcome]
+                properties:
+                  outcome: { const: passed }
+              - type: object
+                additionalProperties: false
+                required: [outcome, failure]
+                properties:
+                  outcome: { const: failed }
+                  failure: { $ref: '#/components/schemas/ConnectionFailure' }
+    RuleSaved:
+      description: The rule is saved.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/SavedRule' }
+    RuleSaveQueued:
+      description: |
+        The save is waiting for this connection's inbox catch-up. Poll the Location
+        using getRuleSave for this submission's result.
+      headers:
+        Location:
+          required: true
+          description: URI of the status resource for this save.
+          schema: { type: string, format: uri-reference }
+    NotFound:
+      description: The requested resource does not exist at this path.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InvalidInput:
+      description: Input requires correction. Field issues use JSON Pointer paths into the submitted JSON.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [message, issues]
+            properties:
+              message: { type: string }
+              issues:
+                type: array
+                minItems: 1
+                items:
+                  type: object
+                  required: [path, message]
+                  properties:
+                    path: { type: string, format: json-pointer }
+                    message: { type: string }
+          example:
+            message: Correct the connection settings.
+            issues:
+              - { path: /port, message: Use a port between 1 and 65535. }
+
+  schemas:
+    Id:
+      type: string
+      minLength: 1
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string, minLength: 1 }
+    ConnectionFailure:
+      type: object
+      required: [code, message]
+      properties:
+        code: { enum: [noNewMailNotifications, unreachable, loginFailed, other] }
+        message:
+          type: string
+          minLength: 1
+          description: Explains the failure when known. For missing notifications use the message in UC 140.
+    ConnectionFields:
+      type: object
+      required: [displayName, serverAddress, port, security, useLogin]
+      properties:
+        displayName: { type: string, pattern: '\S' }
+        serverAddress:
+          type: string
+          description: Hostname or IP address of the IMAP server.
+          minLength: 1
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        security: { enum: [implicitTls, startTls, unencrypted] }
+        useLogin: { type: boolean }
+      oneOf:
+        - properties:
+            useLogin: { const: false }
+            username: false
+            password: false
+        - required: [username]
+          properties:
+            useLogin: { const: true }
+            username: { type: string, minLength: 1 }
+    ConnectionInput:
+      type: object
+      allOf:
+        - { $ref: '#/components/schemas/ConnectionFields' }
+      properties:
+        password: { type: string, minLength: 1, writeOnly: true }
+      unevaluatedProperties: false
+    Connection:
+      type: object
+      allOf:
+        - { $ref: '#/components/schemas/ConnectionFields' }
+        - if: { properties: { useLogin: { const: true } } }
+          then: { properties: { hasStoredPassword: { const: true } } }
+      required: [id, hasStoredPassword, status]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        hasStoredPassword: { type: boolean }
+        status:
+          enum: [connected, notConnected, reconnecting]
+          description: The switch is on for connected and reconnecting. The overview can refresh listConnections to observe automatic transitions.
+        startFailure:
+          $ref: '#/components/schemas/ConnectionFailure'
+          description: Present after a failed start. Cleared after a successful start or deliberate stop.
+      if: { properties: { status: { enum: [connected, reconnecting] } } }
+      then: { properties: { startFailure: false } }
+      unevaluatedProperties: false
+
+    Position:
+      type: integer
+      minimum: 1
+      description: One-based position in the resulting list.
+    RuleDefinition:
+      type: object
+      additionalProperties: false
+      required: [title, position, continueAfterMatch, match, conditions, actions]
+      properties:
+        title: { type: string, pattern: '\S' }
+        position: { $ref: '#/components/schemas/Position' }
+        continueAfterMatch: { type: boolean }
+        match: { enum: [all, any] }
+        conditions: { $ref: '#/components/schemas/ConditionList' }
+        actions:
+          type: object
+          additionalProperties: false
+          minProperties: 1
+          properties:
+            moveToFolder: { type: string, minLength: 1, description: Full destination folder path. }
+            markAsRead: { const: true }
+      examples:
+        - title: File receipts
+          position: 1
+          continueAfterMatch: false
+          match: all
+          conditions:
+            - { kind: text, field: subject, comparison: contains, value: invoice }
+          actions: { moveToFolder: Work/Receipts, markAsRead: true }
+    SavedRule:
+      type: object
+      additionalProperties: false
+      required: [id, rule]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        rule: { $ref: '#/components/schemas/RuleDefinition' }
+    ConditionList:
+      type: array
+      minItems: 1
+      items: { $ref: '#/components/schemas/Condition' }
+    Condition:
+      type: object
+      required: [kind]
+      properties:
+        negated: { type: boolean, default: false }
+      oneOf:
+        - required: [field, comparison, value]
+          properties:
+            kind: { const: text }
+            field: { enum: [senderName, senderAddress, subject] }
+            comparison: { enum: [contains, startsWith, endsWith, matchesRegex] }
+            value: { type: string, minLength: 1, description: For matchesRegex this must be a valid regular expression. }
+        - required: [question, minimumConfidencePercent]
+          properties:
+            kind: { const: trueOrFalse }
+            question: { $ref: '#/components/schemas/Question' }
+            minimumConfidencePercent: { $ref: '#/components/schemas/Confidence' }
+        - required: [question, minimumConfidencePercent, options, checkedOption]
+          properties:
+            kind: { const: multipleChoice }
+            question: { $ref: '#/components/schemas/Question' }
+            minimumConfidencePercent: { $ref: '#/components/schemas/Confidence' }
+            options:
+              type: array
+              minItems: 2
+              uniqueItems: true
+              items: { type: string, pattern: '\S' }
+            checkedOption: { type: string, description: Must equal one of the supplied options. }
+        - required: [conditions]
+          properties:
+            kind: { enum: [all, any] }
+            conditions: { $ref: '#/components/schemas/ConditionList' }
+      unevaluatedProperties: false
+    Question:
+      type: string
+      pattern: '\S'
+    Confidence:
+      type: number
+      minimum: 0
+      maximum: 100
+      description: User-supplied minimum confidence in percent. The threshold is inclusive.
