@@ -1,6 +1,7 @@
 # Browser tests
 
-The browser tests use Node.js 20 or later, npm, and Rust 1.89 or later with Cargo.
+The browser tests use Node.js 20 or later, npm, Rust 1.89 or later with Cargo,
+and the `openssl` CLI with support for `req -addext`.
 From the repository root, install the test runner and headless Chromium once.
 
 ```sh
@@ -18,8 +19,8 @@ npm test
 By default, Playwright builds and starts the [Rust app](../../5_backend/) on a
 free loopback port. The app serves the browser interface and HTTP API from the
 same origin. Each run uses a fresh temporary SQLite database. Playwright shuts
-down the app and removes that database afterward. The local runner sets its own
-`AIMAP_BIND` and `AIMAP_DB_PATH`.
+down the app and removes the temporary files afterward. The local runner sets
+its own `AIMAP_BIND` and `AIMAP_DB_PATH`.
 
 Playwright also builds the Rust fixture binaries from the [fixture workspace](fixtures/Cargo.toml).
 Each test launches the fixtures it uses and shuts them down afterward. Playwright's
@@ -41,7 +42,10 @@ manages the fixtures. The cases share the deployment, so run one suite at a
 time with the configured single worker.
 
 ```sh
-AIMAP_BASE_URL=http://127.0.0.1:8080/ npm test
+AIMAP_BASE_URL=http://127.0.0.1:8080/ \
+  AIMAP_IMAP_TLS_CERT=/path/to/fixture-cert.pem \
+  AIMAP_IMAP_TLS_KEY=/path/to/fixture-key.pem \
+  npm test
 ```
 
 Mailbox cases start [disposable IMAP servers](fixtures/imap/spec.md) on the runner. By default the
@@ -51,10 +55,13 @@ and `AIMAP_IMAP_HOST` to its address as seen by the application. Set
 `AIMAP_IMAP_SECOND_HOST` to a second name for that interface for cases that
 exercise a change of server address.
 
-For an IMAP fixture using implicit TLS or STARTTLS, set `AIMAP_IMAP_TLS_CERT`
-and `AIMAP_IMAP_TLS_KEY` to the runner's PEM certificate chain and private key.
-The certificate must cover the address AIMAP uses to reach the fixture, and
-the AIMAP test deployment must trust its issuer.
+The default runner creates a temporary CA and a server certificate for the
+fixture address. It configures only the AIMAP test process to trust the CA
+via `AIMAP_IMAP_CA_FILE`. For TLS cases against an existing deployment, set
+`AIMAP_IMAP_TLS_CERT` and `AIMAP_IMAP_TLS_KEY` on the runner to the fixture's PEM
+certificate chain and private key. The certificate must cover `AIMAP_IMAP_HOST`,
+and the deployment must trust its issuer. The untrusted-certificate cases
+generate a fresh self-signed certificate for the same address.
 
 Full raw-message fetches work for multipart mail and attached `message/rfc822`
 messages. Requests for their MIME structure or individual numbered body

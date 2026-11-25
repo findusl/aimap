@@ -60,8 +60,12 @@ impl Transport {
 		let Self::Plain(socket) = self else {
 			return Err(io::Error::other("Already using TLS"));
 		};
-		let stream = timeout(Duration::from_secs(15), acceptor.accept(socket)).await??;
-		guard.update(|connection| connection.events.push(ConnectionEvent::TlsEstablished));
+		let stream = timeout(Duration::from_secs(15), acceptor.accept(socket))
+			.await
+			.map_err(io::Error::from)
+			.and_then(|result| result)
+			.inspect(|_| guard.update(|connection| connection.events.push(ConnectionEvent::TlsEstablished)))
+			.inspect_err(|_| guard.update(|connection| connection.events.push(ConnectionEvent::TlsFailed)))?;
 		Ok(Self::Tls(Box::new(stream)))
 	}
 }
@@ -69,22 +73,24 @@ impl Transport {
 struct Protocol {
 	server: Server,
 	input: Box<[u8; 16 * 1024]>,
+	awaiting_upgrade: bool,
 }
 
 impl Protocol {
-	fn new() -> Self {
+	fn new(awaiting_upgrade: bool) -> Self {
 		let mut options = Options::default();
 		options.max_literal_size = MAX_MESSAGE_SIZE as u32;
 		options.max_command_size = options.max_literal_size + 64 * 1024;
 		Self {
 			server: Server::new(options, Greeting::ok(None, "AIMAP IMAP fixture ready").unwrap()),
 			input: Box::new([0; 16 * 1024]),
+			awaiting_upgrade,
 		}
 	}
 
 	fn reset_after_tls(&mut self) {
-		// Discard plaintext pipelined input, and consume the new parser's greeting locally.
-		*self = Self::new();
+		// Start a fresh parser and consume its greeting locally.
+		*self = Self::new(false);
 		assert!(matches!(self.server.next(), Err(Interrupt::Io(Io::Output(_)))));
 		assert!(matches!(self.server.next(), Ok(Event::GreetingSent { .. })));
 	}
@@ -95,6 +101,12 @@ impl Protocol {
 		mut notify: Option<&mut watch::Receiver<()>>,
 	) -> io::Result<Option<Event>> {
 		let io = socket.stream();
+		// Leave bytes after STARTTLS on the socket so pipelined plaintext fails the handshake.
+		let input = if self.awaiting_upgrade {
+			&mut self.input[..1]
+		} else {
+			&mut self.input[..]
+		};
 		loop {
 			match self.server.next() {
 				Ok(event) => return Ok(Some(event)),
@@ -106,16 +118,16 @@ impl Protocol {
 					let received = if let Some(notify) = notify.as_deref_mut() {
 						// Only reads are cancellable so an IDLE notification cannot interrupt a reply.
 						tokio::select! {
-							result = io.read(&mut *self.input) => result?,
+							result = io.read(input) => result?,
 							_ = notify.changed() => return Ok(None),
 						}
 					} else {
-						io.read(&mut *self.input).await?
+						io.read(input).await?
 					};
 					if received == 0 {
 						return Err(io::ErrorKind::UnexpectedEof.into());
 					}
-					self.server.enqueue_input(&self.input[..received]);
+					self.server.enqueue_input(&input[..received]);
 				}
 				Err(Interrupt::Error(error)) => {
 					let bad_line = match error {
@@ -229,7 +241,7 @@ pub async fn serve(
 	if config.security == Security::ImplicitTls {
 		socket = socket.encrypt(tls.as_ref().unwrap(), guard).await?;
 	}
-	let mut protocol = Protocol::new();
+	let mut protocol = Protocol::new(config.security == Security::StartTls);
 	let mut session = Session::default();
 	let mut notify = changes.subscribe();
 	loop {

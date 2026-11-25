@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
+import { createTrustedImapCertificate } from './fixtures/imap/certificates';
+import { imapFixtureHost } from './fixtures/imap/mailbox';
 
 function waitForAddress(backend: ChildProcessByStdio<null, Readable, null>) {
   const lines = createInterface({ input: backend.stdout });
@@ -31,6 +33,13 @@ export default async function startDeployment() {
   });
 
   const scratch = mkdtempSync(join(tmpdir(), 'aimap-e2e-'));
+  let tls: ReturnType<typeof createTrustedImapCertificate>;
+  try {
+    tls = createTrustedImapCertificate(scratch, imapFixtureHost());
+  } catch (error) {
+    rmSync(scratch, { force: true, recursive: true });
+    throw error;
+  }
   const executable = process.platform === 'win32' ? 'aimap.exe' : 'aimap';
   const deciderPort = process.env.AIMAP_DECIDER_PORT || '43118';
   const backend = spawn(join(targetDir, 'debug', executable), [], {
@@ -39,6 +48,7 @@ export default async function startDeployment() {
       AIMAP_BIND: '127.0.0.1:0',
       AIMAP_DB_PATH: join(scratch, 'aimap.sqlite3'),
       AIMAP_DECIDER_URL: process.env.AIMAP_DECIDER_URL || `http://127.0.0.1:${deciderPort}/v1/systemone`,
+      AIMAP_IMAP_CA_FILE: tls.authority,
     },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
@@ -58,6 +68,8 @@ export default async function startDeployment() {
   try {
     // Playwright's baseURL fixture reads this value in its test workers.
     process.env.PLAYWRIGHT_TEST_BASE_URL = await waitForAddress(backend);
+    process.env.AIMAP_IMAP_TLS_CERT = tls.certificate;
+    process.env.AIMAP_IMAP_TLS_KEY = tls.key;
     return stop;
   } catch (error) {
     await stop();

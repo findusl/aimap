@@ -8,7 +8,7 @@ When entering a display name in AIMAP, use the fixture ID unless the case suppli
 
 ## Connection security
 
-Either fixture can serve any one of the three modes on its supplied address and port, including a non-default port. Both TLS modes present a certificate valid for that address and trusted by the AIMAP test deployment.
+Either fixture can serve any one of the three modes on its supplied address and port, including a non-default port. By default, both TLS modes present a certificate valid for that address and trusted by the AIMAP test deployment. For certificate failure cases, the fixture can use a certificate for the same address with an issuer that the test deployment does not trust.
 
 | Mode | Exchange on the configured port |
 | --- | --- |
@@ -16,7 +16,7 @@ Either fixture can serve any one of the three modes on its supplied address and 
 | STARTTLS | The server greets the client in cleartext and advertises `STARTTLS`. It rejects login until the client sends `STARTTLS` and completes the TLS handshake on that connection. [IMAP STARTTLS](https://www.rfc-editor.org/rfc/rfc9051.html#section-6.2.1) |
 | Unencrypted | The server greets the client and serves the mailbox in cleartext. It omits `STARTTLS` from its capabilities and rejects upgrade requests. |
 
-For each incoming connection, tests can observe the order of any `STARTTLS` request, completed TLS handshake, and login attempt. Each login attempt shows whether it used TLS and whether it succeeded. A failed negotiation yields no authenticated mailbox session on that connection.
+For each incoming connection, tests can observe the order of any `STARTTLS` request, completed TLS handshake, and login attempt. Each login attempt shows whether it used TLS and whether it succeeded. The fixture can report a TLS negotiation ending in failure and whether the connection closed. A failed negotiation yields no authenticated mailbox session on that connection. In STARTTLS mode, the fixture requires the client to finish the upgrade before sending further IMAP commands.
 
 ## IMAP_PUSH
 

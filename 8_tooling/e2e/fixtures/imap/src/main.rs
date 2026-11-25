@@ -54,6 +54,7 @@ struct Config {
 enum ConnectionEvent {
 	StartTls,
 	TlsEstablished,
+	TlsFailed,
 	Login { tls: bool, succeeded: bool },
 }
 

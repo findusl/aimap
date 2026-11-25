@@ -1,9 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { FixtureProcess } from '../process';
+import type { ImapCertificate } from './certificates';
 
 export type ImapKind = 'IMAP_PUSH' | 'IMAP_NO_PUSH';
 type Action = 'move' | 'read';
 type Security = 'Implicit TLS' | 'STARTTLS' | 'Unencrypted';
+
+export function imapFixtureHost() {
+  return process.env.AIMAP_IMAP_HOST ?? '127.0.0.1';
+}
 
 export interface MailboxOptions {
   folders?: string[];
@@ -12,6 +17,7 @@ export interface MailboxOptions {
   username?: string;
   password?: string;
   security?: Security;
+  tlsCertificate?: ImapCertificate;
   port?: number;
 }
 
@@ -33,7 +39,7 @@ export interface StoredMessage {
 }
 
 export type ConnectionEvent =
-  | { kind: 'startTls' | 'tlsEstablished' }
+  | { kind: 'startTls' | 'tlsEstablished' | 'tlsFailed' }
   | { kind: 'login'; tls: boolean; succeeded: boolean };
 
 export interface MailboxConnection {
@@ -67,8 +73,10 @@ export class ImapMailbox {
     const username = options.username ?? `mail-${randomUUID()}@example.test`;
     const password = options.password ?? randomUUID();
     const security = options.security ?? 'Unencrypted';
-    const serverAddress = options.serverAddress ?? process.env.AIMAP_IMAP_HOST ?? '127.0.0.1';
+    const serverAddress = options.serverAddress ?? imapFixtureHost();
+    const certificate = options.tlsCertificate;
     const service = await FixtureProcess.start<{ port: number }>('imap', [], {
+      ...(certificate && { AIMAP_IMAP_TLS_CERT: certificate.certificate, AIMAP_IMAP_TLS_KEY: certificate.key }),
       AIMAP_IMAP_CONFIG: JSON.stringify({
         bindHost: process.env.AIMAP_IMAP_BIND_HOST || '127.0.0.1',
         port: options.port ?? 0,

@@ -11,6 +11,8 @@ The user wants to know whether their current connection settings support automat
 
 The test passes when the service can access the mailbox using those settings and the server supports new-mail notifications.
 
+With implicit TLS or STARTTLS, the service verifies that the server certificate is trusted and valid for the configured address before sending login credentials. If it cannot establish verified TLS, it reports why the connection failed and ends the attempt.
+
 ## Alternative flows
 
 ### The test fails

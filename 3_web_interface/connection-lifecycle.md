@@ -14,6 +14,8 @@ Within each item, the test identifiers `connection-name`, `connection-address` a
 
 The following test identifiers distinguish visible feedback with flexible wording. Each notice describes the indicated result. Opening an editor or deletion dialog clears feedback from the preceding save or deletion. A new connection test replaces the previous result.
 
+The connection editor shows the current test result in a status region. A TLS verification failure identifies that the test could not establish a trusted TLS connection. [UC 140](../1_features/uc-140-test-imap-connection.md#the-test-fails)
+
 | Location | Result | Test identifier |
 | --- | --- | --- |
 | Overview | Saving a new connection, saving an edit, or deleting a connection succeeded | `connection-added`, `connection-updated`, `connection-deleted` |

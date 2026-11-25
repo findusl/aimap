@@ -108,3 +108,27 @@ The connections overview shows its empty-state message and lists no connections.
 1. Open **Add connection**, turn **Use login** off and complete the other required settings. The editor requires no username or password and makes **Save** and **Test connection** available.
 2. Turn **Use login** on. Leave both credentials empty. Both actions become unavailable. Turn it off again and verify that both actions become available.
 3. Use browser **Back** to return to [State 001 — No saved connections](state-001-no-saved-connections.md).
+
+## TC 001-11 — Testing and saving a TLS connection authenticates over TLS
+
+**Use case** — [UC 100 — Add an IMAP server](../../1_features/uc-100-add-imap-server.md) and [UC 140 — Test an IMAP connection](../../1_features/uc-140-test-imap-connection.md#business-rules).
+
+**Fixture** — [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#connection-security), with a certificate that the service trusts for its address.
+
+**Input variants** — Implicit TLS or STARTTLS. Use the fixture’s assigned port and credentials for both variants.
+
+1. Open **Add connection**, enter the fixture settings and select **Test connection**. The editor reports success. At the fixture, verify that the test establishes TLS before it sends a successful login. For STARTTLS, the upgrade request precedes the handshake on that same connection.
+2. Save the connection without changing the settings. The overview confirms the addition and shows the only entry with the saved name and address, the toggle on and **Connected**. Verify that the fixture sees a new session watching the inbox, with the same TLS and login sequence. Across the test and automatic start, every login attempt uses TLS. [UC 150](../../1_features/uc-150-start-or-stop-imap-connection.md#business-rules)
+3. Open the connection’s **Filtering rules** and verify **No saved rules**. The destination is [State 002](../connected/state-002-active-connection-to-imap-push-online-no-rules.md).
+
+## TC 001-12 — Testing a TLS connection rejects an untrusted IMAP certificate
+
+**Use case** — [UC 140 — Test an IMAP connection](../../1_features/uc-140-test-imap-connection.md#the-test-fails).
+
+**Fixture** — [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#connection-security), online with a certificate for its address that the service does not trust. The credentials are valid for the mailbox.
+
+**Input variants** — Implicit TLS or STARTTLS.
+
+1. Open **Add connection**, enter the fixture settings and select **Test connection**. The editor reports that it could not establish trusted TLS.
+2. Verify that the IMAP server received the attempt and the TLS negotiation ended before a session authenticated. For STARTTLS, the server receives the upgrade request. Check the connection history for the whole test attempt to verify that it received no login attempt.
+3. Use browser **Back** and verify [State 001 — No saved connections](state-001-no-saved-connections.md).
