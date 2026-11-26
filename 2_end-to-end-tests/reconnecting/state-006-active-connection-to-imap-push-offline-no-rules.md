@@ -23,3 +23,13 @@
 
 1. Keep the fixture's IMAP endpoint offline. Through its mailbox controls, place two distinguishable unread messages in the inbox and record their identities.
 2. Check that the overview still shows the connection switched on and reconnecting. Verify [State 010 — Active connection to IMAP_PUSH (offline), no rules, two unread messages waiting](state-010-active-connection-to-imap-push-offline-no-rules-two-unread-messages-waiting.md).
+
+## TC 006-04 — A failed automatic attempt leaves the connection reconnecting
+
+**Use case** — [UC 150 — An active connection loses contact with its server](../../1_features/uc-150-start-or-stop-imap-connection.md#an-active-connection-loses-contact-with-its-server).
+
+**Fixture** — Keep the original IMAP_PUSH mailbox offline. At that endpoint, temporarily use the [fixture mode that refuses the IMAP greeting](../../8_tooling/e2e/fixtures/imap/spec.md#connection-security) with the same connection security setting.
+
+1. Observe the fixture refuse and close two automatic connection attempts from AIMAP.
+2. Refresh **Connections**. Verify that the same connection still shows **Reconnecting** and its toggle is on.
+3. Remove the refusal and bring the original mailbox back online at the same endpoint. Verify that AIMAP watches its inbox again and shows **Connected** without a manual start. The destination is [State 002 — Active connection to IMAP_PUSH (online), no rules](../connected/state-002-active-connection-to-imap-push-online-no-rules.md).

@@ -381,6 +381,31 @@ chainCase('006-03', '010', {}, async ({ chain, scenario, step }) => {
   chain.mail.earlier = ids;
 });
 
+const automaticRetryLimitMs = 60_000;
+const retryObservationAllowanceMs = 15_000;
+
+chainCase('006-04', '002', {
+  timeout: 3 * automaticRetryLimitMs + 3 * retryObservationAllowanceMs,
+}, async ({ chain, scenario, step }) => {
+  const saved = chain.first;
+  step(1);
+  const refusing = await scenario.mailbox('IMAP_PUSH', {
+    ...saved.mailbox.settings, serverAddress: saved.serverAddress, refuseGreeting: true,
+  });
+  await expect.poll(async () => (await refusing.connections()).filter(connection =>
+    connection.disconnected && connection.events.some(event => event.kind === 'greetingRefused'),
+  ).length, { timeout: 2 * automaticRetryLimitMs + retryObservationAllowanceMs }).toBeGreaterThanOrEqual(2);
+
+  step(2);
+  await scenario.overview();
+  await scenario.expectState(saved, 'Reconnecting');
+
+  step(3);
+  await refusing.setOnline(false);
+  await saved.mailbox.setOnline(true);
+  await expectActiveWithoutRules(scenario, saved, automaticRetryLimitMs + retryObservationAllowanceMs);
+});
+
 chainCase('007-01', '004', {}, async ({ chain, scenario, page, step }) => {
   const saved = chain.first;
   step(1);
