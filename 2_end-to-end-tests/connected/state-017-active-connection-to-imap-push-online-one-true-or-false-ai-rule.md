@@ -42,3 +42,13 @@ The connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 4. Release the held reply with the same 70% yes confidence if the request is still open. Verify **Connected** in the second tab. Verify that the original tab confirms the edit without another save and the waiting invoice is still unread in the inbox. Reopen the rule and verify the minimum confidence is 60%.
 5. Deliver a new unread invoice and have the provider answer with a 70% yes confidence. Verify that it moves to Work/Receipts and is read while the waiting invoice remains unread in the inbox.
 6. Restore the minimum confidence to 80% with the option to apply it to existing mail unchecked. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).
+
+## TC 017-06 — A new edit saves after a stop interrupts catch-up
+
+**Use case** — [UC 220 — Edit a rule](../../1_features/uc-220-edit-filtering-rule.md) · [UC 150 — Start or stop an IMAP connection](../../1_features/uc-150-start-or-stop-imap-connection.md).
+
+1. Stop the connection and deliver an identified unread invoice. Start the connection and have the provider hold the reply for the waiting invoice. Verify **Connected** and that the provider is waiting to answer.
+2. Stop the connection during catch-up. Verify **Not connected** and that the invoice is still unread in the inbox.
+3. While stopped, edit **File AI receipts** and lower the minimum confidence to 60%. Save with **Apply to previously processed mail still in the inbox** unchecked. Verify the edit confirmation, the saved 60% minimum, and that the connection remains **Not connected** with the invoice still unread in its inbox.
+4. Have the provider answer with 70% yes confidence and start the connection. Verify **Connected** and that the waiting invoice moves to Work/Receipts and is read.
+5. Restore the minimum confidence to 80% with the option to apply it to existing mail unchecked. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).

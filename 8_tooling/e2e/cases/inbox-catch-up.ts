@@ -288,6 +288,58 @@ chainCase('017-05', '017', { timeout: 150_000 }, async ({ chain, scenario, ai, s
   await expectSortingState(account, [fileAiReceipts]);
 });
 
+chainCase('017-06', '017', {}, async ({ chain, scenario, ai, step }) => {
+  const account = chain.first;
+  const { ui, mailbox, name } = account;
+  step(1);
+  await scenario.toggle(name);
+  await scenario.expectState(account, 'Not connected');
+  const waiting = prepareMail(mailbox, 'invoice waiting during the stop');
+  const heldDecision = await ai.hold(waiting.id, receiptQuestion);
+  await mailbox.deliver(waiting);
+  await scenario.toggle(name);
+  await scenario.expectState(account, 'Connected');
+  await expect.poll(() => heldDecision.pending()).toBe(true);
+
+  step(2);
+  await scenario.toggle(name);
+  await scenario.expectState(account, 'Not connected');
+  await expect.poll(() => mailbox.sessions()).toBe(0);
+  await expectMessage(mailbox, waiting.id, 'INBOX', false);
+
+  step(3);
+  await ui.edit(fileAiReceipts.title);
+  const confidence = ui.condition('1').getByLabel('Minimum confidence (%)', { exact: true });
+  await confidence.fill('60');
+  await expect(ui.applyExisting).not.toBeChecked();
+  await ui.saveButton.click();
+  const confirmation = ui.region.getByTestId('rule-updated');
+  const queued = ui.editor.getByTestId('rule-save-queued');
+  const result = confirmation.or(queued).filter({ visible: true });
+  await expect(result).toBeVisible();
+  expect(await confirmation.isVisible(), await result.innerText()).toBe(true);
+  await expectNotice(ui.region, 'rule-updated');
+  await ui.edit(fileAiReceipts.title);
+  await expect(confidence).toHaveValue('60');
+  await scenario.overview();
+  await scenario.expectState(account, 'Not connected');
+  await expectMessage(mailbox, waiting.id, 'INBOX', false);
+
+  step(4);
+  await ai.answer(waiting.id, receiptQuestion, 0.7);
+  await scenario.toggle(name);
+  await heldDecision.release(0.7);
+  await scenario.expectState(account, 'Connected');
+  await expectMessage(mailbox, waiting.id, receipts, true);
+
+  step(5);
+  await ui.edit(fileAiReceipts.title);
+  await expect(ui.applyExisting).not.toBeChecked();
+  await confidence.fill(receiptCondition.confidence);
+  await ui.save('edit');
+  await expectSortingState(account, [fileAiReceipts]);
+});
+
 chainCase('037-06', '015', { timeout: 150_000 }, async ({ chain, step }) => {
   const account = chain.first;
   const { ui, mailbox } = account;
