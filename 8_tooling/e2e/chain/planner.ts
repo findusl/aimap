@@ -4,6 +4,10 @@ import { destination, eligible, type ChainCase, type RouteState } from './cases'
 export const freshState: RouteState = { id: '001' };
 export const routeLimit = 16;
 
+export type Phase = 'ordinary' | 'scale';
+export type PlannedCase = { testCase: ChainCase; role: 'target' | 'prerequisite' };
+export type PlannedChain = { number: number; ordinary: PlannedCase[]; scale: PlannedCase[] };
+
 export function seededRandom(seed: string) {
   let state = createHash('sha256').update(seed).digest().readUInt32LE();
   if (state === 0) state = 1;
@@ -92,4 +96,44 @@ export class Planner {
     }
     return undefined;
   }
+}
+
+export function planChains(
+  targets: readonly ChainCase[], prerequisites: readonly ChainCase[], seed: string, firstNumber = 1,
+) {
+  const random = seededRandom(seed);
+  const chains: PlannedChain[] = [];
+  const unreachable: ChainCase[] = [];
+  const planned = new Set<string>();
+  let chain: PlannedChain | undefined;
+  let state = freshState;
+
+  for (const phase of ['ordinary', 'scale'] as const) {
+    while (true) {
+      const remaining = targets.filter(target => target.scale === (phase === 'scale') && !planned.has(target.key));
+      if (!remaining.length) break;
+
+      const route = new Planner(random, prerequisites, state).next(state, remaining);
+      if (!route) {
+        if (chain) {
+          state = freshState;
+          chain = undefined;
+          continue;
+        }
+        unreachable.push(...remaining);
+        break;
+      }
+      if (!chain) {
+        chain = { number: firstNumber + chains.length, ordinary: [], scale: [] };
+        chains.push(chain);
+      }
+      for (const [index, testCase] of route.entries()) {
+        chain[phase].push({ testCase, role: index === route.length - 1 ? 'target' : 'prerequisite' });
+        planned.add(testCase.key);
+        state = destination(state, testCase);
+      }
+    }
+  }
+
+  return { chains, unreachable };
 }

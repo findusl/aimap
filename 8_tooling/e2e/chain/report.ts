@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { isDeepStrictEqual, stripVTControlCharacters } from 'node:util';
 import type { RouteState } from './cases';
 import type { FixtureEvent, LiveChain } from './live-chain';
+import type { Phase, PlannedCase } from './planner';
 import type { SpecStep } from './specifications';
 
 type CaseOutcome = 'passed' | 'failed';
@@ -31,17 +32,28 @@ export type CaseTrace = {
   failingStep?: number;
   error?: string;
   routeNotExecuted?: string[];
+  phase?: Phase | 'replay';
+  startedAtMs?: number;
+  endedAtMs?: number;
 };
 export type ChainTrace = {
   number: number;
   cases: CaseTrace[];
   verifiedClean: boolean;
   error?: string;
+  plan?: Record<Phase, { key: string; role: PlannedCase['role'] }[]>;
+  recovery?: true;
+  notExecuted?: string[];
+  appPort?: number;
+  deciderPort?: number;
+  startedAtMs?: number;
+  endedAtMs?: number;
 };
 export type RunReport = {
   version: 1;
   seed: string;
   group: 'all' | 'ordinary' | 'scale';
+  workers?: number;
   coverage: Coverage[];
   chains: ChainTrace[];
   errors: string[];
@@ -71,7 +83,7 @@ export function errorDetails(error: unknown): string {
 
 export function writeReport(path: string, report: RunReport) {
   mkdirSync(dirname(path), { recursive: true });
-  const temporary = path + '.tmp';
+  const temporary = `${path}.${process.pid}.tmp`;
   writeFileSync(temporary, JSON.stringify(report, null, 2) + '\n', { mode: 0o600 });
   renameSync(temporary, path);
 }

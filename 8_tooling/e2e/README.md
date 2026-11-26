@@ -18,14 +18,26 @@ npm test
 
 The runner follows the [end-to-end test chains](test-chains.md). Each chain starts
 in verified State 001 and carries its live deployment, browser session and
-fixtures across cases. The full run selects all ordinary variants before the
-three scale variants. Ordinary cases also establish starting states for a
-scale-only job.
+fixtures across cases. A full run completes ordinary work before the scale
+phase and keeps the live state of any chain that continues across the boundary.
+Ordinary cases also establish starting states for a scale-only job.
+
+By default, one chain runs at a time. Set `AIMAP_E2E_WORKERS=2` or
+`AIMAP_E2E_WORKERS=4` to run independent chains concurrently.
+
+```sh
+AIMAP_E2E_WORKERS=4 AIMAP_E2E_SEED=mail-42 npm test
+```
+
+The runner plans the same numbered chains for all worker counts. A single
+chain's cases still run in sequence. Playwright's worker setting is separate
+from this pool.
 
 ### Select cases and record a run
 
-The runner prints a generated seed. Set `AIMAP_E2E_SEED` to make the planner's
-choices repeatable for the same selection and case outcomes.
+The runner prints a generated seed. Set `AIMAP_E2E_SEED` to make the plan's
+choices repeatable for the same selection. Recovery plans additionally use
+the executed outcomes.
 
 ```sh
 AIMAP_E2E_GROUP=ordinary AIMAP_E2E_SEED=mail-42 npm test
@@ -44,11 +56,17 @@ AIMAP_E2E_CASE='003-01/after edit / keep stored password' npm test
 
 The JSON report in `.e2e-runs/` lists every selected variant as passed, failed
 or unexecuted. The run also prints the report's path. Set `AIMAP_E2E_TRACE` to
-choose a path. Each chain records its ordered cases, fixture commands with
-synthetic inputs, and the first failure and remaining steps. A variant can
-count toward coverage when it passes as a prerequisite. The planner searches
-routes of up to 16 cases, including the target, before reporting an
-unreachable variant.
+choose a path. Use distinct report paths and Playwright output directories
+when running separate suites. Each numbered chain records its plan and live
+case order, roles, phase, connections, fixture commands, and remaining work
+after a failure. Relative times and listening ports help inspect overlap
+between chains. A live pass counts toward coverage even when it happens as a
+prerequisite. The planner searches routes of up to 16 cases, including the
+target, before reporting an unreachable variant.
+
+A failure stops the affected chain while independent chains finish. The
+runner makes a bounded recovery plan from fresh deployments for remaining
+coverage. The original failure stays in the report and still fails the run.
 
 ### Replay a saved chain
 
@@ -59,19 +77,20 @@ AIMAP_E2E_REPLAY=.e2e-runs/mail-42.json AIMAP_E2E_REPLAY_CHAIN=2 npm test
 ```
 
 Replay uses the recorded cases and variant order from a fresh start. It
-defaults to the first failing chain, or the first chain when all passed. Use the
-same fixture host settings as the original run. Mailbox credentials, message
-IDs and scripted decisions repeat. The operating system assigns fresh ports.
+defaults to the first chain with a recorded case failure, or the first chain
+with a completed case. Use the same fixture host settings as the original run.
+Mailbox credentials, message IDs and scripted decisions repeat. The operating
+system assigns fresh managed ports.
 
 ### Deployments and fixtures
 
 By default, Playwright builds the [Rust app](../../5_backend/) and the
 [fixture binaries](fixtures/Cargo.toml). It starts each fresh chain with a
 separate app process on a free loopback port, a temporary SQLite database and
-fresh fixture processes. The app serves the interface and HTTP API from the
-same origin. The runner sets its own `AIMAP_BIND` and `AIMAP_DB_PATH`. It stops
-the processes and removes the temporary files after the chain. Fixture
-controls use private subprocess pipes.
+fresh fixture processes. Browser contexts have separate storage. The app
+serves the interface and HTTP API from the same origin. The runner sets its
+own `AIMAP_BIND` and `AIMAP_DB_PATH`. It stops the processes and removes the
+temporary files after the chain. Fixture controls use private subprocess pipes.
 
 Check [Rust style](../../4_technical-tweaks/backend.md#rust-style) for both fixtures with
 
@@ -84,8 +103,8 @@ To run against an existing application, set `AIMAP_BASE_URL` to the root URL
 of a dedicated test deployment with no saved connections. Playwright still
 manages the fixtures. It deletes the connections it created through the
 browser at the end of each chain and verifies that the overview is empty
-before starting another chain with fresh fixtures. Run one suite at a time
-per deployment and AI fixture port.
+before starting another chain with fresh fixtures. Use one chain worker and
+one suite at a time per external deployment and AI fixture port.
 
 ```sh
 AIMAP_BASE_URL=http://127.0.0.1:8080/ \
@@ -121,9 +140,10 @@ python3 fixtures/imap/tests/wire.py
 ```
 
 Each chain starts a fresh [decision-service fixture](fixtures/ai/spec.md).
-The local app defaults to `http://127.0.0.1:43118/v1/systemone`.
-`AIMAP_DECIDER_PORT` overrides the fixture port and the local app's default
-URL. Set `AIMAP_DECIDER_URL` to override that URL. For an existing deployment,
-configure its `AIMAP_DECIDER_URL` using the fixture address it can reach. For
-a separate container, set `AIMAP_DECIDER_BIND_HOST` on the runner to its
-test-network interface.
+For a managed app the fixture defaults to an OS-assigned port, and the
+runner points that app to its fixture's `http://127.0.0.1:<port>/v1/systemone`
+URL. A fixed `AIMAP_DECIDER_PORT` or an `AIMAP_DECIDER_URL` override requires
+one chain worker. The fixture defaults to port 43118 when you set a custom
+URL or use an external app. Configure an external app's `AIMAP_DECIDER_URL`
+with the fixture address and port it can reach. For a separate container, set
+`AIMAP_DECIDER_BIND_HOST` on the runner to its test-network interface.

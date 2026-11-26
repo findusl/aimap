@@ -19,7 +19,6 @@ const mutationCommands = new Set([
 
 export class LiveChain {
   readonly scenario: ConnectionScenario;
-  ai!: DeciderFixture;
   state: RouteState = { id: '001' };
   readonly mail = {
     earlier: undefined as [string, string] | undefined,
@@ -40,7 +39,7 @@ export class LiveChain {
 
   constructor(
     private readonly deployment: Deployment, private readonly context: BrowserContext, readonly page: Page,
-    seed: string, number: number,
+    readonly ai: DeciderFixture, seed: string, number: number,
   ) {
     this.namespace = createHash('sha256').update(JSON.stringify([seed, number])).digest('hex').slice(0, 16);
     this.scenario = new ConnectionScenario(page, (kind, options) => this.startMailbox(kind, options));
@@ -70,6 +69,10 @@ export class LiveChain {
     return this.scenario.savedConnections().map(({ name, mailbox, serverAddress }) => ({
       name, fixture: this.fixtures.get(mailbox)!, serverAddress, port: mailbox.settings.port,
     }));
+  }
+
+  get appPort() {
+    if (!this.deployment.external) return Number(new URL(this.deployment.url).port);
   }
 
   private async startMailbox(kind: ImapKind = 'IMAP_PUSH', options: MailboxOptions = {}) {
@@ -131,27 +134,31 @@ export class LiveChain {
     this.record = record;
   }
 
-  static async start(browser: Browser, seed: string, number: number) {
-    const deployment = await startDeployment();
+  static async start(browser: Browser, seed: string, number: number, deciderPort: number) {
+    let ai: DeciderFixture | undefined;
+    let deployment: Deployment | undefined;
     let context: BrowserContext | undefined;
     let chain: LiveChain | undefined;
     try {
+      ai = await DeciderFixture.start(deciderPort, command => chain?.observe('ai', command));
+      deployment = await startDeployment(ai.port);
       context = await browser.newContext({ baseURL: deployment.url });
       const page = await context.newPage();
       page.setDefaultTimeout(10_000);
       page.setDefaultNavigationTimeout(15_000);
-      chain = new LiveChain(deployment, context, page, seed, number);
+      chain = new LiveChain(deployment, context, page, ai, seed, number);
       const response = await page.goto('');
       expect(response?.ok()).toBe(true);
       expect(await page.evaluate(() => document.contentType)).toBe('text/html');
       await expectEmptyOverview(page);
-      chain.ai = await DeciderFixture.start(command => chain!.observe('ai', command));
       return chain;
     } catch (error) {
-      if (chain) await chain.close();
-      else {
-        await context?.close();
-        await deployment.stop();
+      const closing = await Promise.allSettled(chain
+        ? [chain.close()]
+        : [context?.close(), deployment?.stop(), ai?.close()]);
+      const failures = closing.flatMap(result => result.status === 'rejected' ? [result.reason] : []);
+      if (failures.length) {
+        throw new AggregateError([error, ...failures], 'Unable to start and clean up the test chain');
       }
       throw error;
     }
@@ -160,10 +167,10 @@ export class LiveChain {
   async close() {
     const failures: unknown[] = [];
     for (const close of [
-      () => this.scenario.dispose(this.deployment.external),
-      () => this.ai?.close(),
-      () => this.context.close(),
       () => this.deployment.stop(),
+      () => this.scenario.dispose(this.deployment.external),
+      () => this.ai.close(),
+      () => this.context.close(),
     ]) {
       try {
         await close();

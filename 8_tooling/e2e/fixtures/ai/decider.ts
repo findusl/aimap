@@ -14,8 +14,10 @@ export class DeciderFixture {
 
   private constructor(private readonly process: FixtureProcess<{ port: number }>) {}
 
-  static async start(observe?: FixtureObserver) {
-    return new DeciderFixture(await FixtureProcess.start<{ port: number }>('ai', [], {}, observe));
+  static async start(port: number, observe?: FixtureObserver) {
+    return new DeciderFixture(await FixtureProcess.start<{ port: number }>('ai', [], {
+      AIMAP_DECIDER_PORT: String(port),
+    }, observe));
   }
 
   get port() {
@@ -51,6 +53,8 @@ export class DeciderFixture {
 
   async close() {
     // Queue the final command before EOF. The shutdown deadline also covers its reply.
-    await Promise.all([this.expectNoErrors(), this.process.close()]);
+    const results = await Promise.allSettled([this.expectNoErrors(), this.process.close()]);
+    const failures = results.flatMap(result => result.status === 'rejected' ? [result.reason] : []);
+    if (failures.length) throw new AggregateError(failures, 'Unable to close the decision fixture');
   }
 }

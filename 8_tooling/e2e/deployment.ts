@@ -48,7 +48,7 @@ export type Deployment = {
   stop(): Promise<void>;
 };
 
-export async function startDeployment(): Promise<Deployment> {
+export async function startDeployment(deciderPort: number): Promise<Deployment> {
   const externalURL = process.env.AIMAP_BASE_URL;
   if (externalURL) {
     const certificate = process.env.AIMAP_IMAP_TLS_CERT;
@@ -70,7 +70,6 @@ export async function startDeployment(): Promise<Deployment> {
     throw error;
   }
   const executable = process.platform === 'win32' ? 'aimap.exe' : 'aimap';
-  const deciderPort = process.env.AIMAP_DECIDER_PORT || '43118';
   const backend = spawn(join(targetDir, 'debug', executable), [], {
     env: {
       ...process.env,

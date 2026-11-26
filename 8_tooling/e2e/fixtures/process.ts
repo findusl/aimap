@@ -76,6 +76,10 @@ export class FixtureProcess<Ready = unknown> {
     try {
       fixture.ready = await fixture.reply<T>(0);
       return fixture;
+    } catch (error) {
+      child.kill('SIGKILL');
+      await fixture.closed;
+      throw error;
     } finally {
       clearTimeout(timer);
     }

@@ -28,7 +28,8 @@ export async function expectEmptyRules(region: Locator) {
 }
 
 export class ConnectionScenario {
-  private mailboxes: ImapMailbox[] = [];
+  private readonly mailboxes: Promise<ImapMailbox>[] = [];
+  private disposing = false;
   private owned = new Map<string, { saved: SavedConnection; addresses: Set<string> }>();
 
   constructor(readonly page: Page, private readonly createMailbox = ImapMailbox.create) {}
@@ -43,7 +44,8 @@ export class ConnectionScenario {
   }
 
   async mailbox(kind: ImapKind = 'IMAP_PUSH', options: MailboxOptions = {}) {
-    const mailbox = await this.createMailbox(kind, options);
+    if (this.disposing) throw new Error('The connection scenario is closing');
+    const mailbox = this.createMailbox(kind, options);
     this.mailboxes.push(mailbox);
     return mailbox;
   }
@@ -62,6 +64,7 @@ export class ConnectionScenario {
 
   // Register ownership before Save so a partially completed save can also be cleaned up.
   async save(mailbox: ImapMailbox, name: string, edit = false, serverAddress = mailbox.settings.serverAddress) {
+    if (this.disposing) throw new Error('The connection scenario is closing');
     const addresses = this.owned.get(name)?.addresses ?? new Set<string>();
     const saved: SavedConnection = { name, mailbox, serverAddress };
     addresses.add(serverAddress);
@@ -172,9 +175,9 @@ export class ConnectionScenario {
   }
 
   async dispose(deleteConnections: boolean) {
+    this.disposing = true;
     const failures: unknown[] = [];
-    try {
-      if (!deleteConnections) return;
+    if (deleteConnections) {
       for (const [name, { addresses }] of this.owned) {
         try {
           await this.removeOwned(name, addresses);
@@ -182,10 +185,19 @@ export class ConnectionScenario {
           failures.push(error);
         }
       }
-      if (failures.length) throw new AggregateError(failures, 'Unable to clean up scenario connections');
-      if (this.owned.size) await expectEmptyOverview(this.page);
-    } finally {
-      await Promise.all(this.mailboxes.map(mailbox => mailbox.close()));
+      if (!failures.length && this.owned.size) {
+        try {
+          await expectEmptyOverview(this.page);
+        } catch (error) {
+          failures.push(error);
+        }
+      }
     }
+    const closing = await Promise.allSettled(this.mailboxes.map(async starting => {
+      const mailbox = await starting.catch(() => undefined);
+      await mailbox?.close();
+    }));
+    failures.push(...closing.flatMap(result => result.status === 'rejected' ? [result.reason] : []));
+    if (failures.length) throw new AggregateError(failures, 'Unable to clean up scenario connections');
   }
 }
