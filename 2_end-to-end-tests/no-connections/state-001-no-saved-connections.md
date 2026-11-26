@@ -105,9 +105,12 @@ The connections overview shows its empty-state message and lists no connections.
 
 **Use case** — [UC 100 — Add an IMAP server](../../1_features/uc-100-add-imap-server.md#business-rules).
 
-1. Open **Add connection**, turn **Use login** off and complete the other required settings. The editor requires no username or password and makes **Save** and **Test connection** available.
+**Fixture** — [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push), offline.
+
+1. Open **Add connection**, turn **Use login** off and complete the other required settings using the fixture's address, port and connection security. The editor requires no username or password and makes **Save** and **Test connection** available.
 2. Turn **Use login** on. Leave both credentials empty. Both actions become unavailable. Turn it off again and verify that both actions become available.
-3. Use browser **Back** to return to [State 001 — No saved connections](state-001-no-saved-connections.md).
+3. Select **Test connection** with **Use login** off. Verify that the editor reports the server could not be reached. [UC 140](../../1_features/uc-140-test-imap-connection.md#the-test-fails)
+4. Use browser **Back** to return to [State 001 — No saved connections](state-001-no-saved-connections.md).
 
 ## TC 001-11 — Testing and saving a TLS connection authenticates over TLS
 

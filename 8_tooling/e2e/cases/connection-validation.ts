@@ -3,6 +3,7 @@ import { chainCase } from '../chain/cases';
 import {
   connectionEditor, expectEmptyOverview, openConnectionEditor,
 } from '../support/connection-editor';
+import { expectNotice } from '../support/connections';
 
 const validTextFields = {
   'Display name': 'Personal mail',
@@ -108,14 +109,18 @@ for (const [security, port] of [
   });
 }
 
-chainCase('001-10', '001', {}, async ({ page, step }) => {
+chainCase('001-10', '001', {}, async ({ page, scenario, step }) => {
+  const mailbox = await scenario.mailbox('IMAP_PUSH', { online: false });
+  const { serverAddress, port, security } = mailbox.settings;
   step(1);
   await openConnectionEditor(page);
   const editor = connectionEditor(page);
   const login = editor.getByRole('checkbox', { name: 'Use login', exact: true });
   await login.uncheck();
   await editor.getByLabel('Display name', { exact: true }).fill(validTextFields['Display name']);
-  await editor.getByLabel('Server address', { exact: true }).fill(validTextFields['Server address']);
+  await editor.getByLabel('Server address', { exact: true }).fill(serverAddress);
+  await editor.getByRole('combobox', { name: 'Connection security', exact: true }).selectOption({ label: security });
+  await editor.getByLabel('Port', { exact: true }).fill(String(port));
   await expectActions(editor, true);
 
   step(2);
@@ -126,5 +131,8 @@ chainCase('001-10', '001', {}, async ({ page, step }) => {
   await login.uncheck();
   await expectActions(editor, true);
   step(3);
+  await editor.getByRole('button', { name: 'Test connection', exact: true }).click();
+  await expectNotice(editor, 'connection-test-unreachable');
+  step(4);
   await discardDraft(page);
 });
