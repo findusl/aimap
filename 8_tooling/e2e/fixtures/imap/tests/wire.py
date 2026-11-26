@@ -207,6 +207,28 @@ class ImapWireTest(unittest.TestCase):
             self.assertEqual(client.append('Archive', None, None, raw)[0], 'OK')
             self.assertEqual(client.response('APPENDUID')[1], [b'81 3'])
 
+    def test_concurrent_read_precedes_a_scoped_store_refusal(self):
+        fixture = Fixture()
+        self.addCleanup(fixture.close)
+        target = 'read-race@example.test'
+        bystander = 'bystander@example.test'
+        fixture.request('deliver', messages=[
+            {'id': target, 'subject': 'Race'}, {'id': bystander, 'subject': 'Bystander'},
+        ])
+        fixture.request('readBeforeRefusal', message=target)
+        with imaplib.IMAP4('127.0.0.1', fixture.port, timeout=5) as client:
+            client.login(USERNAME, PASSWORD)
+            self.assertEqual(client.select('INBOX'), ('OK', [b'2']))
+            self.assertIn(b'FLAGS ()', client.uid('FETCH', '1', '(FLAGS)')[1][0])
+            self.assertEqual(client.uid('STORE', '1', '+FLAGS', '(\\Seen)')[0], 'NO')
+            self.assertIn(b'FLAGS (\\Seen)', client.uid('FETCH', '1', '(FLAGS)')[1][0])
+            self.assertIn(b'FLAGS ()', client.uid('FETCH', '2', '(FLAGS)')[1][0])
+            self.assertEqual(client.uid('STORE', '2', '+FLAGS', '(\\Seen)')[0], 'OK')
+            self.assertEqual(client.uid('STORE', '1', '-FLAGS', '(\\Seen)')[0], 'OK')
+            self.assertEqual(client.uid('STORE', '1', '+FLAGS', '(\\Seen)')[0], 'OK')
+        self.assertEqual(fixture.request('rejections', message=target, action='read'), [['INBOX']])
+        self.assertEqual(fixture.request('rejections', message=bystander, action='read'), [])
+
     def test_idle_and_scoped_mutation_refusals(self):
         fixture = Fixture()
         self.addCleanup(fixture.close)

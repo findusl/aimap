@@ -170,6 +170,9 @@ enum Command {
 		action: Action,
 		reject: bool,
 	},
+	ReadBeforeRefusal {
+		message: String,
+	},
 	Rejections {
 		message: String,
 		action: Action,
@@ -215,6 +218,7 @@ fn control(state: &mut State, command: Command, changes: &watch::Sender<()>) -> 
 			action,
 			reject,
 		} => mailbox.reject(message, action, reject),
+		Command::ReadBeforeRefusal { message } => mailbox.schedule_read_before_refusal(message),
 		Command::Deliver { messages } => {
 			let ids = mailbox.deliver(messages)?;
 			changes.send_replace(());

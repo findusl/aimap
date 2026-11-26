@@ -40,3 +40,12 @@ One connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 2. Deliver an identified unread message with subject “invoice”. Have the provider answer yes on its first receipt decision and no on any later request for this message. The invoice becomes read in the inbox.
 3. Deliver a second unread invoice. Have the provider answer no for it. Verify the second invoice appears unread in Work/Review, and then verify the first invoice is still read in the inbox and the provider received only one question about it.
 4. Delete **Return receipts to the inbox** and verify the original order and settings in [State 020](state-020-active-connection-to-imap-push-online-receipts-rule-before-review-rule.md).
+
+## TC 020-06 — Move the invoice after another mail client makes it read
+
+**Use case** — [UC 009 — Sort incoming email](../../1_features/uc-009-sort-incoming-email.md#business-rules).
+
+1. Edit **File receipts** to mark matches read instead of moving them. Leave **Continue after match** on and **Review invoices** in second position. Verify the edit confirmation.
+2. Arrange for another mail client to mark the next identified invoice read while the [IMAP fixture](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) refuses AIMAP's request to mark it read. Deliver that invoice unread, then verify the refusal at the fixture.
+3. Deliver a second unread invoice with normal service. Verify that both invoices move to Work/Review and are read.
+4. Restore the first rule's move action to Work/Receipts and remove **Mark as read**. Verify the original order and settings in [State 020](state-020-active-connection-to-imap-push-online-receipts-rule-before-review-rule.md).

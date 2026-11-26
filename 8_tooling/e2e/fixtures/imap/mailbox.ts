@@ -151,6 +151,9 @@ export class ImapMailbox {
   async reject(message: string, action: Action) {
     await this.process.request({ command: 'reject', message, action, reject: true });
   }
+  async readBeforeRefusal(message: string) {
+    await this.process.request({ command: 'readBeforeRefusal', message });
+  }
   async allow(message: string, action: Action) {
     await this.process.request({ command: 'reject', message, action, reject: false });
   }

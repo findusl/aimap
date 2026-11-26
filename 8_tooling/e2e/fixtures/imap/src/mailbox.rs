@@ -72,6 +72,7 @@ pub struct Mailbox {
 	pub subscribed: BTreeSet<String>,
 	delivered: BTreeSet<String>,
 	refusals: BTreeSet<(String, Action)>,
+	read_before_refusal: BTreeSet<String>,
 	rejections: BTreeMap<(String, Action), Vec<Vec<String>>>,
 }
 
@@ -105,6 +106,7 @@ impl Mailbox {
 			subscribed: BTreeSet::new(),
 			delivered: BTreeSet::new(),
 			refusals: BTreeSet::new(),
+			read_before_refusal: BTreeSet::new(),
 			rejections: BTreeMap::new(),
 		};
 		mailbox.add_folder("INBOX");
@@ -234,6 +236,18 @@ impl Mailbox {
 		self.rejections.get(&(id, action)).map_or(&[], Vec::as_slice)
 	}
 
+	pub fn schedule_read_before_refusal(&mut self, id: String) {
+		self.read_before_refusal.insert(id);
+	}
+
+	pub fn take_read_before_refusal(&mut self, message: &Message) -> bool {
+		let Some(id) = message.id.as_ref().filter(|id| self.read_before_refusal.remove(*id)) else {
+			return false;
+		};
+		self.record_rejection((id.clone(), Action::Read));
+		true
+	}
+
 	pub fn refuses(&mut self, message: &Message, action: Action) -> bool {
 		let Some(id) = message.id.as_ref() else {
 			return false;
@@ -242,6 +256,12 @@ impl Mailbox {
 		if !self.refusals.contains(&key) {
 			return false;
 		}
+		self.record_rejection(key);
+		true
+	}
+
+	fn record_rejection(&mut self, key: (String, Action)) {
+		let id = &key.0;
 		let mut locations = self.inspect(std::slice::from_ref(id));
 		let folders = locations
 			.remove(id.as_str())
@@ -250,7 +270,6 @@ impl Mailbox {
 			.map(|copy| copy.folder.to_owned())
 			.collect();
 		self.rejections.entry(key).or_default().push(folders);
-		true
 	}
 }
 

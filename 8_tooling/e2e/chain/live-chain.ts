@@ -14,7 +14,8 @@ type Hold = Awaited<ReturnType<DeciderFixture['hold']>>;
 export type FixtureEvent = { fixture: string; step: number; input: FixtureCommand };
 
 const mutationCommands = new Set([
-  'start', 'deliver', 'setOnline', 'addFolder', 'setRead', 'move', 'remove', 'reject', 'answer', 'hold', 'release',
+  'start', 'deliver', 'setOnline', 'addFolder', 'setRead', 'move', 'remove', 'reject', 'readBeforeRefusal',
+  'answer', 'hold', 'release',
 ]);
 
 export class LiveChain {
