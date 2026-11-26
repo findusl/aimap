@@ -66,7 +66,8 @@ pub enum Action {
 }
 
 pub struct Mailbox {
-	pub uid_validity: NonZeroU32,
+	default_uid_validity: NonZeroU32,
+	folder_uid_validity: BTreeMap<String, NonZeroU32>,
 	pub folders: BTreeMap<String, Folder>,
 	pub subscribed: BTreeSet<String>,
 	delivered: BTreeSet<String>,
@@ -96,9 +97,10 @@ pub struct StoredMessage<'a> {
 }
 
 impl Mailbox {
-	pub fn new(uid_validity: NonZeroU32) -> Self {
+	pub fn new(default_uid_validity: NonZeroU32, folder_uid_validity: BTreeMap<String, NonZeroU32>) -> Self {
 		let mut mailbox = Self {
-			uid_validity,
+			default_uid_validity,
+			folder_uid_validity,
 			folders: BTreeMap::new(),
 			subscribed: BTreeSet::new(),
 			delivered: BTreeSet::new(),
@@ -107,6 +109,13 @@ impl Mailbox {
 		};
 		mailbox.add_folder("INBOX");
 		mailbox
+	}
+
+	pub fn uid_validity(&self, folder: &str) -> NonZeroU32 {
+		self.folder_uid_validity
+			.get(folder)
+			.copied()
+			.unwrap_or(self.default_uid_validity)
 	}
 
 	pub fn add_folder(&mut self, path: &str) {

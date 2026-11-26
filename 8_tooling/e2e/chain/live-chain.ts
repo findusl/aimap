@@ -82,10 +82,16 @@ export class LiveChain {
   private async startMailbox(kind: ImapKind = 'IMAP_PUSH', options: MailboxOptions = {}) {
     const name = `imap-${++this.fixtureCount}`;
     const fixtureId = `${this.namespace}-${name}`;
+    const uidValidity = options.uidValidity ?? this.fixtureCount;
+    const inboxValidity = options.folderUidValidity?.INBOX ?? uidValidity;
     const settings = {
       online: true, security: 'Unencrypted' as const, serverAddress: imapFixtureHost(),
       ...options,
-      uidValidity: options.uidValidity ?? this.fixtureCount,
+      uidValidity,
+      folderUidValidity: {
+        ...(kind === 'IMAP_PUSH' && { [receipts]: inboxValidity === 0xffff_ffff ? 1 : inboxValidity + 1 }),
+        ...options.folderUidValidity,
+      },
       folders: [...new Set([
         ...(kind === 'IMAP_PUSH' ? [receipts, 'Home/Receipts', review, 'Archive', 'Personal/Keep'] : []),
         ...(options.folders ?? []),

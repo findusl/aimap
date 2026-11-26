@@ -486,7 +486,6 @@ impl Session {
 
 	fn command(&mut self, mailbox: &mut Mailbox, body: CommandBody<'static>, response: &mut Response) -> Completion {
 		use CommandBody::*;
-		let uid_validity = mailbox.uid_validity;
 		// Sequence-number FETCH, STORE and SEARCH cannot carry expunges because
 		// the sequence numbers they use must stay stable until they complete.
 		if !matches!(
@@ -531,6 +530,7 @@ impl Session {
 					self.selection = None;
 					return Completion::status("NO Mailbox does not exist");
 				};
+				let uid_validity = mailbox.uid_validity(&name);
 				let read_only = matches!(body, Examine { .. });
 				self.selection = Some(Selection::new(name, read_only, folder));
 				response.text(format!(
@@ -607,6 +607,7 @@ impl Session {
 				if let Some(selection) = &mut self.selection {
 					selection.updates(mailbox, response);
 				}
+				let uid_validity = mailbox.uid_validity(&folder);
 				return Completion::new(format!("OK [APPENDUID {uid_validity} {uid}] APPEND completed"), true);
 			}
 			_ => {}
@@ -845,7 +846,7 @@ fn copy(
 	let list = |uids: &[u32]| uids.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
 	let code = format!(
 		"[COPYUID {} {} {}]",
-		mailbox.uid_validity,
+		mailbox.uid_validity(target),
 		list(&source_uids),
 		list(&target_uids)
 	);
@@ -944,7 +945,7 @@ fn folder_status(mailbox: &Mailbox, name: &str, items: &[StatusDataItemName], re
 			StatusDataItemName::Messages => format!("MESSAGES {}", folder.messages.len()),
 			StatusDataItemName::Recent => "RECENT 0".to_owned(),
 			StatusDataItemName::UidNext => format!("UIDNEXT {}", folder.next_uid),
-			StatusDataItemName::UidValidity => format!("UIDVALIDITY {}", mailbox.uid_validity),
+			StatusDataItemName::UidValidity => format!("UIDVALIDITY {}", mailbox.uid_validity(name)),
 			StatusDataItemName::Unseen => format!(
 				"UNSEEN {}",
 				folder

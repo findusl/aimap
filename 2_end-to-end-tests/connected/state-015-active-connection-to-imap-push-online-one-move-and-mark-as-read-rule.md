@@ -6,6 +6,8 @@ The connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 
 **Use case** — [UC 009](../../1_features/uc-009-sort-incoming-email.md).
 
+**Fixture** — INBOX and Work/Receipts have different IMAP UID validity values in [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push).
+
 1. Deliver an identified unread invoice and a distinguishable unread order to the inbox. Only the invoice subject contains `invoice`.
 2. The invoice appears once in Work/Receipts, marked read, and is absent from the inbox. The order stays unread in the inbox. Verify [State 015 — Active connection to IMAP_PUSH (online), one move and mark as read rule](state-015-active-connection-to-imap-push-online-one-move-and-mark-as-read-rule.md).
 

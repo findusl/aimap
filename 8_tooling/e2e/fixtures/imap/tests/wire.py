@@ -124,6 +124,26 @@ class ImapWireTest(unittest.TestCase):
                 self.assertEqual(client.select('INBOX'), ('OK', [b'1']))
                 self.assertEqual(client.response('UIDVALIDITY')[1], [str(validity).encode()])
 
+    def test_folder_uidvalidity_follows_selection_and_destination(self):
+        fixture = Fixture(uidValidity=41, folderUidValidity={'Archive': 81})
+        self.addCleanup(fixture.close)
+        raw = b'Subject: Invoice\r\n\r\nBody'
+        with imaplib.IMAP4('127.0.0.1', fixture.port, timeout=5) as client:
+            client.login(USERNAME, PASSWORD)
+            self.assertEqual(client.select('INBOX'), ('OK', [b'0']))
+            self.assertEqual(client.response('UIDVALIDITY')[1], [b'41'])
+            self.assertEqual(client.status('Archive', '(UIDVALIDITY)'), ('OK', [b'"Archive" (UIDVALIDITY 81)']))
+            self.assertEqual(client.append('INBOX', None, None, raw)[0], 'OK')
+            self.assertEqual(client.response('APPENDUID')[1], [b'41 1'])
+            self.assertEqual(client.uid('COPY', '1', 'Archive')[0], 'OK')
+            self.assertEqual(client.response('COPYUID')[1], [b'81 1 1'])
+            self.assertEqual(client.uid('MOVE', '1', 'Archive')[0], 'OK')
+            self.assertEqual(client.response('COPYUID')[1], [b'81 1 2'])
+            self.assertEqual(client.select('Archive', readonly=True), ('OK', [b'2']))
+            self.assertEqual(client.response('UIDVALIDITY')[1], [b'81'])
+            self.assertEqual(client.append('Archive', None, None, raw)[0], 'OK')
+            self.assertEqual(client.response('APPENDUID')[1], [b'81 3'])
+
     def test_idle_and_scoped_mutation_refusals(self):
         fixture = Fixture()
         self.addCleanup(fixture.close)

@@ -4,6 +4,7 @@ mod mailbox;
 mod search;
 
 use std::{
+	collections::BTreeMap,
 	env,
 	error::Error,
 	io::{self, BufWriter, Write},
@@ -54,6 +55,8 @@ struct Config {
 	folders: Vec<String>,
 	#[serde(default = "default_uid_validity")]
 	uid_validity: NonZeroU32,
+	#[serde(default)]
+	folder_uid_validity: BTreeMap<String, NonZeroU32>,
 }
 
 fn default_uid_validity() -> NonZeroU32 {
@@ -243,7 +246,7 @@ fn reply(output: &mut impl Write, value: &Value) -> Result<(), Box<dyn Error>> {
 async fn main() -> Result<(), Box<dyn Error>> {
 	let config: Arc<Config> = Arc::new(serde_json::from_str(&env::var("AIMAP_IMAP_CONFIG")?)?);
 	let tls = tls_config(config.security)?;
-	let mut mailbox = Mailbox::new(config.uid_validity);
+	let mut mailbox = Mailbox::new(config.uid_validity, config.folder_uid_validity.clone());
 	for folder in &config.folders {
 		mailbox.add_folder(folder);
 	}

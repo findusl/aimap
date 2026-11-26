@@ -22,6 +22,7 @@ export interface MailboxOptions {
   tlsCertificate?: ImapCertificate;
   port?: number;
   uidValidity?: number;
+  folderUidValidity?: Record<string, number>;
 }
 
 export interface Delivery {
@@ -95,6 +96,7 @@ export class ImapMailbox {
         push: kind === 'IMAP_PUSH',
         folders: options.folders ?? [],
         uidValidity: options.uidValidity,
+        folderUidValidity: options.folderUidValidity,
         security, username, password,
       }),
     }, observe);
