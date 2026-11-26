@@ -31,3 +31,14 @@ The connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 2. Edit **File AI receipts**, lower the minimum confidence to 60%, select **Apply to previously processed mail still in the inbox**, and save. While the decision is held, verify that the editor shows the pending save and no save confirmation. Open the saved rule in a separate browser tab and verify its minimum confidence is still 80%. The invoice remains unread in the inbox.
 3. Release the original reply as false. Have the provider give a 70% yes confidence when the saved rule asks about the invoice again. Verify the save confirmation and exactly two decisions for this invoice. Its only copy is now read in Work/Receipts. Reopen the saved rule and verify its minimum confidence is 60%.
 4. Restore the minimum confidence to 80% with the option to apply it to existing mail unchecked. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).
+
+## TC 017-05 — An edit waiting for inbox catch-up completes after automatic reconnection
+
+**Use case** — [UC 150 — Mail already in the inbox](../../1_features/uc-150-start-or-stop-imap-connection.md#mail-already-in-the-inbox) · [UC 220 — Edit a rule](../../1_features/uc-220-edit-filtering-rule.md).
+
+1. Stop the connection and verify **Not connected**. Deliver an identified unread invoice while it is stopped. Start the connection and have the provider hold the receipt decision for that invoice. Verify **Connected** and that the provider is waiting to answer.
+2. Edit **File AI receipts**, lower the minimum confidence to 60%, and save with the option to apply it to existing mail unchecked. Verify the pending save notice while the provider is still holding its reply.
+3. Take the mailbox server offline. In a separate tab, verify **Reconnecting**. Arrange a 70% yes confidence for any further receipt questions about the waiting invoice. Bring the server online.
+4. Release the held reply with the same 70% yes confidence if the request is still open. Verify **Connected** in the second tab. Verify that the original tab confirms the edit without another save and the waiting invoice is still unread in the inbox. Reopen the rule and verify the minimum confidence is 60%.
+5. Deliver a new unread invoice and have the provider answer with a 70% yes confidence. Verify that it moves to Work/Receipts and is read while the waiting invoice remains unread in the inbox.
+6. Restore the minimum confidence to 80% with the option to apply it to existing mail unchecked. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).

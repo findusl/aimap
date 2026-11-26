@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { chainCase } from '../chain/cases';
-import { approvalQuestion, expectQuestion, prepareMail, receiptQuestion } from '../support/ai';
+import { approvalQuestion, deliverForDecision, expectQuestion, prepareMail, receiptQuestion } from '../support/ai';
 import { ConnectionScenario, expectNotice, reconnectionTimeout } from '../support/connections';
 import { fileAiReceipts, fileAndRead, fileReceipts, readApproved, readInvoices, receiptCondition, receipts, RuleUI } from '../support/rules';
 import { expectMessage, expectSortingState, invoiceTextRule } from '../support/sorting';
@@ -193,6 +193,64 @@ chainCase('017-04', '017', {}, async ({ chain, scenario, ai, step }) => {
   await expect(confidence).toHaveValue('60');
   await expect(ui.applyExisting).not.toBeChecked();
   step(4);
+  await confidence.fill(receiptCondition.confidence);
+  await ui.save('edit');
+  await expectSortingState(account, [fileAiReceipts]);
+});
+
+chainCase('017-05', '017', { timeout: 150_000 }, async ({ chain, scenario, ai, step }) => {
+  const account = chain.first;
+  const { ui, mailbox, name } = account;
+  step(1);
+  await scenario.toggle(name);
+  await scenario.expectState(account, 'Not connected');
+  await expect.poll(() => mailbox.sessions()).toBe(0);
+  const waiting = prepareMail(mailbox, 'invoice waiting before the edit');
+  const heldDecision = await ai.hold(waiting.id, receiptQuestion);
+  await mailbox.deliver(waiting);
+  await scenario.toggle(name);
+  await scenario.expectState(account, 'Connected');
+  await expect.poll(() => heldDecision.pending()).toBe(true);
+
+  step(2);
+  await ui.edit(fileAiReceipts.title);
+  const confidence = ui.condition('1').getByLabel('Minimum confidence (%)', { exact: true });
+  await confidence.fill('60');
+  await expect(ui.applyExisting).not.toBeChecked();
+  await ui.saveButton.click();
+  await expectNotice(ui.editor, 'rule-save-queued');
+  expect(await heldDecision.pending()).toBe(true);
+
+  step(3);
+  await mailbox.setOnline(false);
+  await withRuleObserver(ui, async (observer) => {
+    await observer.scenario.overview();
+    await observer.scenario.expectState(account, 'Reconnecting');
+    await ai.answer(waiting.id, receiptQuestion, 0.7);
+    await mailbox.setOnline(true);
+
+    step(4);
+    await heldDecision.release(0.7);
+    await observer.scenario.expectState(account, 'Connected', reconnectionTimeout);
+  });
+
+  const confirmation = ui.region.getByTestId('rule-updated');
+  const failure = ui.editor.getByRole('alert', { name: 'Rule save error', exact: true });
+  const result = confirmation.or(failure).filter({ visible: true });
+  await expect(result).toBeVisible();
+  expect(await confirmation.isVisible(), await result.innerText()).toBe(true);
+  await expectNotice(ui.region, 'rule-updated');
+  await expectMessage(mailbox, waiting.id, 'INBOX', false);
+  await ui.edit(fileAiReceipts.title);
+  await expect(confidence).toHaveValue('60');
+
+  step(5);
+  const incoming = await deliverForDecision(mailbox, ai, 'invoice delivered after the edit', { [receiptQuestion]: 0.7 });
+  await expectMessage(mailbox, incoming, receipts, true);
+  await expectMessage(mailbox, waiting.id, 'INBOX', false);
+
+  step(6);
+  await expect(ui.applyExisting).not.toBeChecked();
   await confidence.fill(receiptCondition.confidence);
   await ui.save('edit');
   await expectSortingState(account, [fileAiReceipts]);
