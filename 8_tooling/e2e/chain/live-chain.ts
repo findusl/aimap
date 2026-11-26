@@ -75,6 +75,10 @@ export class LiveChain {
     if (!this.deployment.external) return Number(new URL(this.deployment.url).port);
   }
 
+  get measure() {
+    return this.deployment.measure;
+  }
+
   private async startMailbox(kind: ImapKind = 'IMAP_PUSH', options: MailboxOptions = {}) {
     const name = `imap-${++this.fixtureCount}`;
     const fixtureId = `${this.namespace}-${name}`;

@@ -6,6 +6,11 @@ mod sorting;
 mod store;
 mod supervisor;
 
+#[cfg(aimap_fallow_coverage)]
+mod fallow_coverage {
+	include!("../../8_tooling/e2e/chain/fallow_coverage.rs");
+}
+
 use std::{env, path::PathBuf};
 
 use tokio::net::TcpListener;
@@ -21,7 +26,11 @@ async fn main() -> Result<(), Error> {
 	let listener = TcpListener::bind(bind.to_str().ok_or("AIMAP_BIND must be a UTF-8 address")?).await?;
 	let store = store::ConnectionStore::open(&database_path)?;
 	let connections = supervisor::Connections::restore(store.clone()).await?;
-	println!("AIMAP listening on http://{}", listener.local_addr()?);
-	axum::serve(listener, http::router(connections, store)).await?;
+	let address = listener.local_addr()?;
+	let router = http::router(connections, store);
+	#[cfg(aimap_fallow_coverage)]
+	let router = fallow_coverage::attach(router, address)?;
+	println!("AIMAP listening on http://{address}");
+	axum::serve(listener, router).await?;
 	Ok(())
 }

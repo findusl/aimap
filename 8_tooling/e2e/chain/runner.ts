@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { isAbsolute, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { test, type Browser, type TestInfo } from '@playwright/test';
 import '../cases';
@@ -78,6 +78,16 @@ export function prepareChains() {
   const path = output ? resolve(output) : defaultReportPath();
   const replay = process.env.AIMAP_E2E_REPLAY;
   const priority = process.env.AIMAP_E2E_PRIORITY;
+  const profile = process.env.AIMAP_FALLOW_PROFILE;
+  const activation = process.env.AIMAP_FALLOW_ACTIVE_FILE;
+  if ((profile !== undefined || activation !== undefined) && (config.workers !== 1 || replay
+    || process.env.AIMAP_BASE_URL || !process.env.AIMAP_E2E_BACKEND_BIN)) {
+    throw new Error('Native coverage or schema activation requires one managed worker and a prebuilt backend');
+  }
+  if (profile !== undefined && (priority !== undefined || activation !== undefined || !isAbsolute(profile)
+    || !profile.endsWith('.profraw') || existsSync(profile))) {
+    throw new Error('AIMAP_FALLOW_PROFILE requires a new absolute .profraw file and an isolated inactive case');
+  }
   if (priority !== undefined && (replay || config.workers !== 1 || process.env.AIMAP_E2E_GROUP === 'scale')) {
     throw new Error('AIMAP_E2E_PRIORITY requires ordinary cases, one worker, and a non-replay run');
   }
@@ -95,8 +105,11 @@ export function prepareChains() {
   const seed = process.env.AIMAP_E2E_SEED ?? randomUUID();
   const prioritized = priority !== undefined;
   const targets = prioritized ? prioritySelection(priority) : selection(group);
+  if (profile !== undefined && (targets.length !== 1 || targets[0].scale || targets[0].key !== process.env.AIMAP_E2E_CASE)) {
+    throw new Error('AIMAP_FALLOW_PROFILE requires one exact ordinary AIMAP_E2E_CASE variant key');
+  }
   const plan = planChains(targets, ordinary, seed, 1, prioritized);
-  return { path, config, group, seed, targets, plan, prioritized } as const;
+  return { path, config, group, seed, targets, plan, failFast: prioritized || profile !== undefined } as const;
 }
 
 type PreparedRun = ReturnType<typeof prepareChains>;
@@ -148,7 +161,7 @@ class Runner {
     }
     this.save();
 
-    if (this.prepared.prioritized) {
+    if (this.prepared.failFast) {
       for (const job of primary) {
         await this.runPart(job, 'ordinary');
         if (hasDisruption([job])) break;
@@ -331,11 +344,13 @@ class Runner {
     chain.cases.push(trace);
     let current = 0;
     const label = `TC ${testCase.id} — ${testCase.title} / ${testCase.variant}`;
+    const measure = role === 'target' ? live.measure : undefined;
     function mark(number: number, skip: boolean) {
       const step = trace.steps[number - 1];
       if (trace.status !== 'running' || number !== current + 1 || !step || (skip && !step.optional)) {
         throw new Error(`Invalid step order in ${label}: ${number}`);
       }
+      if (number === 1) measure?.('begin');
       if (current && trace.steps[current - 1].status === 'running') trace.steps[current - 1].status = 'passed';
       current = number;
       step.status = skip ? 'skipped' : 'running';
@@ -344,28 +359,43 @@ class Runner {
       trace.fixtures.push({ fixture, step: current, input: JSON.parse(JSON.stringify(input)) });
     });
 
+    let runningCase = false;
+    let pageCrashed = false;
+    const onCrash = () => { pageCrashed = true; };
+    live.page.on('crash', onCrash);
     try {
       await test.step(`Chain ${chain.number} · ${label} · ${role}`, async () => {
         if (!eligible(live.state, testCase)) throw new Error(`Ineligible case in State ${live.state.id}`);
         if (recorded && !isDeepStrictEqual(live.state, recorded.start)) throw new Error('Replay diverged at the starting state');
         await live.scenario.overview();
+        runningCase = true;
         await testCase.run({
           chain: live, scenario: live.scenario, page: live.page, ai: live.ai, testInfo: this.testInfo,
           step: number => mark(number, false), skip: number => mark(number, true),
         });
+        runningCase = false;
         if (current !== trace.steps.length) throw new Error(`Missing numbered steps in ${label}`);
         await live.ai.expectNoErrors();
+        measure?.('end');
       }, { timeout: testCase.timeout });
       trace.status = 'passed';
     } catch (error) {
       trace.status = 'failed';
+      const available = !pageCrashed && !live.page.isClosed() && this.browser.isConnected();
+      if (runningCase && current > 0 && available && error instanceof Error && 'matcherResult' in error && error.matcherResult) {
+        trace.failureKind = 'assertion';
+      } else {
+        trace.failureKind = error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'infrastructure';
+      }
       trace.error = errorDetails(error);
     } finally {
+      live.page.off('crash', onCrash);
       live.recordFixtures();
     }
 
     if (recorded && !replayFixtureInputsMatch(recorded, trace)) {
       trace.status = 'failed';
+      trace.failureKind = 'infrastructure';
       trace.error = `Replay diverged from the recorded fixture inputs\n${trace.error ?? ''}`.trimEnd();
     }
     if (trace.status === 'passed') {

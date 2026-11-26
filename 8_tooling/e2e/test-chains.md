@@ -19,6 +19,14 @@ Plan the first outstanding variant even when a lower-ranked case is already elig
 
 If there is no bounded route to the current target, try it from fresh State 001 before planning lower-ranked targets. Record a target unreachable from that fresh state as unexecuted and continue planning the remaining targets. Execute chains sequentially. The first live case or deployment failure stops the ordered run, including subsequent chains and recovery. Retain its trace, all observed prerequisite failures, and the status of every selected variant.
 
+### Measuring one browser variant
+
+For native mutation coverage, run one exact ordinary `AIMAP_E2E_CASE` key on a fresh managed backend built with LLVM coverage and `--cfg aimap_fallow_coverage`. Set `AIMAP_FALLOW_PROFILE` to a new absolute literal `.profraw` path in the invocation's private import directory. Require one worker and a prebuilt backend. Reject replay, external deployment, ranked batches and active schema mutation while measuring. Run the usual seeded route and stop on the first failure.
+
+At the first numbered target step, after prerequisites, overview navigation and any in-case fixture preparation, wait for the backend to acknowledge a counter reset. Immediately after the target and fixture assertions, have that same backend serialize its counters and acknowledge capture. Publish the complete snapshot atomically. Keep automatic exit profiles outside the import directory. A missing acknowledgement, invalid snapshot, unexpected process exit or unsuccessful run invalidates measurement. Only an instrumented build serving a loopback test deployment may enable the controls. Counters include concurrent backend work executed during the window, including work started earlier. They exclude asynchronous effects that occur after the last awaited assertion.
+
+For Unix schema execution, the native launcher supplies a private regular file at `AIMAP_FALLOW_ACTIVE_FILE` containing the upstream descriptor-9 activation record. Reopen it independently for each managed backend and pass the open file on child descriptor 9. This protocol supports macOS and Linux. An ordered run attributes a numbered case failure to an assertion only when the executable case reports a matcher failure. A runner or action timeout and infrastructure failures remain distinct in the trace. Deployment, measurement, fixture transport and cleanup failures alone cannot establish a mutant kill.
+
 ## Executing the plan
 
 Run each chain's cases in sequence, preserving its deployment, browser session and fixtures. Carry forward the actual saved connections, mailbox identities, messages, and other inputs the next case relies on. For example, starting a connection after editing its address uses the edited connection and its second mailbox. [TC 003-03 and TC 003-01](../../2_end-to-end-tests/manually-stopped/state-003-manually-stopped-connection-to-imap-push-online-no-rules.md)

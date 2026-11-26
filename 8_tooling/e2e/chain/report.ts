@@ -30,6 +30,7 @@ export type CaseTrace = {
   after?: ReturnType<LiveChain['connections']>;
   status: 'running' | CaseOutcome;
   failingStep?: number;
+  failureKind?: 'assertion' | 'infrastructure' | 'timeout';
   error?: string;
   routeNotExecuted?: string[];
   phase?: Phase | 'replay';

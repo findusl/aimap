@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import '../cases';
 import { destination, eligible, registeredCases, type ChainCase, type RouteState } from '../chain/cases';
@@ -181,4 +182,32 @@ test('an ordered ordinary inventory plans every variant with valid histories and
     for (const entry of route) covered.add(entry.key);
   }
   expect(covered).toEqual(new Set(ordinary.map(entry => entry.key)));
+});
+
+test('coverage requires an isolated exact ordinary case and a fresh absolute profile', ({}, testInfo) => {
+  const original = process.env;
+  const env = {
+    AIMAP_FALLOW_PROFILE: testInfo.outputPath('target.profraw'),
+    AIMAP_E2E_BACKEND_BIN: '/example/aimap',
+    AIMAP_E2E_CASE: '002-02/default',
+  };
+  try {
+    process.env = { ...env };
+    expect(prepareChains().targets.map(entry => entry.key)).toEqual(['002-02/default']);
+    for (const overrides of [
+      { AIMAP_FALLOW_PROFILE: 'relative.profraw' }, { AIMAP_FALLOW_PROFILE: '/example/profile' },
+      { AIMAP_E2E_CASE: '002-02' }, { AIMAP_E2E_CASE: '035-03/default' },
+      { AIMAP_E2E_CASE: '002-02/default,001-05/Username' }, { AIMAP_E2E_BACKEND_BIN: '' },
+      { AIMAP_E2E_REPLAY: 'replay.json' }, { AIMAP_E2E_WORKERS: '2' }, { AIMAP_BASE_URL: 'http://localhost' },
+      { AIMAP_E2E_PRIORITY: '["002-02/default"]' }, { AIMAP_FALLOW_ACTIVE_FILE: '/example/record' },
+    ]) {
+      process.env = { ...env, ...overrides };
+      expect(() => prepareChains()).toThrow();
+    }
+    process.env = { ...env };
+    writeFileSync(env.AIMAP_FALLOW_PROFILE, 'previous snapshot');
+    expect(() => prepareChains()).toThrow('new absolute .profraw');
+  } finally {
+    process.env = original;
+  }
 });
