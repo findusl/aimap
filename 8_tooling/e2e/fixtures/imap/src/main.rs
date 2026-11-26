@@ -1,4 +1,5 @@
 mod fetch;
+mod folder_names;
 mod imap;
 mod mailbox;
 mod search;

@@ -68,6 +68,36 @@ activeCase('002-11', '015', {}, async ({ chain, step }) => {
   await ui.expectDetails(fileAndRead);
 });
 
+activeCase('002-20', '002', {}, async ({ chain, step }) => {
+  const { mailbox, ui } = chain.first;
+  const folder = 'Work/R&D/台北';
+  const other = 'Home/R&D/台北';
+  const rule = { ...fileAndRead, folder };
+  await mailbox.addFolder(folder);
+  await mailbox.addFolder(other);
+
+  step(1);
+  await ui.begin({ ...rule, folder: undefined });
+  await ui.move.check();
+  await ui.folder.fill('台北');
+  const destination = ui.editor.getByRole('option', { name: folder, exact: true });
+  await expect(destination).toBeVisible();
+  await expect(ui.editor.getByRole('option', { name: other, exact: true })).toBeVisible();
+  await destination.click();
+
+  step(2);
+  await ui.save('add');
+  await ui.expectDetails(rule);
+
+  step(3);
+  const invoice = await mailbox.deliver({ subject: 'invoice' });
+  await expectMessage(mailbox, invoice, folder, true);
+
+  step(4);
+  await ui.delete(rule.title);
+  await ui.expectOrder();
+});
+
 async function invalid(ui: RuleUI, field: string) {
   const alert = ui.editor.getByRole('alert', { name: `${field} error`, exact: true });
   await expect(alert).toBeVisible();

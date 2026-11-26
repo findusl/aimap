@@ -28,6 +28,8 @@ Tests can configure password authentication to use SASL PLAIN on a verified TLS 
 
 New inbox messages can trigger notifications to AIMAP. Tests can place identified messages in a chosen folder before a connection starts or while its IMAP endpoint is offline, and deliver mail while AIMAP is connected. The fixture reports a message's folder and read status without altering either. It can distinguish a connection attempt from an authenticated session and report when AIMAP disconnects.
 
+Tests specify and inspect folders using their displayed paths, including ampersands and non-ASCII characters. The fixture uses canonical modified UTF-7 for folder paths over IMAP4rev1. It lists encoded folder names and accepts those wire names in folder commands. [IMAP4rev1 mailbox naming](https://www.rfc-editor.org/rfc/rfc3501.html#section-5.1.3)
+
 The fixture provides the folders named in a case for its mailbox. As another mail client, it can set or clear a message's read flag, move the message, or delete it. For failure cases it can reject a specified move or flag change for one identified message, report the rejection, and restore normal service.
 
 When the fixture provides a child path, any parent path that was never explicitly added is a hierarchy entry only. The server lists that parent with the `\Noselect` attribute, rejects selecting it, and rejects moving mail to it. A parent that is explicitly added can also receive mail. [IMAP LIST attributes](https://www.rfc-editor.org/rfc/rfc3501.html#section-7.2.2)

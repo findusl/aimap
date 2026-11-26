@@ -27,6 +27,7 @@ use tokio_rustls::{server::TlsStream, TlsAcceptor};
 
 use crate::{
 	fetch::{self, Frame, Response},
+	folder_names,
 	mailbox::{Action, Flags, Folder, Mailbox, Message, DELETED, FLAGS, MAX_MESSAGE_SIZE, SEEN},
 	search, Config, ConnectionEvent, Security, SessionGuard,
 };
@@ -525,7 +526,10 @@ impl Session {
 				return Completion::status("OK Folder list completed");
 			}
 			Select { mailbox: ref name } | Examine { mailbox: ref name } => {
-				let name = folder_name(name);
+				let Some(name) = folder_name(name) else {
+					self.selection = None;
+					return Completion::status("NO Invalid mailbox name");
+				};
 				let Some(folder) = mailbox.folders.get(&name).filter(|folder| folder.selectable) else {
 					self.selection = None;
 					return Completion::status("NO Mailbox does not exist");
@@ -557,10 +561,15 @@ impl Session {
 				mailbox: name,
 				item_names,
 			} => {
-				return folder_status(mailbox, &folder_name(&name), &item_names, response);
+				let Some(name) = folder_name(&name) else {
+					return Completion::status("NO Invalid mailbox name");
+				};
+				return folder_status(mailbox, &name, &item_names, response);
 			}
 			Create { mailbox: name } => {
-				let name = folder_name(&name);
+				let Some(name) = folder_name(&name) else {
+					return Completion::status("NO Invalid mailbox name");
+				};
 				let name = name.trim_end_matches('/');
 				if name.is_empty() || mailbox.folders.get(name).is_some_and(|folder| folder.selectable) {
 					return Completion::status("NO Mailbox already exists or has no name");
@@ -569,7 +578,9 @@ impl Session {
 				return Completion::new("OK CREATE completed", true);
 			}
 			Subscribe { mailbox: ref name } | Unsubscribe { mailbox: ref name } => {
-				let name = folder_name(name);
+				let Some(name) = folder_name(name) else {
+					return Completion::status("NO Invalid mailbox name");
+				};
 				if matches!(body, Subscribe { .. }) {
 					mailbox.subscribed.insert(name);
 				} else {
@@ -583,7 +594,9 @@ impl Session {
 				date,
 				message,
 			} => {
-				let folder = folder_name(&name);
+				let Some(folder) = folder_name(&name) else {
+					return Completion::status("NO Invalid mailbox name");
+				};
 				let raw = match message {
 					LiteralOrLiteral8::Literal(text) => text.into_inner().into_owned(),
 					LiteralOrLiteral8::Literal8(bytes) => bytes.data.into_owned(),
@@ -743,7 +756,9 @@ impl Session {
 				if is_move && selection.read_only {
 					return Completion::status(READ_ONLY);
 				}
-				let target = folder_name(target);
+				let Some(target) = folder_name(target) else {
+					return Completion::status("NO Invalid mailbox name");
+				};
 				copy(mailbox, selection, sequence_set, uid, &target, is_move, response)
 			}
 			_ => Completion::status("BAD Unsupported command"),
@@ -871,10 +886,14 @@ fn expunge(mailbox: &mut Mailbox, selection: &Selection, set: Option<&SequenceSe
 	count != folder.messages.len()
 }
 
-fn folder_name(name: &MailboxName<'_>) -> String {
+fn folder_name(name: &MailboxName<'_>) -> Option<String> {
+	folder_names::decode(std::str::from_utf8(wire_name(name)).ok()?)
+}
+
+fn wire_name<'a>(name: &'a MailboxName<'_>) -> &'a [u8] {
 	match name {
-		MailboxName::Inbox => "INBOX".to_owned(),
-		MailboxName::Other(name) => String::from_utf8_lossy(name.as_ref()).into_owned(),
+		MailboxName::Inbox => b"INBOX",
+		MailboxName::Other(name) => name.as_ref(),
 	}
 }
 
@@ -894,7 +913,7 @@ fn list(
 		response.text(format!("* {reply} (\\Noselect) \"/\" \"\"\r\n"));
 		return;
 	}
-	let reference = folder_name(reference);
+	let reference = String::from_utf8_lossy(wire_name(reference));
 	let prefix = if pattern.starts_with('/') { "" } else { &reference };
 	let pattern = format!("{prefix}{pattern}");
 	let names: BTreeSet<_> = if subscribed {
@@ -903,13 +922,14 @@ fn list(
 		mailbox.folders.keys().collect()
 	};
 	for path in names {
-		if list_matches(pattern.as_bytes(), path.as_bytes()) {
+		let wire = folder_names::encode(path);
+		if list_matches(pattern.as_bytes(), wire.as_bytes()) {
 			let attributes = if mailbox.folders.get(path).is_some_and(|folder| folder.selectable) {
 				""
 			} else {
 				"\\Noselect"
 			};
-			response.text(format!("* {reply} ({attributes}) \"/\" {}\r\n", fetch::quoted(path)));
+			response.text(format!("* {reply} ({attributes}) \"/\" {}\r\n", fetch::quoted(&wire)));
 		}
 	}
 }
@@ -973,6 +993,10 @@ fn folder_status(mailbox: &Mailbox, name: &str, items: &[StatusDataItemName], re
 			),
 		})
 		.collect();
-	response.text(format!("* STATUS {} ({})\r\n", fetch::quoted(name), items.join(" ")));
+	response.text(format!(
+		"* STATUS {} ({})\r\n",
+		fetch::quoted(&folder_names::encode(name)),
+		items.join(" ")
+	));
 	Completion::status("OK STATUS completed")
 }

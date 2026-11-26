@@ -68,6 +68,25 @@ class Fixture:
 
 
 class ImapWireTest(unittest.TestCase):
+    def test_lists_and_moves_to_a_modified_utf7_folder(self):
+        folder = 'Work/R&D/台北'
+        wire = '"Work/R&-D/&U,BTFw-"'
+        fixture = Fixture(folders=[folder])
+        self.addCleanup(fixture.close)
+        invoice = 'international-folder@example.test'
+        fixture.request('deliver', messages=[{'id': invoice, 'subject': 'Invoice'}])
+        with imaplib.IMAP4('127.0.0.1', fixture.port, timeout=5) as client:
+            self.assertIn('IMAP4REV1', client.capabilities)
+            client.login(USERNAME, PASSWORD)
+            self.assertIn(f'() "/" {wire}'.encode(), client.list()[1])
+            self.assertEqual(client.select('INBOX'), ('OK', [b'1']))
+            self.assertEqual(client.uid('MOVE', '1', wire)[0], 'OK')
+            self.assertEqual(client.select('INBOX'), ('OK', [b'0']))
+            self.assertEqual(client.select(wire), ('OK', [b'1']))
+            self.assertEqual(client.status(wire, '(MESSAGES)'), ('OK', [f'{wire} (MESSAGES 1)'.encode()]))
+        locations = fixture.request('inspect', ids=[invoice])
+        self.assertEqual([copy['folder'] for copy in locations[invoice]], [folder])
+
     def starttls_fixture(self, **options):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)

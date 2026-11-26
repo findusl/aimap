@@ -150,3 +150,14 @@ AIMAP has exactly one saved connection to [IMAP_PUSH](../../8_tooling/e2e/fixtur
 1. Draft **File receipts** at position 1, matching **Subject** with the regular expression `^bill[0-9]+@shop[.]test$`. Choose Work/Receipts as the move destination and continue after a match. Verify that saving is available.
 2. Replace the pattern with `(?=bill)`. Saving becomes unavailable as soon as the value changes and stays unavailable. The editor identifies the invalid pattern before the user attempts to save.
 3. Replace the pattern with `^+bill[0-9]+@shop[.]test$` and keep the other settings. Saving stays unavailable while the editor checks the correction, then becomes available and the error clears. Save and verify confirmation. Reopen the details and verify the revised pattern in [State 013 — Active connection to IMAP_PUSH (online), one text move rule](state-013-active-connection-to-imap-push-online-one-text-move-rule.md).
+
+## TC 002-20 — Choose and move mail to an international folder path
+
+**Use case** — [UC 200 — Move to folder](../../1_features/uc-200-create-filtering-rule.md#actions) · [UC 009 — Sort incoming email](../../1_features/uc-009-sort-incoming-email.md).
+
+**Fixture** — [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) serves the selectable folders `Home/R&D/台北` and `Work/R&D/台北` over IMAP4rev1.
+
+1. Add **File and read invoices** with a subject containing `invoice`, a move action, **Mark as read**, and stop after a match. Type `台北` for the destination. Verify that both full paths appear with their original characters and choose `Work/R&D/台北`.
+2. Save and verify the confirmation. Reopen the rule and check the selected full path and the read action.
+3. Deliver an identified unread invoice to the inbox. Verify that its only copy is read in `Work/R&D/台北`.
+4. Delete the test rule and verify [State 002](state-002-active-connection-to-imap-push-online-no-rules.md).

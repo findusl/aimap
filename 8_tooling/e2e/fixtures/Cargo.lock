@@ -28,6 +28,7 @@ dependencies = [
 name = "aimap-imap-fixture"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "chrono",
  "imap-next",
  "mail-parser",
