@@ -5,15 +5,19 @@ import { fileReceipts, readApproved, receipts } from '../support/rules';
 import { expectMessage, expectSortingState } from '../support/sorting';
 
 const orderedRules = [fileReceipts, readApproved];
-const decisionFailures = ['cannot-answer', 'unavailable'] as const;
+const decisionFailures = [
+  { failure: 'cannot-answer', answer: 'cannot-answer', status: 422 },
+  { failure: 'unavailable', answer: 'unavailable', status: 503 },
+  { failure: 'invalid-true-probability', answer: { malformed: { type: 'noul', noul: 1.01 } }, status: 200 },
+] as const;
 
-for (const failure of decisionFailures) {
-  chainCase('023-01', '028', { variant: failure, produces: { failure } }, async ({ chain, ai, step }) => {
+for (const { failure, answer, status } of decisionFailures) {
+  chainCase('023-01', '028', { variant: failure, produces: { failure, failureSource: 'arrival' } }, async ({ chain, ai, step }) => {
     const account = chain.first;
     const { mailbox } = account;
     step(1);
-    const original = await deliverForDecision(mailbox, ai, 'first invoice', { [approvalQuestion]: failure });
-    await expectDecisionStatus(ai, original, approvalQuestion, failure === 'cannot-answer' ? 422 : 503);
+    const original = await deliverForDecision(mailbox, ai, 'first invoice', { [approvalQuestion]: answer });
+    await expectDecisionStatus(ai, original, approvalQuestion, status);
     await expectMessage(mailbox, original, 'INBOX', false);
     step(2);
     await ai.answer(original, approvalQuestion, true);
@@ -26,7 +30,7 @@ for (const failure of decisionFailures) {
   });
 }
 
-chainCase('023-02', '028', { produces: { failure: 'move' } }, async ({ chain, ai, step }) => {
+chainCase('023-02', '028', { produces: { failure: 'move', failureSource: 'arrival' } }, async ({ chain, ai, step }) => {
   const account = chain.first;
   const { mailbox } = account;
   step(1);
@@ -126,8 +130,8 @@ chainCase('028-03', '028', {}, async ({ chain, ai, step }) => {
   expect(await ai.count(failed, approvalQuestion)).toBe(1);
 });
 
-for (const failure of ['move', ...decisionFailures] as const) {
-  chainCase('029-01', '028', { variant: failure, requires: { failure } }, async ({ chain, scenario, ai, step }) => {
+for (const failure of ['move', ...decisionFailures.map(({ failure }) => failure)] as const) {
+  chainCase('029-01', '028', { variant: failure, requires: { failure, failureSource: 'arrival' } }, async ({ chain, scenario, ai, step }) => {
     const account = chain.first;
     const { mailbox, ui } = account;
     const failed = chain.getMail('failed');

@@ -24,5 +24,9 @@ The connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 
 **Use case** — [UC 009](../../1_features/uc-009-sort-incoming-email.md#the-ai-cannot-answer-a-required-question).
 
-1. Deliver an unread invoice. Answer true to “Is payment due?” and report that the category question cannot be answered. The invoice stays unread in the inbox.
-2. Deliver another unread invoice. Answer true and give Business 95% and Spam 5%. The new invoice becomes read in the inbox while the first stays unread. Verify [State 019 — Active connection to IMAP_PUSH (online), one mixed rule](state-019-active-connection-to-imap-push-online-one-mixed-rule.md).
+1. Deliver three identified unread invoices. Answer true to “Is payment due?” for each. Have the provider respond to the category question as follows.
+   - Report that the question cannot be answered.
+   - Reply with HTTP 200 and probabilities Business 75% and Spam 5%.
+   - Reply with HTTP 200 and probabilities Notice 95% and Spam 5%. Notice is outside the rule's choices.
+   All three invoices stay unread in the inbox.
+2. Deliver another unread invoice. Answer true and give Business 95% and Spam 5%. The new invoice becomes read in the inbox while the three earlier invoices stay unread. Verify [State 019 — Active connection to IMAP_PUSH (online), one mixed rule](state-019-active-connection-to-imap-push-online-one-mixed-rule.md).

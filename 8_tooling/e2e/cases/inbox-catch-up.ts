@@ -133,7 +133,7 @@ for (const { variant, failure } of [
   { variant: 'AI cannot answer', failure: 'cannot-answer' },
   { variant: 'mailbox refuses read', failure: 'read' },
 ] as const) {
-  chainCase('031-04', '028', { variant, produces: { failure } }, async ({ chain, ai, step }) => {
+  chainCase('031-04', '028', { variant, produces: { failure, failureSource: 'opted-in-save' } }, async ({ chain, ai, step }) => {
     const account = chain.first;
     const { ui, mailbox } = account;
     const [failed, processed] = chain.getMail('earlier');

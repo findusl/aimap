@@ -137,11 +137,12 @@ Full raw-message fetches work for multipart mail and attached `message/rfc822`
 messages. Requests for their MIME structure or individual numbered body
 parts return IMAP `NO [CANNOT]`.
 
-Run the IMAP fixture’s wire checks with Python’s standard IMAP client.
+Run the IMAP and AI fixtures' independent wire checks with Python's standard library.
 
 ```sh
 cargo build --locked --manifest-path fixtures/Cargo.toml
 python3 fixtures/imap/tests/wire.py
+python3 fixtures/ai/tests/wire.py
 ```
 
 Each chain starts a fresh [decision-service fixture](fixtures/ai/spec.md).

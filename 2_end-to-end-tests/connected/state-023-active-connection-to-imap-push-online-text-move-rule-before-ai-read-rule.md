@@ -6,9 +6,13 @@ One connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 
 **Use case** — [UC 009](../../1_features/uc-009-sort-incoming-email.md#the-ai-cannot-answer-a-required-question).
 
-**Input variants** — For the identified arrival, the provider explicitly cannot answer, or the external model service fails to supply a decision.
+**Input variants**
 
-1. Arrange the selected AI failure and deliver an unread “invoice” so the first rule matches. Observe the unsuccessful decision at the provider. The identified invoice stays unread in the inbox and is absent from Work/Receipts.
+- The provider explicitly cannot answer.
+- The external model service is unavailable.
+- The provider replies with HTTP 200 and a probability of `1.01` for yes.
+
+1. Arrange the selected reply and deliver an unread “invoice” so the first rule matches. Observe the arranged response from the provider. The identified invoice stays unread in the inbox and is absent from Work/Receipts.
 2. Set the provider to answer true for both the original and a new unread invoice. Deliver the new invoice and verify it moves to Work/Receipts and becomes read. The original stays unread in the inbox, and the provider received its question exactly once. Verify [State 028 — Failed invoice in the inbox](state-028-active-connection-to-imap-push-online-failed-invoice-in-inbox.md).
 
 ## TC 023-02 — Skip later actions after the mail server rejects a move

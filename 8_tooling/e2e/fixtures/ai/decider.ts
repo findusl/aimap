@@ -1,6 +1,11 @@
 import { FixtureProcess, type FixtureObserver } from '../process';
 
-export type Decision = boolean | number | Record<string, number> | 'cannot-answer' | 'unavailable';
+type MalformedAnswer =
+  | { type: 'noul'; noul: number }
+  | { type: 'choice'; choice: string; confidence: number; probabilities: Record<string, number> };
+
+export type Decision = boolean | number | Record<string, number> | 'cannot-answer' | 'unavailable'
+  | { malformed: MalformedAnswer };
 
 type Observation = {
   count: number;

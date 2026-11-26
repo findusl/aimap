@@ -14,7 +14,21 @@ pub enum Decision {
 	Failure(Failure),
 	Boolean(bool),
 	Probability(f64),
+	Malformed { malformed: MalformedAnswer },
 	Options(BTreeMap<String, f64>),
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum MalformedAnswer {
+	Noul {
+		noul: f64,
+	},
+	Choice {
+		choice: String,
+		confidence: f64,
+		probabilities: BTreeMap<String, f64>,
+	},
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -317,6 +331,15 @@ fn format_answer(question: &Map<String, Value>, decision: Decision) -> Result<An
 		Decision::Failure(failure) => Ok(Answer::Failure(failure)),
 		Decision::Boolean(value) => noul(kind, u8::from(value).into()),
 		Decision::Probability(value) => noul(kind, value),
+		Decision::Malformed { malformed } => {
+			if !matches!(
+				(kind, &malformed),
+				(Some("noul"), MalformedAnswer::Noul { .. }) | (Some("choice"), MalformedAnswer::Choice { .. })
+			) {
+				return Err("Expected a question matching the scripted malformed reply".into());
+			}
+			Ok(Answer::Success(json!(malformed)))
+		}
 		Decision::Options(options) => {
 			if kind != Some("choice") {
 				return Err("Expected a choice question".into());

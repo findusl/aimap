@@ -4,13 +4,14 @@ import type { ConnectionScenario } from '../support/connections';
 import type { LiveChain } from './live-chain';
 import { specifications, type CaseId, type SpecStep, type StateId } from './specifications';
 
-type SortingFailure = 'cannot-answer' | 'unavailable' | 'move' | 'read';
+type SortingFailure = 'cannot-answer' | 'unavailable' | 'invalid-true-probability' | 'move' | 'read';
 export type PasswordEdit = 'keep stored password' | 'replace stored password';
 
 export type RouteState = {
   id: StateId;
   textRule?: string;
   failure?: SortingFailure;
+  failureSource?: 'arrival' | 'opted-in-save';
   passwordEdit?: PasswordEdit | 'none';
   reordered?: true;
   tls?: true;
@@ -86,8 +87,9 @@ export function destination(state: RouteState, testCase: ChainCase): RouteState 
     next.textRule = details.textRule;
   }
   if (id === '028' || id === '029') {
-    if (!details.failure) throw new Error(`TC ${testCase.id} did not declare the resulting failure history`);
+    if (!details.failure || !details.failureSource) throw new Error(`TC ${testCase.id} did not declare the resulting failure history`);
     next.failure = details.failure;
+    next.failureSource = details.failureSource;
   }
   if (id === '003') next.passwordEdit = details.passwordEdit ?? 'none';
   if (id === '021' && details.reordered) next.reordered = true;

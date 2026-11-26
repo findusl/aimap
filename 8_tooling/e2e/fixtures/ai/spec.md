@@ -10,4 +10,6 @@ For a question about the body, a case can specify the passage in each email that
 
 For a provider that explicitly cannot supply a decision, the fixture rejects the request with HTTP 422 and a reason. For service unavailability it responds with HTTP 503. Tests can observe the reply status for each question.
 
+To simulate a provider returning unusable probabilities, a case can script the exact `noul` or `choice` answer for a question of that type. The fixture sends the answer with HTTP 200 and preserves its values, including an out-of-range probability or a malformed choice distribution. Normal scripted decisions still validate their inputs and format the response as usual.
+
 For concurrent mailbox events, the provider can hold the next reply after it receives the question for an identified message. Tests can observe whether the reply is pending. Keep the reply on hold across states that name the pending decision. After the other mail client's change, release the reply if the request is still open. A client disconnect clears a pending reply.

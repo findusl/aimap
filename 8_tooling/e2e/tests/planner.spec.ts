@@ -35,14 +35,18 @@ test('routes to both edited endpoint start variants without accepting an unedite
 });
 
 test('routes to each specified failed invoice history using complete ordinary cases', () => {
-  for (const failure of ['cannot-answer', 'unavailable', 'move']) {
+  for (const failure of ['cannot-answer', 'unavailable', 'invalid-true-probability', 'move']) {
     const target = byKey(`029-01/${failure}`);
     const planner = new Planner(seededRandom('failed-invoice'), ordinary, freshState);
     const route = planner.next(freshState, [target])!;
     const origin = failure === 'move' ? '023-02/default' : `023-01/${failure}`;
     expect(route.slice(-3).map(entry => entry.key)).toEqual([origin, '028-02/default', target.key]);
-    expect(follow(freshState, route).at(-1)?.before.failure).toBe(failure);
+    expect(follow(freshState, route).at(-1)?.before).toMatchObject({ failure, failureSource: 'arrival' });
   }
+
+  const optedInFailure = destination({ id: '031' }, byKey('031-04/AI cannot answer'));
+  const stopped = destination(optedInFailure, byKey('028-02/default'));
+  expect(eligible(stopped, byKey('029-01/cannot-answer'))).toBe(false);
 });
 
 test('routes inserted rules through Move down and Move up before checking reordered sorting', () => {

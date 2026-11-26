@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { chainCase } from '../chain/cases';
+import type { Decision } from '../fixtures/ai/decider';
 import {
   categoryQuestion, deliverForDecision, expectDecisionStatus, expectQuestion, paymentQuestion, receiptQuestion,
 } from '../support/ai';
@@ -139,16 +140,31 @@ chainCase('019-01', '019', {}, async ({ chain, ai, step }) => {
 chainCase('019-02', '019', {}, async ({ chain, ai, step }) => {
   const account = chain.first;
   step(1);
-  const original = await deliverForDecision(account.mailbox, ai, 'invoice', {
-    [paymentQuestion]: true, [categoryQuestion]: 'cannot-answer',
-  });
-  await expectDecisionStatus(ai, original, categoryQuestion, 422);
-  await expectMessage(account.mailbox, original, 'INBOX', false);
+  const unusable: { answer: Decision; status: number }[] = [
+    { answer: 'cannot-answer', status: 422 },
+    {
+      answer: { malformed: { type: 'choice', choice: 'Business', confidence: 0.5, probabilities: { Business: 0.75, Spam: 0.05 } } },
+      status: 200,
+    },
+    {
+      answer: { malformed: { type: 'choice', choice: 'Notice', confidence: 0.9, probabilities: { Notice: 0.95, Spam: 0.05 } } },
+      status: 200,
+    },
+  ];
+  const earlier: string[] = [];
+  for (const { answer, status } of unusable) {
+    const id = await deliverForDecision(account.mailbox, ai, 'invoice', {
+      [paymentQuestion]: true, [categoryQuestion]: answer,
+    });
+    earlier.push(id);
+    await expectDecisionStatus(ai, id, categoryQuestion, status);
+    await expectMessage(account.mailbox, id, 'INBOX', false);
+  }
   step(2);
   const next = await deliverForDecision(account.mailbox, ai, 'invoice', {
     [paymentQuestion]: true, [categoryQuestion]: { Business: 0.95, Spam: 0.05 },
   });
   await expectMessage(account.mailbox, next, 'INBOX', true);
   await expectSortingState(account, [readCheckedInvoices]);
-  await expectMessage(account.mailbox, original, 'INBOX', false);
+  for (const id of earlier) await expectMessage(account.mailbox, id, 'INBOX', false);
 });
