@@ -2,16 +2,18 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
+import { chainCase } from '../chain/cases';
 import { createUntrustedImapCertificate } from '../fixtures/imap/certificates';
 import { imapFixtureHost, type ConnectionEvent } from '../fixtures/imap/mailbox';
 import { connectionEditor, expectEmptyOverview } from '../support/connection-editor';
-import { expectNotice, test } from '../support/connections';
+import { expectNotice } from '../support/connections';
 
 for (const security of ['Implicit TLS', 'STARTTLS'] as const) {
   const upgrade: ConnectionEvent[] = security === 'STARTTLS' ? [{ kind: 'startTls' }] : [];
   const displayName = 'IMAP_PUSH';
 
-  test(`TC 001-11 — Test and save a connection using ${security}`, async ({ scenario, page }) => {
+  chainCase('001-11', '002', { variant: security, produces: { tls: true } }, async ({ scenario, page, step }) => {
+    step(1);
     const mailbox = await scenario.mailbox('IMAP_PUSH', { security });
     const tlsLogin: ConnectionEvent[] = [
       ...upgrade,
@@ -26,6 +28,7 @@ for (const security of ['Implicit TLS', 'STARTTLS'] as const) {
     const testedConnections = await mailbox.connections();
     expect(testedConnections).toContainEqual(expect.objectContaining({ authenticated: true, events: tlsLogin }));
 
+    step(2);
     const saved = await scenario.save(mailbox, displayName);
     await scenario.expectCount(1);
     await scenario.expectState(saved, 'Connected');
@@ -35,10 +38,12 @@ for (const security of ['Implicit TLS', 'STARTTLS'] as const) {
     const events = (await mailbox.connections()).flatMap(connection => connection.events);
     expect(events).not.toContainEqual({ kind: 'tlsFailed' });
     expect(events).not.toContainEqual(expect.objectContaining({ kind: 'login', tls: false }));
+    step(3);
     await scenario.expectNoRules(displayName);
   });
 
-  test(`TC 001-12 — Reject an untrusted certificate using ${security}`, async ({ scenario, page }) => {
+  chainCase('001-12', '001', { variant: security }, async ({ scenario, page, step }) => {
+    step(1);
     const directory = mkdtempSync(join(tmpdir(), 'aimap-e2e-untrusted-imap-'));
     try {
       const tlsCertificate = createUntrustedImapCertificate(directory, imapFixtureHost());
@@ -50,6 +55,7 @@ for (const security of ['Implicit TLS', 'STARTTLS'] as const) {
       await expect(status).toBeVisible();
       await expect(status).toHaveText(/could not establish a trusted TLS connection/i);
 
+      step(2);
       await expect.poll(async () => {
         const connections = await mailbox.connections();
         return connections.length > 0 && connections.every(connection => connection.disconnected);
@@ -59,6 +65,7 @@ for (const security of ['Implicit TLS', 'STARTTLS'] as const) {
         expect(connection.events).toEqual([...upgrade, { kind: 'tlsFailed' }]);
       }
 
+      step(3);
       await page.goBack();
       await expectEmptyOverview(page);
     } finally {

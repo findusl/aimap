@@ -1,51 +1,52 @@
 import { expect } from '@playwright/test';
-import { test, type ConnectionScenario } from '../support/connections';
-import { expectMessage } from '../support/sorting';
+import { chainCase } from '../chain/cases';
+import {
+  correctedRegex, correctedRegexRule, expectFilingPair, expectMessage, expectSavedRules,
+  invoiceTextRule, savedTextExample, textRuleExamples, workAddressRule,
+} from '../support/sorting';
 import {
   RuleUI, category, fileAiReceipts, fileAndRead, fileReceipts, readAiReceipts, readApproved,
   readCheckedInvoices, readInvoices, readShopMail, receiptCondition, receipts, review, reviewInvoices,
-  text, textExamples, textFields, type Rule,
+  text,
 } from '../support/rules';
 
 // Every destination in this file keeps its saved connections active.
-test.afterEach(async ({ scenario }, testInfo) => {
-  if (testInfo.status === 'passed') await scenario.expectAllConnected();
-});
+const activeCase: typeof chainCase = (id, destination, definition, run) => {
+  chainCase(id, destination, definition, async context => {
+    await run(context);
+    await context.scenario.expectAllConnected();
+  });
+};
 
-async function setup(scenario: ConnectionScenario, ...rules: Rule[]) {
-  const saved = await scenario.connected({ folders: [receipts, 'Home/Receipts', review] });
-  const ui = new RuleUI(scenario, saved.name);
-  for (const rule of rules) await ui.create(rule);
-  return { ui, saved };
+for (const { key, rule } of textRuleExamples) {
+  activeCase('002-09', '013', { variant: key, produces: { textRule: key } }, async ({ chain, step }) => {
+    const { ui } = chain.first;
+    step(1);
+    await ui.begin({ ...rule, folder: undefined });
+    await ui.move.check();
+    await ui.folder.fill('Receipts');
+    for (const path of [receipts, 'Home/Receipts']) await expect(ui.page.getByRole('option', { name: path, exact: true })).toBeVisible();
+    await ui.page.getByRole('option', { name: receipts, exact: true }).click();
+    step(2);
+    await ui.save('add');
+    await ui.expectOrder(rule.title);
+    await ui.expectDetails(rule);
+  });
 }
 
-for (const field of textFields) {
-  for (const example of textExamples) {
-    test(`TC 002-09 — A saved text rule keeps the selected folder’s full path / ${field} / ${example.comparison}`, async ({ scenario }) => {
-      const { ui } = await setup(scenario);
-      const rule = { ...fileReceipts, conditions: [text(field, example.comparison, example.value)] };
-      await ui.begin({ ...rule, folder: undefined });
-      await ui.move.check();
-      await ui.folder.fill('Receipts');
-      for (const path of [receipts, 'Home/Receipts']) await expect(ui.page.getByRole('option', { name: path, exact: true })).toBeVisible();
-      await ui.page.getByRole('option', { name: receipts, exact: true }).click();
-      await ui.save('add');
-      await ui.expectOrder(rule.title);
-      await ui.expectDetails(rule);
-    });
-  }
-}
-
-for (const [title, rule] of [
-  ['TC 002-10 — Create a text rule that marks mail as read', readInvoices],
-  ['TC 002-11 — Save both a folder move and a read action', fileAndRead],
-  ['TC 002-12 — Save grouped and negated text conditions', readShopMail],
-  ['TC 002-14 — Create a multiple-choice AI rule', readAiReceipts],
-  ['TC 002-15 — Save a rule combining text and two AI questions', readCheckedInvoices],
+for (const [id, destination, rule] of [
+  ['002-10', '014', readInvoices],
+  ['002-11', '015', fileAndRead],
+  ['002-12', '016', readShopMail],
+  ['002-14', '018', readAiReceipts],
+  ['002-15', '019', readCheckedInvoices],
 ] as const) {
-  test(title, async ({ scenario }) => {
-    const { ui } = await setup(scenario);
-    await ui.create(rule);
+  activeCase(id, destination, {}, async ({ chain, step }) => {
+    const { ui } = chain.first;
+    step(1);
+    await ui.begin(rule);
+    step(2);
+    await ui.save('add');
     await ui.expectOrder(rule.title);
     await ui.expectDetails(rule);
   });
@@ -58,27 +59,30 @@ async function invalid(ui: RuleUI, field: string) {
   await expect(ui.saveButton).toBeDisabled();
 }
 
-test('TC 002-13 — Create a true-or-false AI rule with an explicit confidence', async ({ scenario }) => {
-  const { ui } = await setup(scenario);
+activeCase('002-13', '017', {}, async ({ chain, step }) => {
+  const { ui } = chain.first;
+  step(1);
   await ui.begin({ ...fileAiReceipts, conditions: [{ ...receiptCondition, confidence: '' }] });
   const confidence = ui.condition('1').getByLabel('Minimum confidence (%)', { exact: true });
   await expect(confidence).toHaveValue('');
   await invalid(ui, 'Minimum confidence (%)');
+  step(2);
   await confidence.fill(receiptCondition.confidence);
   await ui.save('add');
   await ui.expectOrder(fileAiReceipts.title);
   await ui.expectDetails(fileAiReceipts);
 });
 
-for (const [mode, title] of [
-  ['add', 'TC 002-16 — Correct an invalid rule before saving'],
-  ['edit', 'TC 014-03 — An invalid rule edit blocks saving until corrected'],
+for (const [mode, id] of [
+  ['add', '002-16'],
+  ['edit', '014-03'],
 ] as const) {
   for (const field of ['Title', 'Conditions', 'Actions', 'Value']) {
-    test(`${title} / ${field === 'Value' ? 'invalid regex' : 'missing ' + field}`, async ({ scenario }) => {
-      const { ui } = await setup(scenario);
+    const variant = field === 'Value' ? 'invalid regex' : 'missing ' + field;
+    activeCase(id, '014', { variant }, async ({ chain, step }) => {
+      const { ui } = chain.first;
+      step(1);
       if (mode === 'edit') {
-        await ui.create(readInvoices);
         await ui.edit(readInvoices.title);
       } else {
         await ui.begin(readInvoices);
@@ -92,6 +96,7 @@ for (const [mode, title] of [
         await group.getByLabel('Value', { exact: true }).fill('[');
       }
       await invalid(ui, field);
+      step(2);
       if (field === 'Title') await ui.title.fill(readInvoices.title);
       if (field === 'Conditions') await ui.addCondition(readInvoices.conditions[0], '1');
       if (field === 'Actions') await ui.markRead.check();
@@ -106,18 +111,21 @@ for (const [mode, title] of [
   }
 }
 
-test('TC 002-17 — Browser Back discards an unsaved rule', async ({ scenario, page }) => {
-  const { ui } = await setup(scenario);
+activeCase('002-17', '002', {}, async ({ chain, page, step }) => {
+  const { ui } = chain.first;
+  step(1);
   await ui.begin(readInvoices);
   await expect(ui.saveButton).toBeEnabled();
   await page.goBack();
+  step(2);
   await expect(ui.region).toBeVisible();
   await ui.expectOrder();
 });
 
 for (const missing of ['Question', 'Answer options', 'Option to check', 'Minimum confidence (%)']) {
-  test(`TC 002-18 — An incomplete AI condition blocks saving until corrected / ${missing}`, async ({ scenario }) => {
-    const { ui } = await setup(scenario);
+  activeCase('002-18', '018', { variant: missing }, async ({ chain, step }) => {
+    const { ui } = chain.first;
+    step(1);
     const condition = {
       ...category,
       question: missing === 'Question' ? '' : category.question,
@@ -130,6 +138,7 @@ for (const missing of ['Question', 'Answer options', 'Option to check', 'Minimum
       await expect(ui.condition('1').getByLabel(missing, { exact: true })).toHaveValue('');
     }
     await invalid(ui, missing);
+    step(2);
     const group = ui.condition('1');
     if (missing === 'Question') await group.getByLabel(missing, { exact: true }).fill(category.question);
     if (missing === 'Answer options') await group.getByLabel(missing, { exact: true }).fill(category.options.join('\n'));
@@ -143,14 +152,15 @@ for (const missing of ['Question', 'Answer options', 'Option to check', 'Minimum
   });
 }
 
-test('TC 002-19 — Check a regular expression before saving it', async ({ scenario }) => {
-  const { ui } = await setup(scenario);
-  const corrected = '^+bill[0-9]+@shop[.]test$';
+activeCase('002-19', '013', { produces: { textRule: correctedRegexRule } }, async ({ chain, step }) => {
+  const { ui } = chain.first;
+  step(1);
   const draft = { ...fileReceipts, conditions: [text('Subject', 'Matches regex', '^bill[0-9]+@shop[.]test$')] };
   await ui.begin(draft);
   await expect(ui.saveButton).toBeEnabled();
   const value = ui.condition('1').getByLabel('Value', { exact: true });
 
+  step(2);
   // The old values and final attribute reconstruct any intermediate Save state.
   const saveStates = await ui.saveButton.evaluateHandle(button => {
     const changes: MutationRecord[] = [];
@@ -175,6 +185,7 @@ test('TC 002-19 — Check a regular expression before saving it', async ({ scena
     await saveStates.dispose();
   }
 
+  step(3);
   const correction = await ui.saveButton.evaluateHandle(button => {
     const state = { disabled: false };
     button.closest('form')?.addEventListener('input', () => {
@@ -182,28 +193,19 @@ test('TC 002-19 — Check a regular expression before saving it', async ({ scena
     }, { once: true });
     return state;
   });
-  await value.fill(corrected);
+  await value.fill(correctedRegex);
   expect(await correction.evaluate(state => state.disabled)).toBe(true);
   await correction.dispose();
   await expect(ui.editor.getByRole('alert', { name: 'Value error', exact: true })).toBeHidden();
   await expect(ui.saveButton).toBeEnabled();
   await ui.save('add');
   await ui.expectOrder(fileReceipts.title);
-  await ui.expectDetails({ ...draft, conditions: [text('Subject', 'Matches regex', corrected)] });
+  await ui.expectDetails(savedTextExample(correctedRegexRule).rule);
 });
 
-async function secondConnection(scenario: ConnectionScenario) {
-  await scenario.overview();
-  const mailbox = await scenario.mailbox('IMAP_PUSH', { folders: [receipts, 'Work/OnlyHere'], serverAddress: process.env.AIMAP_IMAP_SECOND_HOST || 'localhost' });
-  const saved = await scenario.add(mailbox, 'IMAP_PUSH 2');
-  await scenario.expectState(saved, 'Connected');
-  await scenario.expectNoRules(saved.name);
-  return { saved, ui: new RuleUI(scenario, saved.name) };
-}
-
-test('TC 011-04 — Save a rule for only one of two connections', async ({ scenario }) => {
-  const first = await setup(scenario);
-  const second = await secondConnection(scenario);
+activeCase('011-04', '035', {}, async ({ chain, scenario, step }) => {
+  const { first, second } = chain;
+  step(1);
   await first.ui.begin({ ...fileReceipts, folder: undefined });
   await first.ui.move.check();
   await first.ui.folder.fill('Work/');
@@ -212,33 +214,40 @@ test('TC 011-04 — Save a rule for only one of two connections', async ({ scena
   await expect(first.ui.page.getByRole('option', { name: 'Work/OnlyHere', exact: true })).toHaveCount(0);
   await destination.click();
   await first.ui.save('add');
-  await first.ui.expectOrder(fileReceipts.title);
-  await first.ui.expectDetails(fileReceipts);
-  await second.ui.expectOrder();
+  step(2);
+  await expectFilingPair(scenario, first, second);
 });
 
-test('TC 013-03 — Canceling deletion keeps the saved rule', async ({ scenario }) => {
-  const { ui } = await setup(scenario, fileReceipts);
-  await ui.delete(fileReceipts.title, false);
+activeCase('013-03', '013', {}, async ({ chain, step }) => {
+  const { ui } = chain.first;
+  const { rule } = savedTextExample(chain.state.textRule);
+  step(1);
+  await ui.delete(fileReceipts.title, false, () => step(2));
   await ui.expectOrder(fileReceipts.title);
-  await ui.expectDetails(fileReceipts);
+  await ui.expectDetails(rule);
 });
 
-test('TC 013-04 — Delete the last rule', async ({ scenario }) => {
-  const { ui } = await setup(scenario, fileReceipts);
+activeCase('013-04', '002', {}, async ({ chain, step }) => {
+  const { ui } = chain.first;
+  step(1);
   await ui.delete(fileReceipts.title);
   await expect(ui.region.getByTestId('no-saved-rules')).toBeVisible();
+  step(2);
   await ui.expectOrder();
 });
 
-for (const [title, rule] of [
-  ['TC 013-05 — Add a second continuing move rule', reviewInvoices],
-  ['TC 013-06 — Add an AI decision after a matching text rule', readApproved],
-  ['TC 013-08 — Insert a new rule ahead of an existing one', { ...reviewInvoices, position: 1 }],
+for (const [id, destination, rule] of [
+  ['013-05', '020', reviewInvoices],
+  ['013-06', '023', readApproved],
+  ['013-08', '021', { ...reviewInvoices, position: 1 }],
 ] as const) {
-  test(title, async ({ scenario }) => {
-    const { ui } = await setup(scenario, fileReceipts);
-    await ui.create(rule);
+  activeCase(id, destination, { requires: { textRule: invoiceTextRule } }, async ({ chain, step }) => {
+    const { ui } = chain.first;
+    step(1);
+    await ui.begin(rule);
+    if (id === '013-06') step(2);
+    await ui.save('add');
+    if (id !== '013-06') step(2);
     const first = rule.position === 1;
     await ui.expectOrder(...(first ? [rule.title, fileReceipts.title] : [fileReceipts.title, rule.title]));
     await ui.expectDetails(rule);
@@ -246,50 +255,58 @@ for (const [title, rule] of [
   });
 }
 
-test('TC 013-11 — A single rule cannot be reordered', async ({ scenario }) => {
-  const { ui } = await setup(scenario, fileReceipts);
+activeCase('013-11', '013', {}, async ({ chain, step }) => {
+  const { ui } = chain.first;
+  step(1);
   await ui.expectOrder(fileReceipts.title);
+  step(2);
   for (const name of ['Move up', 'Move down']) await expect(ui.row(fileReceipts.title).getByRole('button', { name, exact: true })).toBeDisabled();
 });
 
-test('TC 014-02 — Edit a saved rule and add a move action', async ({ scenario }) => {
-  const { ui } = await setup(scenario, readInvoices);
+activeCase('014-02', '015', {}, async ({ chain, step }) => {
+  const { ui } = chain.first;
+  step(1);
   await ui.expectDetails(readInvoices);
   await ui.title.fill(fileAndRead.title);
   await ui.chooseFolder(receipts);
+  step(2);
   await ui.save('edit');
   await ui.expectOrder(fileAndRead.title);
   await ui.expectDetails(fileAndRead);
 });
 
-test('TC 014-04 — Browser Back preserves the original rule', async ({ scenario, page }) => {
-  const { ui } = await setup(scenario, readInvoices);
+activeCase('014-04', '014', {}, async ({ chain, page, step }) => {
+  const { ui } = chain.first;
+  step(1);
   await ui.edit(readInvoices.title);
   await ui.title.fill('Read orders');
   await ui.condition('1').getByLabel('Value', { exact: true }).fill('order');
   await page.goBack();
+  step(2);
   await expect(ui.region).toBeVisible();
   await ui.expectOrder(readInvoices.title);
   await ui.expectDetails(readInvoices);
 });
 
-test('TC 014-05 — Add a second connection with its own rule for the same inbox', async ({ scenario }) => {
-  const { ui, saved } = await setup(scenario, readInvoices);
+activeCase('014-05', '043', {}, async ({ chain, scenario, step }) => {
+  const first = chain.first;
+  step(1);
   await scenario.overview();
-  const second = await scenario.add(saved.mailbox, 'IMAP_PUSH 2');
-  await scenario.expectState(saved, 'Connected');
+  const second = await scenario.add(first.mailbox, 'IMAP_PUSH 2', first.serverAddress);
+  await scenario.expectState(first, 'Connected');
   await scenario.expectState(second, 'Connected');
+  step(2);
   const secondRules = new RuleUI(scenario, second.name);
   const rule = { ...fileReceipts, title: 'File invoices', continueAfter: false };
   await secondRules.create(rule);
-  await ui.expectOrder(readInvoices.title);
-  await ui.expectDetails(readInvoices);
-  await secondRules.expectOrder(rule.title);
-  await secondRules.expectDetails(rule);
+  step(3);
+  await expectSavedRules(first.ui, readInvoices);
+  await expectSavedRules(secondRules, rule);
 });
 
-test('TC 015-02 — Change the saved condition and remove one action', async ({ scenario }) => {
-  const { ui } = await setup(scenario, fileAndRead);
+activeCase('015-02', '013', { produces: { textRule: workAddressRule } }, async ({ chain, step }) => {
+  const { ui } = chain.first;
+  step(1);
   await ui.edit(fileAndRead.title);
   await ui.title.fill(fileReceipts.title);
   const group = ui.condition('1');
@@ -299,70 +316,92 @@ test('TC 015-02 — Change the saved condition and remove one action', async ({ 
   await ui.markRead.uncheck();
   await ui.continueAfter.check();
   await ui.save('edit');
+  step(2);
   await ui.expectOrder(fileReceipts.title);
-  await ui.expectDetails({ ...fileReceipts, conditions: [text('Sender address', 'Ends with', '@work.test')] });
+  await ui.expectDetails(savedTextExample(workAddressRule).rule);
 });
 
-test('TC 017-03 — Negate a saved true-or-false AI condition', async ({ scenario }) => {
-  const { ui } = await setup(scenario, fileAiReceipts);
+activeCase('017-03', '041', {}, async ({ chain, step }) => {
+  const { ui } = chain.first;
+  step(1);
   await ui.edit(fileAiReceipts.title);
   await ui.condition('1').getByRole('checkbox', { name: 'Negate condition 1', exact: true }).check();
   await ui.save('edit');
+  step(2);
   await ui.expectOrder(fileAiReceipts.title);
   await ui.expectDetails({ ...fileAiReceipts, conditions: [{ ...fileAiReceipts.conditions[0], negate: true }] });
 });
 
-test('TC 018-02 — Change the selected AI option and its minimum confidence', async ({ scenario }) => {
-  const { ui } = await setup(scenario, readAiReceipts);
+activeCase('018-02', '042', {}, async ({ chain, step }) => {
+  const { ui } = chain.first;
+  step(1);
   await ui.edit(readAiReceipts.title);
   const group = ui.condition('1');
   await group.getByRole('combobox', { name: 'Option to check', exact: true }).selectOption({ label: 'Other' });
   await group.getByLabel('Minimum confidence (%)', { exact: true }).fill('40');
   await ui.save('edit');
+  step(2);
   await ui.expectOrder(readAiReceipts.title);
   await ui.expectDetails({ ...readAiReceipts, conditions: [{ ...category, choice: 'Other', confidence: '40' }] });
 });
 
-test('TC 020-02 — Moving a rule up preserves the new order and leaves earlier mail in place', async ({ scenario }) => {
-  const { ui, saved } = await setup(scenario, fileReceipts, reviewInvoices);
-  const id = await saved.mailbox.deliver({ subject: 'invoice' });
-  await expectMessage(saved.mailbox, id, review, false);
+activeCase('020-02', '021', { produces: { reordered: true } }, async ({ chain, step }) => {
+  const { ui, mailbox } = chain.first;
+  step(1);
+  const id = await mailbox.deliver({ subject: 'invoice' });
+  await expectMessage(mailbox, id, review, false);
   await ui.expectOrder(fileReceipts.title, reviewInvoices.title);
   await expect(ui.row(fileReceipts.title).getByRole('button', { name: 'Move up', exact: true })).toBeDisabled();
   await expect(ui.row(reviewInvoices.title).getByRole('button', { name: 'Move down', exact: true })).toBeDisabled();
+  step(2);
   await ui.row(reviewInvoices.title).getByRole('button', { name: 'Move up', exact: true }).click();
   await ui.expectOrder(reviewInvoices.title, fileReceipts.title);
-  await expectMessage(saved.mailbox, id, review, false);
+  await expectMessage(mailbox, id, review, false);
 });
 
-test('TC 020-03 — Change the first rule to stop after a match', async ({ scenario }) => {
-  const { ui } = await setup(scenario, fileReceipts, reviewInvoices);
+activeCase('020-03', '022', {}, async ({ chain, step }) => {
+  const { ui } = chain.first;
+  step(1);
   await ui.edit(fileReceipts.title);
   await ui.continueAfter.uncheck();
   await ui.save('edit');
+  step(2);
   await ui.expectOrder(fileReceipts.title, reviewInvoices.title);
   await ui.expectDetails({ ...fileReceipts, continueAfter: false });
   await ui.expectDetails(reviewInvoices);
 });
 
-test('TC 020-04 — Delete one of two rules and keep its neighbor', async ({ scenario }) => {
-  const { ui } = await setup(scenario, fileReceipts, reviewInvoices);
+activeCase('020-04', '013', { produces: { textRule: invoiceTextRule } }, async ({ chain, step }) => {
+  const { ui } = chain.first;
+  step(1);
   await ui.delete(reviewInvoices.title);
+  step(2);
   await ui.expectOrder(fileReceipts.title);
   await ui.expectDetails(fileReceipts);
 });
 
-test('TC 021-02 — Move a rule down and persist the order', async ({ scenario }) => {
-  const { ui } = await setup(scenario, fileReceipts, { ...reviewInvoices, position: 1 });
+activeCase('021-02', '020', {}, async ({ chain, step }) => {
+  const { ui } = chain.first;
+  step(1);
   await ui.expectOrder(reviewInvoices.title, fileReceipts.title);
   await ui.row(reviewInvoices.title).getByRole('button', { name: 'Move down', exact: true }).click();
+  step(2);
   await ui.expectOrder(fileReceipts.title, reviewInvoices.title);
 });
 
-test('TC 035-02 — Delete the rule from its owning account', async ({ scenario }) => {
-  const first = await setup(scenario, fileReceipts);
-  const second = await secondConnection(scenario);
+activeCase('035-02', '011', {}, async ({ chain, scenario, step }) => {
+  const { first, second } = chain;
+  step(1);
   await first.ui.delete(fileReceipts.title);
+  await first.ui.open();
+  await second.ui.open();
+  step(2);
   await first.ui.expectOrder();
   await second.ui.expectOrder();
+  await scenario.overview();
+  await scenario.expectCount(2);
+  for (const account of [first, second]) {
+    await scenario.expectState(account, 'Connected');
+    await expect.poll(() => account.mailbox.watchers()).toBeGreaterThan(0);
+  }
 });

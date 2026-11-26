@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { FixtureProcess } from '../process';
+import { FixtureProcess, type FixtureObserver } from '../process';
 import type { ImapCertificate } from './certificates';
 
 export type ImapKind = 'IMAP_PUSH' | 'IMAP_NO_PUSH';
@@ -19,6 +19,7 @@ export interface MailboxOptions {
   security?: Security;
   tlsCertificate?: ImapCertificate;
   port?: number;
+  uidValidity?: number;
 }
 
 export interface Delivery {
@@ -67,9 +68,15 @@ export class ImapMailbox {
       username: string;
       password: string;
     },
+    private readonly nextId: () => string,
+    private readonly decisionMarkers: boolean,
   ) {}
 
-  static async create(kind: ImapKind, options: MailboxOptions = {}) {
+  static async create(
+    kind: ImapKind, options: MailboxOptions = {},
+    { observe, nextId = () => `${randomUUID()}@example.test`, decisionMarkers = false }:
+      { observe?: FixtureObserver; nextId?: () => string; decisionMarkers?: boolean } = {},
+  ) {
     const username = options.username ?? `mail-${randomUUID()}@example.test`;
     const password = options.password ?? randomUUID();
     const security = options.security ?? 'Unencrypted';
@@ -83,10 +90,11 @@ export class ImapMailbox {
         online: options.online ?? true,
         push: kind === 'IMAP_PUSH',
         folders: options.folders ?? [],
+        uidValidity: options.uidValidity,
         security, username, password,
       }),
-    });
-    return new ImapMailbox(service, { serverAddress, port: service.ready.port, security, username, password });
+    }, observe);
+    return new ImapMailbox(service, { serverAddress, port: service.ready.port, security, username, password }, nextId, decisionMarkers);
   }
 
   async setOnline(online: boolean) { await this.process.request({ command: 'setOnline', online }); }
@@ -102,11 +110,17 @@ export class ImapMailbox {
 
   async addFolder(folder: string) { await this.process.request({ command: 'addFolder', folder }); }
 
+  messageId() { return this.nextId(); }
   async deliver(input: Delivery) { return (await this.deliverBatch([input]))[0]; }
   deliverBatch(messages: Delivery[]) {
     return this.process.request<string[]>({
       command: 'deliver',
-      messages: messages.map(message => ({ ...message, id: message.id ?? `${randomUUID()}@example.test` })),
+      messages: messages.map(message => {
+        const id = message.id ?? this.messageId();
+        if (!this.decisionMarkers || message.body?.includes(id)) return { ...message, id };
+        const marker = `Mailbox test reference ${id}`;
+        return { ...message, id, body: message.body ? `${message.body}\n\n${marker}` : marker };
+      }),
     });
   }
 

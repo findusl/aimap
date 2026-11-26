@@ -1,11 +1,12 @@
 import { expect } from '@playwright/test';
+import { chainCase } from '../chain/cases';
 import {
-  categoryQuestion, deliverForDecision, expectDecisionStatus, expectQuestion, paymentQuestion, receiptQuestion, test,
+  categoryQuestion, deliverForDecision, expectDecisionStatus, expectQuestion, paymentQuestion, receiptQuestion,
 } from '../support/ai';
 import {
   category, fileAiReceipts, readAiReceipts, readCheckedInvoices, receipts, type Rule,
 } from '../support/rules';
-import { expectMessage, expectSortingState, sortingConnection } from '../support/sorting';
+import { expectMessage, expectSortingState } from '../support/sorting';
 
 const negatedReceipts: Rule = {
   ...fileAiReceipts,
@@ -19,22 +20,24 @@ const receiptPassages = [
   'Please reserve a table for four people on Friday.',
 ];
 
-for (const { title, rule, scores } of [
+for (const { id, state, rule, scores } of [
   {
-    title: 'TC 017-01 — Receipt confidence at or above the threshold moves and marks read',
+    id: '017-01', state: '017',
     rule: fileAiReceipts, scores: [[0.79, false], [0.80, true], [0.81, true], [0, false]],
   },
   {
-    title: 'TC 041-01 — Negating the receipt condition matches below its threshold',
+    id: '041-01', state: '041',
     rule: negatedReceipts, scores: [[0.79, true], [0.80, false], [0.81, false], [0, true]],
   },
 ] as const) {
-  test(title, async ({ scenario, ai }) => {
-    const account = await sortingConnection(scenario, rule);
+  chainCase(id, state, {}, async ({ chain, ai, step }) => {
+    const account = chain.first;
+    step(1);
     const arrivals = await Promise.all(scores.map(async ([score, matches], index) => ({
       id: await deliverForDecision(account.mailbox, ai, 'Receipt decision', { [receiptQuestion]: score }, receiptPassages[index]),
       matches,
     })));
+    step(2);
     for (const { id, matches } of arrivals) {
       await expectQuestion(ai, id, receiptQuestion);
       if (matches) await expectMessage(account.mailbox, id, receipts, true);
@@ -51,24 +54,26 @@ const otherAtForty: Rule = {
   ...readAiReceipts, conditions: [{ ...category, choice: 'Other', confidence: '40' }],
 };
 
-for (const { title, rule, scores } of [
+for (const { id, state, rule, scores } of [
   {
-    title: 'TC 018-01 — The selected option matches at or above its threshold',
+    id: '018-01', state: '018',
     rule: readAiReceipts, scores: [[79, false], [80, true], [81, true], [5, false]],
   },
   {
-    title: 'TC 042-01 — A nonwinning option still matches at its threshold',
+    id: '042-01', state: '042',
     rule: otherAtForty, scores: [[60, true], [61, false]],
   },
 ] as const) {
-  test(title, async ({ scenario, ai }) => {
-    const account = await sortingConnection(scenario, rule);
+  chainCase(id, state, {}, async ({ chain, ai, step }) => {
+    const account = chain.first;
+    step(1);
     const arrivals = await Promise.all(scores.map(async ([receiptPercent, matches]) => ({
       id: await deliverForDecision(account.mailbox, ai, 'Classify this message', {
         [categoryQuestion]: { Receipt: receiptPercent / 100, Other: (100 - receiptPercent) / 100 },
       }),
       matches,
     })));
+    step(2);
     for (const { id, matches } of arrivals) {
       await expectQuestion(ai, id, categoryQuestion);
       if (matches) await expectMessage(account.mailbox, id, 'INBOX', true);
@@ -78,8 +83,9 @@ for (const { title, rule, scores } of [
   });
 }
 
-test('TC 019-01 — Mail is read only when the text and both AI conditions match', async ({ scenario, ai }) => {
-  const account = await sortingConnection(scenario, readCheckedInvoices);
+chainCase('019-01', '019', {}, async ({ chain, ai, step }) => {
+  const account = chain.first;
+  step(1);
   const examples = [
     { subject: 'invoice', due: true, spam: 5, matches: true },
     { subject: 'invoice', due: true, spam: 80, matches: false },
@@ -93,6 +99,7 @@ test('TC 019-01 — Mail is read only when the text and both AI conditions match
     }),
     matches,
   })));
+  step(2);
   // Only a match needs both decisions. A failed condition may short-circuit the group.
   await expectQuestion(ai, arrivals[0].id, paymentQuestion);
   await expectQuestion(ai, arrivals[0].id, categoryQuestion);
@@ -101,13 +108,15 @@ test('TC 019-01 — Mail is read only when the text and both AI conditions match
   for (const { id, matches } of arrivals) await expectMessage(account.mailbox, id, 'INBOX', matches);
 });
 
-test('TC 019-02 — An unanswered negated AI question leaves the invoice unread', async ({ scenario, ai }) => {
-  const account = await sortingConnection(scenario, readCheckedInvoices);
+chainCase('019-02', '019', {}, async ({ chain, ai, step }) => {
+  const account = chain.first;
+  step(1);
   const original = await deliverForDecision(account.mailbox, ai, 'invoice', {
     [paymentQuestion]: true, [categoryQuestion]: 'cannot-answer',
   });
   await expectDecisionStatus(ai, original, categoryQuestion, 422);
   await expectMessage(account.mailbox, original, 'INBOX', false);
+  step(2);
   const next = await deliverForDecision(account.mailbox, ai, 'invoice', {
     [paymentQuestion]: true, [categoryQuestion]: { Business: 0.95, Spam: 0.05 },
   });

@@ -1,5 +1,5 @@
-import { expect, test as base, type Locator, type Page } from '@playwright/test';
-import { ImapMailbox, type ImapKind, type MailboxOptions } from '../fixtures/imap/mailbox';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { imapFixtureHost, ImapMailbox, type ImapKind, type MailboxOptions } from '../fixtures/imap/mailbox';
 import {
   connectionEditor, connectionList, connectionsOverview, expectEmptyOverview, fillConnectionEditor, openConnectionEditor,
 } from './connection-editor';
@@ -7,7 +7,14 @@ import { visibleValue } from './visible-value';
 
 export type SavedConnection = { name: string; mailbox: ImapMailbox; serverAddress: string };
 export type ConnectionStatus = 'Connected' | 'Not connected' | 'Reconnecting';
-export const secondAddress = process.env.AIMAP_IMAP_SECOND_HOST || 'localhost';
+export const reconnectionTimeout = 120_000;
+const secondAddress = process.env.AIMAP_IMAP_SECOND_HOST || 'localhost';
+
+export function alternateAddress(saved: SavedConnection) {
+  const address = saved.serverAddress === secondAddress ? imapFixtureHost() : secondAddress;
+  expect(address, 'The two fixture addresses must be distinct').not.toBe(saved.serverAddress);
+  return address;
+}
 
 export async function expectNotice(container: Page | Locator, id: string) {
   const notice = container.getByTestId(id);
@@ -24,7 +31,11 @@ export class ConnectionScenario {
   private mailboxes: ImapMailbox[] = [];
   private owned = new Map<string, { saved: SavedConnection; addresses: Set<string> }>();
 
-  constructor(readonly page: Page) {}
+  constructor(readonly page: Page, private readonly createMailbox = ImapMailbox.create) {}
+
+  savedConnections() {
+    return [...this.owned.values()].map(({ saved }) => saved);
+  }
 
   async overview() {
     await this.page.goto('');
@@ -32,7 +43,7 @@ export class ConnectionScenario {
   }
 
   async mailbox(kind: ImapKind = 'IMAP_PUSH', options: MailboxOptions = {}) {
-    const mailbox = await ImapMailbox.create(kind, options);
+    const mailbox = await this.createMailbox(kind, options);
     this.mailboxes.push(mailbox);
     return mailbox;
   }
@@ -43,9 +54,9 @@ export class ConnectionScenario {
     });
   }
 
-  async draft(mailbox: ImapMailbox, name: string) {
+  async draft(mailbox: ImapMailbox, name: string, serverAddress = mailbox.settings.serverAddress) {
     await openConnectionEditor(this.page);
-    await fillConnectionEditor(this.page, { displayName: name, ...mailbox.settings });
+    await fillConnectionEditor(this.page, { displayName: name, ...mailbox.settings, serverAddress });
     await expect(connectionEditor(this.page).getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
   }
 
@@ -64,17 +75,9 @@ export class ConnectionScenario {
     return saved;
   }
 
-  async add(mailbox: ImapMailbox, name = 'IMAP_PUSH') {
-    await this.draft(mailbox, name);
-    return this.save(mailbox, name);
-  }
-
-  async connected(options: MailboxOptions = {}) {
-    const saved = await this.add(await this.mailbox('IMAP_PUSH', options));
-    await this.expectState(saved, 'Connected');
-    await expect.poll(() => saved.mailbox.watchers()).toBeGreaterThan(0);
-    await this.expectNoRules(saved.name);
-    return saved;
+  async add(mailbox: ImapMailbox, name = 'IMAP_PUSH', serverAddress = mailbox.settings.serverAddress) {
+    await this.draft(mailbox, name, serverAddress);
+    return this.save(mailbox, name, false, serverAddress);
   }
 
   async expectCount(count: number) {
@@ -88,11 +91,11 @@ export class ConnectionScenario {
     }
   }
 
-  async expectState({ name, serverAddress }: SavedConnection, status: ConnectionStatus) {
+  async expectState({ name, serverAddress }: SavedConnection, status: ConnectionStatus, timeout?: number) {
     const row = this.row(name);
     await expect(row).toBeVisible();
     await expect(visibleValue(row, 'connection-address', serverAddress)).toBeVisible();
-    await expect(visibleValue(row, 'connection-status', status)).toBeVisible();
+    await expect(visibleValue(row, 'connection-status', status)).toBeVisible({ timeout });
     const toggle = row.getByRole('switch');
     await expect(toggle).toBeEnabled();
     await expect(toggle).toBeChecked({ checked: status !== 'Not connected' });
@@ -135,10 +138,11 @@ export class ConnectionScenario {
     return dialog;
   }
 
-  async delete(saved: SavedConnection, confirm = true) {
+  async delete(saved: SavedConnection, confirm = true, beforeChoice?: () => void) {
     const dialog = await this.deletionDialog(saved.name, saved.serverAddress);
     const overview = connectionsOverview(this.page);
     await expect(overview.getByTestId('connection-deleted')).toBeHidden();
+    beforeChoice?.();
     await dialog.getByRole('button', { name: confirm ? 'Delete' : 'Cancel', exact: true }).click();
     await expect(dialog).toBeHidden();
     if (confirm) {
@@ -167,9 +171,10 @@ export class ConnectionScenario {
     throw new Error(`Unexpected endpoint for test connection ${name} (expected one of ${[...addresses].join(', ')})`);
   }
 
-  async dispose() {
+  async dispose(deleteConnections: boolean) {
     const failures: unknown[] = [];
     try {
+      if (!deleteConnections) return;
       for (const [name, { addresses }] of this.owned) {
         try {
           await this.removeOwned(name, addresses);
@@ -184,16 +189,3 @@ export class ConnectionScenario {
     }
   }
 }
-
-export const test = base.extend<{ scenario: ConnectionScenario }>({
-  scenario: async ({ page }, use) => {
-    await page.goto('');
-    await expectEmptyOverview(page);
-    const scenario = new ConnectionScenario(page);
-    try {
-      await use(scenario);
-    } finally {
-      await scenario.dispose();
-    }
-  },
-});

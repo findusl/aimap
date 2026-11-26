@@ -1,54 +1,9 @@
 import { expect } from '@playwright/test';
-import { approvalQuestion, expectQuestion, prepareMail, receiptQuestion, test } from '../support/ai';
-import { ConnectionScenario, expectNotice } from '../support/connections';
+import { chainCase } from '../chain/cases';
+import { approvalQuestion, expectQuestion, prepareMail, receiptQuestion } from '../support/ai';
+import { ConnectionScenario, expectNotice, reconnectionTimeout } from '../support/connections';
 import { fileAiReceipts, fileAndRead, fileReceipts, readApproved, readInvoices, receiptCondition, receipts, RuleUI } from '../support/rules';
-import { expectMessage, expectSortingState, sortingConnection } from '../support/sorting';
-
-async function inboxBeforeFirstStart(scenario: ConnectionScenario) {
-  const mailbox = await scenario.mailbox('IMAP_PUSH', { folders: ['Archive', receipts] });
-  const first = await mailbox.deliver(prepareMail('first invoice'));
-  const second = await mailbox.deliver(prepareMail('second invoice'));
-  const saved = await scenario.add(mailbox);
-  const account = { ...saved, ui: new RuleUI(scenario, saved.name), first, second };
-  await expectSortingState(account, []);
-  await expect.poll(() => mailbox.watchers()).toBeGreaterThan(0);
-  await expectMessage(mailbox, first, 'INBOX', false);
-  await expectMessage(mailbox, second, 'INBOX', false);
-  return account;
-}
-
-async function saveRuleForFutureInvoices(scenario: ConnectionScenario) {
-  const account = await inboxBeforeFirstStart(scenario);
-  const { mailbox, ui, first, second } = account;
-  await ui.begin(fileReceipts);
-  await expect(ui.applyExisting).toBeChecked({ checked: false });
-  await ui.save('add');
-  await expectSortingState(account, [fileReceipts]);
-  await expectMessage(mailbox, first, 'INBOX', false);
-  await expectMessage(mailbox, second, 'INBOX', false);
-  return account;
-}
-
-async function stopWithEarlierInvoices(scenario: ConnectionScenario) {
-  const account = await saveRuleForFutureInvoices(scenario);
-  const { mailbox, name, first, second } = account;
-  await scenario.toggle(name);
-  await expect.poll(() => mailbox.sessions()).toBe(0);
-  await expectSortingState(account, [fileReceipts], 'Not connected');
-  await expectMessage(mailbox, first, 'INBOX', false);
-  await expectMessage(mailbox, second, 'INBOX', false);
-  return account;
-}
-
-async function addWaitingInvoice(scenario: ConnectionScenario) {
-  const account = await stopWithEarlierInvoices(scenario);
-  const third = await account.mailbox.deliver({ subject: 'third invoice' });
-  await expectSortingState(account, [fileReceipts], 'Not connected');
-  for (const id of [account.first, account.second, third]) {
-    await expectMessage(account.mailbox, id, 'INBOX', false);
-  }
-  return { ...account, third };
-}
+import { expectMessage, expectSortingState, invoiceTextRule } from '../support/sorting';
 
 async function withRuleObserver(ui: RuleUI, observe: (observer: RuleUI) => Promise<void>) {
   const page = await ui.page.context().newPage();
@@ -59,52 +14,81 @@ async function withRuleObserver(ui: RuleUI, observe: (observer: RuleUI) => Promi
   }
 }
 
-test('TC 008-02 — A new rule leaves earlier invoices in the inbox by default', async ({ scenario }) => {
-  const { mailbox, first, second } = await saveRuleForFutureInvoices(scenario);
+chainCase('008-02', '031', {}, async ({ chain, step }) => {
+  const account = chain.first;
+  const { ui, mailbox } = account;
+  const [first, second] = chain.getMail('earlier');
+  step(1);
+  await ui.begin(fileReceipts);
+  await expect(ui.applyExisting).not.toBeChecked();
+  await ui.save('add');
+  step(2);
+  await expectSortingState(account, [fileReceipts]);
   const fresh = await mailbox.deliver({ subject: 'new invoice after the rule was saved' });
   await expectMessage(mailbox, fresh, receipts, false);
   await expectMessage(mailbox, first, 'INBOX', false);
   await expectMessage(mailbox, second, 'INBOX', false);
 });
 
-test('TC 008-03 — Applying the new rule sorts only the earlier invoice still in the inbox', async ({ scenario }) => {
-  const account = await inboxBeforeFirstStart(scenario);
-  const { ui, mailbox, first, second } = account;
+chainCase('008-03', '013', { produces: { textRule: invoiceTextRule } }, async ({ chain, step }) => {
+  const account = chain.first;
+  const { ui, mailbox } = account;
+  const [first, second] = chain.getMail('earlier');
+  step(1);
   await ui.begin(fileReceipts);
   await ui.applyExisting.check();
   await expectMessage(mailbox, first, 'INBOX', false);
   await expectMessage(mailbox, second, 'INBOX', false);
+  step(2);
   await mailbox.move(second, 'Archive');
   await expectMessage(mailbox, second, 'Archive', false);
   await ui.save('add');
+  step(3);
   await expectSortingState(account, [fileReceipts]);
   await expectMessage(mailbox, first, receipts, false);
   await expectMessage(mailbox, second, 'Archive', false);
 });
 
-test('TC 008-04 — A rejected move leaves the rule saved and the other invoice sorted', async ({ scenario }) => {
-  const account = await inboxBeforeFirstStart(scenario);
-  const { ui, mailbox, first, second } = account;
+chainCase('008-04', '013', { produces: { textRule: invoiceTextRule } }, async ({ chain, step }) => {
+  const account = chain.first;
+  const { ui, mailbox } = account;
+  const [first, second] = chain.getMail('earlier');
+  step(1);
   await mailbox.reject(first, 'move');
   await ui.create(fileReceipts, { applyExisting: true });
+  step(2);
   await expect.poll(() => mailbox.rejectionCount(first, 'move')).toBeGreaterThan(0);
   await expectMessage(mailbox, second, receipts, false);
   await expectMessage(mailbox, first, 'INBOX', false);
+  step(3);
   await mailbox.allow(first, 'move');
   await expectSortingState(account, [fileReceipts]);
   await expectMessage(mailbox, first, 'INBOX', false);
 });
 
-test('TC 031-01 — Stopping preserves the saved rule and both earlier invoices', async ({ scenario }) => {
-  await stopWithEarlierInvoices(scenario);
+chainCase('031-01', '032', {}, async ({ chain, scenario, step }) => {
+  const account = chain.first;
+  const { mailbox, name } = account;
+  step(1);
+  await scenario.toggle(name);
+  await scenario.expectState(account, 'Not connected');
+  await expect.poll(() => mailbox.sessions()).toBe(0);
+  step(2);
+  await expectSortingState(account, [fileReceipts], 'Not connected');
+  for (const id of chain.getMail('earlier')) await expectMessage(mailbox, id, 'INBOX', false);
 });
 
-test('TC 031-02 — Applying a new AI rule leaves the earlier move rule idle', async ({ scenario, ai }) => {
-  const account = await saveRuleForFutureInvoices(scenario);
-  const { ui, mailbox, first, second } = account;
+chainCase('031-02', '023', {}, async ({ chain, ai, step }) => {
+  const account = chain.first;
+  const { ui, mailbox } = account;
+  const [first, second] = chain.getMail('earlier');
+  step(1);
   await ai.answer(first, approvalQuestion, true);
   await ai.answer(second, approvalQuestion, false);
+  await chain.answerForCarriedInbox(mailbox, approvalQuestion);
+  step(2);
   await ui.create(readApproved, { applyExisting: true });
+  step(3);
   await expectQuestion(ai, first, approvalQuestion);
   await expectQuestion(ai, second, approvalQuestion);
   await expectSortingState(account, [fileReceipts, readApproved]);
@@ -112,15 +96,19 @@ test('TC 031-02 — Applying a new AI rule leaves the earlier move rule idle', a
   await expectMessage(mailbox, second, 'INBOX', false);
 });
 
-test('TC 031-03 — A saved rule resumes its pending evaluation after Stop and Start', async ({ scenario, ai }) => {
-  const account = await saveRuleForFutureInvoices(scenario);
-  const { ui, mailbox, name, first, second } = account;
+chainCase('031-03', '023', {}, async ({ chain, scenario, ai, step }) => {
+  const account = chain.first;
+  const { ui, mailbox, name } = account;
+  const [first, second] = chain.getMail('earlier');
+  step(1);
   const originalDecision = await ai.hold(first, approvalQuestion);
   await ai.answer(second, approvalQuestion, false);
+  await chain.answerForCarriedInbox(mailbox, approvalQuestion);
   await ui.create(readApproved, { applyExisting: true });
   await expectQuestion(ai, first, approvalQuestion);
   await expectMessage(mailbox, first, 'INBOX', false);
 
+  step(2);
   await scenario.overview();
   expect(await originalDecision.pending()).toBe(true);
   await scenario.toggle(name);
@@ -132,6 +120,7 @@ test('TC 031-03 — A saved rule resumes its pending evaluation after Stop and S
   await ai.answer(first, approvalQuestion, true);
   await ai.answer(second, approvalQuestion, true);
 
+  step(3);
   await scenario.toggle(name);
   await scenario.expectState(account, 'Connected');
   await expect.poll(() => ai.count(first, approvalQuestion)).toBe(2);
@@ -140,34 +129,50 @@ test('TC 031-03 — A saved rule resumes its pending evaluation after Stop and S
   await expectSortingState(account, [fileReceipts, readApproved]);
 });
 
-test('TC 032-01 — A matching invoice waits in the inbox during a manual stop', async ({ scenario }) => {
-  await addWaitingInvoice(scenario);
+chainCase('032-01', '033', {}, async ({ chain, step }) => {
+  const account = chain.first;
+  step(1);
+  const third = await account.mailbox.deliver({ subject: 'third invoice' });
+  step(2);
+  await expectSortingState(account, [fileReceipts], 'Not connected');
+  for (const id of [...chain.getMail('earlier'), third]) {
+    await expectMessage(account.mailbox, id, 'INBOX', false);
+  }
+  chain.mail.waiting = third;
 });
 
-test('TC 033-01 — Resuming moves only the invoice delivered during the stop', async ({ scenario }) => {
-  const account = await addWaitingInvoice(scenario);
-  const { mailbox, name, first, second, third } = account;
+chainCase('033-01', '031', {}, async ({ chain, scenario, step }) => {
+  const account = chain.first;
+  const { mailbox, name } = account;
+  const [first, second] = chain.getMail('earlier');
+  const third = chain.getMail('waiting');
+  step(1);
   await scenario.toggle(name);
   await scenario.expectState(account, 'Connected');
   await expectMessage(mailbox, third, receipts, false);
+  step(2);
   await expectSortingState(account, [fileReceipts]);
   await expectMessage(mailbox, first, 'INBOX', false);
   await expectMessage(mailbox, second, 'INBOX', false);
+  await expectMessage(mailbox, third, receipts, false);
 });
 
-test('TC 017-04 — Saving a rule during inbox catch-up includes the waiting invoice', async ({ scenario, ai }) => {
-  const account = await sortingConnection(scenario, fileAiReceipts);
+chainCase('017-04', '017', {}, async ({ chain, scenario, ai, step }) => {
+  const account = chain.first;
   const { ui, mailbox, name } = account;
+  step(1);
   await scenario.toggle(name);
   await scenario.expectState(account, 'Not connected');
   await expect.poll(() => mailbox.sessions()).toBe(0);
-  const mail = prepareMail('invoice waiting at restart');
+  const mail = prepareMail(mailbox, 'invoice waiting at restart');
   const originalDecision = await ai.hold(mail.id, receiptQuestion);
   await mailbox.deliver(mail);
   await scenario.toggle(name);
   await expectQuestion(ai, mail.id, receiptQuestion);
   await ai.answer(mail.id, receiptQuestion, 0.7);
 
+  step(2);
+  await chain.answerForCarriedInbox(mailbox, receiptQuestion);
   await ui.edit(fileAiReceipts.title);
   const confidence = ui.condition('1').getByLabel('Minimum confidence (%)', { exact: true });
   await confidence.fill('60');
@@ -179,6 +184,7 @@ test('TC 017-04 — Saving a rule during inbox catch-up includes the waiting inv
   expect(await originalDecision.pending()).toBe(true);
   await expectMessage(mailbox, mail.id, 'INBOX', false);
 
+  step(3);
   await originalDecision.release(false);
   await expectNotice(ui.region, 'rule-updated');
   await expectMessage(mailbox, mail.id, receipts, true);
@@ -186,28 +192,22 @@ test('TC 017-04 — Saving a rule during inbox catch-up includes the waiting inv
   await ui.edit(fileAiReceipts.title);
   await expect(confidence).toHaveValue('60');
   await expect(ui.applyExisting).not.toBeChecked();
+  step(4);
   await confidence.fill(receiptCondition.confidence);
   await ui.save('edit');
   await expectSortingState(account, [fileAiReceipts]);
 });
 
-test('TC 037-06 — Retry an opted-in edit after the mailbox becomes unavailable', async ({ scenario }) => {
-  const account = await sortingConnection(scenario, readInvoices);
-  const { ui, mailbox, name } = account;
-  await scenario.toggle(name);
-  await scenario.expectState(account, 'Not connected');
-  const earlier = await mailbox.deliver({ subject: 'earlier invoice' });
-  await scenario.toggle(name);
-  await scenario.expectState(account, 'Connected');
-  await expectMessage(mailbox, earlier, 'INBOX', true);
-  // A save confirmation establishes that start-up catch-up has settled this arrival.
-  await ui.edit(readInvoices.title);
-  await ui.save('edit');
-
+chainCase('037-06', '015', { timeout: 150_000 }, async ({ chain, step }) => {
+  const account = chain.first;
+  const { ui, mailbox } = account;
+  const earlier = chain.getMail('processed');
+  step(1);
   await ui.edit(readInvoices.title);
   await ui.title.fill(fileAndRead.title);
   await ui.chooseFolder(receipts);
   await ui.applyExisting.check();
+  step(2);
   await mailbox.setOnline(false);
   await withRuleObserver(ui, async (observer) => {
     await observer.scenario.overview();
@@ -225,9 +225,10 @@ test('TC 037-06 — Retry an opted-in edit after the mailbox becomes unavailable
     await observer.expectOrder(readInvoices.title);
     await observer.expectDetails(readInvoices);
 
+    step(3);
     await mailbox.setOnline(true);
     await observer.scenario.overview();
-    await observer.scenario.expectState(account, 'Connected');
+    await observer.scenario.expectState(account, 'Connected', reconnectionTimeout);
   });
   await ui.save('edit');
   await expectMessage(mailbox, earlier, receipts, true);

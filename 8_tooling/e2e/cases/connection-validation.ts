@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { chainCase } from '../chain/cases';
 import {
   connectionEditor, expectEmptyOverview, openConnectionEditor,
 } from '../support/connection-editor';
@@ -25,7 +26,7 @@ async function expectActions(editor: Locator, enabled: boolean) {
   }
 }
 
-async function checkFieldCorrection(editor: Locator, fieldName: string, invalid: string, valid: string) {
+async function checkFieldCorrection(editor: Locator, fieldName: string, invalid: string, valid: string, beforeCorrection: () => void) {
   const field = editor.getByLabel(fieldName, { exact: true });
   const error = editor.getByRole('alert', { name: `${fieldName} error`, exact: true });
   await field.fill(invalid);
@@ -33,6 +34,7 @@ async function checkFieldCorrection(editor: Locator, fieldName: string, invalid:
   await expect(error).toHaveText(/\S/, { useInnerText: true });
   await expectActions(editor, false);
 
+  beforeCorrection();
   await field.fill(valid);
   await expect(field).toHaveValue(valid);
   await expect(error).toBeHidden();
@@ -44,20 +46,19 @@ async function discardDraft(page: Page) {
   await expectEmptyOverview(page);
 }
 
-test.beforeEach(async ({ page }) => {
-  await page.goto('');
-  await expectEmptyOverview(page);
-  await openConnectionEditor(page);
-});
-
 for (const [label, value] of Object.entries({ ...validTextFields, Port: '993' })) {
-  test(`TC 001-05 — Required field cleared and restored — ${label}`, async ({ page }) => {
+  chainCase('001-05', '001', { variant: label }, async ({ page, step }) => {
+    step(1);
+    await openConnectionEditor(page);
     const editor = connectionEditor(page);
     await expectActions(editor, false);
+    step(2);
     await completeTextFields(editor);
     await expect(editor.getByLabel('Port', { exact: true })).toHaveValue('993');
     await expectActions(editor, true);
-    await checkFieldCorrection(editor, label, '', value);
+    step(3);
+    await checkFieldCorrection(editor, label, '', value, () => step(4));
+    step(5);
     await discardDraft(page);
   });
 }
@@ -67,11 +68,14 @@ for (const [variant, field, invalid, valid] of [
   ['port below minimum', 'Port', '0', '1'],
   ['port above maximum', 'Port', '65536', '65535'],
 ]) {
-  test(`TC 001-08 — Correcting invalid input — ${variant}`, async ({ page }) => {
+  chainCase('001-08', '001', { variant }, async ({ page, step }) => {
+    step(1);
+    await openConnectionEditor(page);
     const editor = connectionEditor(page);
     await completeTextFields(editor);
     await expectActions(editor, true);
-    await checkFieldCorrection(editor, field, invalid, valid);
+    await checkFieldCorrection(editor, field, invalid, valid, () => step(2));
+    step(3);
     await discardDraft(page);
   });
 }
@@ -81,7 +85,9 @@ for (const [security, port] of [
   ['STARTTLS', '143'],
   ['Unencrypted', '143'],
 ]) {
-  test(`TC 001-09 — Default and custom port — ${security}`, async ({ page }) => {
+  chainCase('001-09', '001', { variant: security }, async ({ page, step }) => {
+    step(1);
+    await openConnectionEditor(page);
     const editor = connectionEditor(page);
     const securitySelect = editor.getByRole('combobox', { name: 'Connection security', exact: true });
     const portField = editor.getByLabel('Port', { exact: true });
@@ -91,16 +97,20 @@ for (const [security, port] of [
     }
     await expect(portField).toHaveValue(port);
 
+    step(2);
     await completeTextFields(editor);
     await portField.fill('1993');
     await portField.press('Tab');
     await expect(portField).toHaveValue('1993');
     await expectActions(editor, true);
+    step(3);
     await discardDraft(page);
   });
 }
 
-test('TC 001-10 — Empty credentials block both actions only when login is enabled', async ({ page }) => {
+chainCase('001-10', '001', {}, async ({ page, step }) => {
+  step(1);
+  await openConnectionEditor(page);
   const editor = connectionEditor(page);
   const login = editor.getByRole('checkbox', { name: 'Use login', exact: true });
   await login.uncheck();
@@ -108,11 +118,13 @@ test('TC 001-10 — Empty credentials block both actions only when login is enab
   await editor.getByLabel('Server address', { exact: true }).fill(validTextFields['Server address']);
   await expectActions(editor, true);
 
+  step(2);
   await login.check();
   await expect(editor.getByLabel('Username', { exact: true })).toHaveValue('');
   await expect(editor.getByLabel('Password', { exact: true })).toHaveValue('');
   await expectActions(editor, false);
   await login.uncheck();
   await expectActions(editor, true);
+  step(3);
   await discardDraft(page);
 });

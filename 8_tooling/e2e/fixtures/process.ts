@@ -3,6 +3,9 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 type Service = 'imap' | 'ai';
+export type FixtureCommand = { command: string; [key: string]: unknown };
+export type FixtureObserver = (command: FixtureCommand) => void;
+
 type Reply = { resolve(value: unknown): void; reject(error: Error): void };
 
 /** One Rust fixture, controlled through newline-delimited JSON on its private pipes. */
@@ -14,7 +17,9 @@ export class FixtureProcess<Ready = unknown> {
   private closing = false;
   private failure?: Error;
 
-  private constructor(private readonly child: ChildProcessWithoutNullStreams, service: Service) {
+  private constructor(
+    private readonly child: ChildProcessWithoutNullStreams, service: Service, private readonly observe?: FixtureObserver,
+  ) {
     let stderr = '';
     child.stderr.setEncoding('utf8').on('data', chunk => {
       stderr = (stderr + chunk).slice(-8192);
@@ -57,11 +62,13 @@ export class FixtureProcess<Ready = unknown> {
     });
   }
 
-  static async start<T>(service: Service, args: string[] = [], env: NodeJS.ProcessEnv = {}) {
+  static async start<T>(
+    service: Service, args: string[] = [], env: NodeJS.ProcessEnv = {}, observe?: FixtureObserver,
+  ) {
     const extension = process.platform === 'win32' ? '.exe' : '';
     const binary = join(__dirname, 'target', 'debug', `aimap-${service}-fixture${extension}`);
     const child = spawn(binary, args, { env: { ...process.env, ...env }, stdio: 'pipe' });
-    const fixture = new FixtureProcess<T>(child, service);
+    const fixture = new FixtureProcess<T>(child, service, observe);
     const timer = setTimeout(() => {
       fixture.fail(new Error(`Timed out starting ${service} fixture`));
       child.kill('SIGKILL');
@@ -74,9 +81,10 @@ export class FixtureProcess<Ready = unknown> {
     }
   }
 
-  async request<T = void>(command: { command: string; [key: string]: unknown }): Promise<T> {
+  async request<T = void>(command: FixtureCommand): Promise<T> {
     if (this.failure) throw this.failure;
     if (this.closing) throw new Error('Fixture is closing');
+    this.observe?.(command);
     const id = this.nextId++;
     const line = JSON.stringify({ ...command, id });
     const reply = this.reply<T>(id);

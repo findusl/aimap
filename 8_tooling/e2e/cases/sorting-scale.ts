@@ -1,35 +1,46 @@
 import { expect } from '@playwright/test';
+import { chainCase } from '../chain/cases';
 import { connectionList } from '../support/connection-editor';
-import { test, type ConnectionScenario, type SavedConnection } from '../support/connections';
+import type { ConnectionScenario, SavedConnection } from '../support/connections';
 import { fileReceipts, receipts, RuleUI } from '../support/rules';
-import { addAccount, expectFilingPair, expectMessage, expectSortingState, filingPair, sortingConnection } from '../support/sorting';
+import {
+  addAccount, expectFilingPair, expectMessage, expectSortingState, savedTextExample, textDelivery,
+} from '../support/sorting';
 import { visibleValue } from '../support/visible-value';
 
-test('TC 013-09 — sort a single burst of 1,000 emails and the next arrival', async ({ scenario }) => {
-  test.setTimeout(10 * 60_000);
-  const account = await sortingConnection(scenario, fileReceipts);
-  const batch = Array.from({ length: 1_000 }, (_, index) => ({ subject: `invoice ${index + 1}` }));
+chainCase('013-09', '013', { timeout: 10 * 60_000 }, async ({ chain, step }) => {
+  const account = chain.first;
+  const example = savedTextExample(chain.state.textRule);
+  const matching = textDelivery(example, true);
+  step(1);
+  const batch = Array.from({ length: 1_000 }, (_, index) => ({ ...matching, body: `Batch arrival ${index + 1}` }));
   const ids = await account.mailbox.deliverBatch(batch);
+  step(2);
   await expect.poll(async () => {
     const messages = await account.mailbox.inspectMany(ids);
     return [...messages].filter(([, copies]) =>
       copies.length !== 1 || copies[0].folder !== receipts || copies[0].read
     ).slice(0, 10);
   }, { message: 'First ten burst messages missing, duplicated, read or in the wrong folder', timeout: 5 * 60_000 }).toEqual([]);
-  const next = await account.mailbox.deliver({ subject: 'invoice after burst' });
+  step(3);
+  const next = await account.mailbox.deliver({ ...matching, body: 'Arrival after the burst' });
   await expectMessage(account.mailbox, next, receipts, false);
-  await expectSortingState(account, [fileReceipts]);
+  await expectSortingState(account, [example.rule]);
 });
 
-test('TC 013-10 — move an intact 100 MiB email and then an ordinary arrival', async ({ scenario }) => {
-  test.setTimeout(10 * 60_000);
-  const account = await sortingConnection(scenario, fileReceipts);
+chainCase('013-10', '013', { timeout: 10 * 60_000 }, async ({ chain, step }) => {
+  const account = chain.first;
+  const example = savedTextExample(chain.state.textRule);
+  const matching = textDelivery(example, true);
   const sizeBytes = 104_857_600;
-  const large = await account.mailbox.deliver({ subject: 'large invoice', sizeBytes });
+  step(1);
+  const large = await account.mailbox.deliver({ ...matching, sizeBytes });
+  step(2);
   await expectMessage(account.mailbox, large, receipts, false, { sizeBytes, timeout: 5 * 60_000 });
-  const ordinary = await account.mailbox.deliver({ subject: 'ordinary invoice', body: 'Amount due today.' });
+  step(3);
+  const ordinary = await account.mailbox.deliver({ ...matching, body: 'Amount due today.' });
   await expectMessage(account.mailbox, ordinary, receipts, false);
-  await expectSortingState(account, [fileReceipts]);
+  await expectSortingState(account, [example.rule]);
 });
 
 async function expectAllActive(scenario: ConnectionScenario, accounts: SavedConnection[]) {
@@ -56,10 +67,10 @@ async function sortWave(accounts: SavedConnection[], wave: number) {
   }
 }
 
-test('TC 035-03 — all 100 active connections sort two successive waves', async ({ scenario }) => {
-  test.setTimeout(30 * 60_000);
-  const [first, second] = await filingPair(scenario);
-  const accounts = [first, second];
+chainCase('035-03', '035', { timeout: 30 * 60_000 }, async ({ chain, scenario, step }) => {
+  const { first, second } = chain;
+  const accounts: SavedConnection[] = [first, second];
+  step(1);
   await new RuleUI(scenario, second.name).create(fileReceipts);
   for (let number = 3; number <= 100; number++) {
     const account = await addAccount(scenario, number);
@@ -67,9 +78,12 @@ test('TC 035-03 — all 100 active connections sort two successive waves', async
     await new RuleUI(scenario, account.name).create(fileReceipts);
   }
   await expectAllActive(scenario, accounts);
+  step(2);
   await sortWave(accounts, 1);
   await expectAllActive(scenario, accounts);
+  step(3);
   await sortWave(accounts, 2);
+  step(4);
   await scenario.overview();
   for (const account of accounts.slice(2)) await scenario.delete(account);
   await new RuleUI(scenario, second.name).delete(fileReceipts.title);

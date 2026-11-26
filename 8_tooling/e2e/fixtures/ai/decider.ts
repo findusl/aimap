@@ -1,4 +1,4 @@
-import { FixtureProcess } from '../process';
+import { FixtureProcess, type FixtureObserver } from '../process';
 
 export type Decision = boolean | number | Record<string, number> | 'cannot-answer' | 'unavailable';
 
@@ -10,10 +10,12 @@ type Observation = {
 };
 
 export class DeciderFixture {
+  private reportedErrors = 0;
+
   private constructor(private readonly process: FixtureProcess<{ port: number }>) {}
 
-  static async start() {
-    return new DeciderFixture(await FixtureProcess.start<{ port: number }>('ai'));
+  static async start(observe?: FixtureObserver) {
+    return new DeciderFixture(await FixtureProcess.start<{ port: number }>('ai', [], {}, observe));
   }
 
   get port() {
@@ -40,12 +42,15 @@ export class DeciderFixture {
     return (await this.observe(marker, question)).count;
   }
 
+  async expectNoErrors() {
+    const errors = await this.process.request<string[]>({ command: 'errors' });
+    const unreported = errors.slice(this.reportedErrors);
+    this.reportedErrors = errors.length;
+    if (unreported.length) throw new Error('Decider fixture received unexpected input: ' + unreported.join('; '));
+  }
+
   async close() {
     // Queue the final command before EOF. The shutdown deadline also covers its reply.
-    const [errors] = await Promise.all([
-      this.process.request<string[]>({ command: 'errors' }),
-      this.process.close(),
-    ]);
-    if (errors.length) throw new Error('Decider fixture received unexpected input: ' + errors.join('; '));
+    await Promise.all([this.expectNoErrors(), this.process.close()]);
   }
 }

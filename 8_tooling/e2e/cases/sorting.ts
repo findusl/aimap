@@ -1,67 +1,71 @@
-import { test } from '../support/connections';
+import { chainCase } from '../chain/cases';
 import {
   fileAndRead, fileReceipts, readInvoices, readShopMail, receipts, review, reviewInvoices,
-  text, textExamples, textFields,
 } from '../support/rules';
-import { expectFilingPair, expectMessage, expectSortingState, filingPair, sortingConnection } from '../support/sorting';
+import {
+  expectFilingPair, expectMessage, expectSortingState, savedTextExample, textDelivery, textRuleExamples,
+} from '../support/sorting';
 
-for (const field of textFields) {
-  for (const { comparison, value, match, miss } of textExamples) {
-    test(`TC 013-01 — move only mail matching ${field} / ${comparison}`, async ({ scenario }) => {
-      const rule = { ...fileReceipts, conditions: [text(field, comparison, value)] };
-      const account = await sortingConnection(scenario, rule);
-      // The second message is a match in BOTH fields the rule did not select.
-      function delivery(selected: string, other: string) {
-        return {
-          senderName: field === 'Sender name' ? selected : other,
-          senderAddress: field === 'Sender address' ? selected : other,
-          subject: field === 'Subject' ? selected : other,
-        };
-      }
-      const [matching, nonmatching] = await account.mailbox.deliverBatch([delivery(match, miss), delivery(miss, match)]);
-      await expectMessage(account.mailbox, matching, receipts, false);
-      await expectMessage(account.mailbox, nonmatching, 'INBOX', false);
-      await expectSortingState(account, [rule]);
-      await expectMessage(account.mailbox, nonmatching, 'INBOX', false);
-    });
-  }
+for (const example of textRuleExamples) {
+  chainCase('013-01', '013', { variant: example.key, requires: { textRule: example.key } }, async ({ chain, step }) => {
+    const account = chain.first;
+    step(1);
+    // The second message is a match in both fields the rule did not select.
+    const [matching, nonmatching] = await account.mailbox.deliverBatch([textDelivery(example, true), textDelivery(example, false)]);
+    step(2);
+    await expectMessage(account.mailbox, matching, receipts, false);
+    await expectMessage(account.mailbox, nonmatching, 'INBOX', false);
+    await expectSortingState(account, [example.rule]);
+    await expectMessage(account.mailbox, nonmatching, 'INBOX', false);
+  });
 }
 
-test('TC 013-02 — matching mail delivered outside the inbox stays in its folder', async ({ scenario }) => {
-  const account = await sortingConnection(scenario, fileReceipts);
-  const outside = await account.mailbox.deliver({ subject: 'your invoice', folder: 'Home/Receipts' });
-  const inside = await account.mailbox.deliver({ subject: 'another invoice' });
+chainCase('013-02', '013', {}, async ({ chain, step }) => {
+  const account = chain.first;
+  const example = savedTextExample(chain.state.textRule);
+  step(1);
+  const matching = textDelivery(example, true);
+  const outside = await account.mailbox.deliver({ ...matching, folder: 'Home/Receipts' });
+  const inside = await account.mailbox.deliver(matching);
+  step(2);
   await expectMessage(account.mailbox, inside, receipts, false);
   await expectMessage(account.mailbox, outside, 'Home/Receipts', false);
-  await expectSortingState(account, [fileReceipts]);
+  await expectSortingState(account, [example.rule]);
 });
 
-test('TC 014-01 — mark a matching message as read in place', async ({ scenario }) => {
-  const account = await sortingConnection(scenario, readInvoices);
+chainCase('014-01', '037', {}, async ({ chain, step }) => {
+  const account = chain.first;
+  step(1);
   const [invoice, order] = await account.mailbox.deliverBatch([{ subject: 'your invoice' }, { subject: 'your order' }]);
+  step(2);
   await expectMessage(account.mailbox, invoice, 'INBOX', true);
   await expectMessage(account.mailbox, order, 'INBOX', false);
   await expectSortingState(account, [readInvoices]);
   await expectMessage(account.mailbox, order, 'INBOX', false);
+  chain.mail.processed = invoice;
 });
 
-test('TC 015-01 — move and mark the same message as read', async ({ scenario }) => {
-  const account = await sortingConnection(scenario, fileAndRead);
+chainCase('015-01', '015', {}, async ({ chain, step }) => {
+  const account = chain.first;
+  step(1);
   const [invoice, order] = await account.mailbox.deliverBatch([{ subject: 'your invoice' }, { subject: 'your order' }]);
+  step(2);
   await expectMessage(account.mailbox, invoice, receipts, true);
   await expectMessage(account.mailbox, order, 'INBOX', false);
   await expectSortingState(account, [fileAndRead]);
   await expectMessage(account.mailbox, order, 'INBOX', false);
 });
 
-test('TC 016-01 — evaluate grouped AND, OR and negated text conditions', async ({ scenario }) => {
-  const account = await sortingConnection(scenario, readShopMail);
+chainCase('016-01', '016', {}, async ({ chain, step }) => {
+  const account = chain.first;
+  step(1);
   const [robotInvoice, personalOrder, robotOrder, otherInvoice] = await account.mailbox.deliverBatch([
     { senderName: 'Robot Billing', senderAddress: 'sender@shop.test', subject: 'your invoice' },
     { senderName: 'Person', senderAddress: 'sender@shop.test', subject: 'your order' },
     { senderName: 'Robot Billing', senderAddress: 'sender@shop.test', subject: 'your order' },
     { senderName: 'Person', senderAddress: 'sender@other.test', subject: 'your invoice' },
   ]);
+  step(2);
   await expectMessage(account.mailbox, robotInvoice, 'INBOX', true);
   await expectMessage(account.mailbox, personalOrder, 'INBOX', true);
   await expectMessage(account.mailbox, robotOrder, 'INBOX', false);
@@ -71,37 +75,43 @@ test('TC 016-01 — evaluate grouped AND, OR and negated text conditions', async
   await expectMessage(account.mailbox, otherInvoice, 'INBOX', false);
 });
 
-test('TC 020-01 — the last matching move sends the message to Review', async ({ scenario }) => {
-  const account = await sortingConnection(scenario, fileReceipts, reviewInvoices);
+chainCase('020-01', '020', {}, async ({ chain, step }) => {
+  const account = chain.first;
+  step(1);
   const id = await account.mailbox.deliver({ subject: 'invoice' });
+  step(2);
   await expectMessage(account.mailbox, id, review, false);
   await expectSortingState(account, [fileReceipts, reviewInvoices]);
 });
 
-test('TC 021-01 — the new arrival follows the reordered rules', async ({ scenario }) => {
-  const account = await sortingConnection(scenario, fileReceipts, reviewInvoices);
+chainCase('021-01', '021', { requires: { reordered: true } }, async ({ chain, step }) => {
+  const account = chain.first;
   const reordered = [{ ...reviewInvoices, position: 1 }, { ...fileReceipts, position: 2 }];
-  await account.ui.open();
-  await account.ui.row(reviewInvoices.title).getByRole('button', { name: 'Move up', exact: true }).click();
-  await expectSortingState(account, reordered);
+  step(1);
+  await account.ui.expectOrder(...reordered.map(rule => rule.title));
   const id = await account.mailbox.deliver({ subject: 'invoice' });
+  step(2);
   await expectMessage(account.mailbox, id, receipts, false);
   await expectSortingState(account, reordered);
 });
 
-test('TC 022-01 — stopping after a match keeps the invoice in Receipts', async ({ scenario }) => {
+chainCase('022-01', '022', {}, async ({ chain, step }) => {
+  const account = chain.first;
   const stopAtReceipts = { ...fileReceipts, continueAfter: false };
-  const account = await sortingConnection(scenario, stopAtReceipts, reviewInvoices);
+  step(1);
   const id = await account.mailbox.deliver({ subject: 'invoice' });
+  step(2);
   await expectMessage(account.mailbox, id, receipts, false);
   await expectSortingState(account, [stopAtReceipts, reviewInvoices]);
   await expectMessage(account.mailbox, id, receipts, false);
 });
 
-test('TC 035-01 — a filing rule acts only on its own mailbox', async ({ scenario }) => {
-  const [first, second] = await filingPair(scenario);
+chainCase('035-01', '035', {}, async ({ chain, scenario, step }) => {
+  const { first, second } = chain;
+  step(1);
   const firstInvoice = await first.mailbox.deliver({ subject: 'your invoice' });
   const secondInvoice = await second.mailbox.deliver({ subject: 'your invoice' });
+  step(2);
   await expectMessage(first.mailbox, firstInvoice, receipts, false);
   await expectMessage(second.mailbox, secondInvoice, 'INBOX', false);
   await expectFilingPair(scenario, first, second);

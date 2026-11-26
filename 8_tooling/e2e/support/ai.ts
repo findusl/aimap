@@ -1,27 +1,14 @@
-import { randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
 import { DeciderFixture, type Decision } from '../fixtures/ai/decider';
 import type { ImapMailbox } from '../fixtures/imap/mailbox';
-import { test as connectionTest } from './connections';
-
-export const test = connectionTest.extend<{ ai: DeciderFixture }>({
-  ai: async ({}, use) => {
-    const ai = await DeciderFixture.start();
-    try {
-      await use(ai);
-    } finally {
-      await ai.close();
-    }
-  },
-});
 
 export const receiptQuestion = 'Is this a receipt?';
 export const categoryQuestion = 'Which category fits?';
 export const paymentQuestion = 'Is payment due?';
 export const approvalQuestion = 'Is this approved?';
 
-export function prepareMail(subject: string, passage?: string) {
-  const id = `${randomUUID()}@example.test`;
+export function prepareMail(mailbox: ImapMailbox, subject: string, passage?: string) {
+  const id = mailbox.messageId();
   const body = [`Mailbox test reference ${id}`, passage].filter(Boolean).join('\n\n');
   return { id, subject, body };
 }
@@ -30,7 +17,7 @@ export async function deliverForDecision(
   mailbox: ImapMailbox, ai: DeciderFixture, subject: string,
   answers: Record<string, Decision>, passage?: string,
 ) {
-  const mail = prepareMail(subject, passage);
+  const mail = prepareMail(mailbox, subject, passage);
   await Promise.all(Object.entries(answers).map(([question, answer]) => ai.answer(mail.id, question, answer, passage)));
   return mailbox.deliver(mail);
 }

@@ -4,34 +4,63 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
-import { createTrustedImapCertificate } from './fixtures/imap/certificates';
+import { createTrustedImapCertificate, type ImapCertificate } from './fixtures/imap/certificates';
 import { imapFixtureHost } from './fixtures/imap/mailbox';
 
 function waitForAddress(backend: ChildProcessByStdio<null, Readable, null>) {
-  const lines = createInterface({ input: backend.stdout });
   return new Promise<string>((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error('AIMAP did not report its listening address')), 15_000);
-    backend.once('error', reject);
-    lines.once('close', () => reject(new Error('AIMAP exited before reporting its listening address')));
+    const lines = createInterface({ input: backend.stdout });
+    const timeout = setTimeout(() => finish(new Error('AIMAP did not report its listening address')), 15_000);
+    const earlyExit = () => finish(new Error('AIMAP exited before reporting its listening address'));
+
+    function finish(error?: Error, url?: string) {
+      clearTimeout(timeout);
+      backend.off('error', finish);
+      lines.off('close', earlyExit);
+      lines.close();
+      backend.stdout.resume();
+      if (error) reject(error);
+      else resolve(url!);
+    }
+
+    backend.once('error', finish);
+    lines.once('close', earlyExit);
     lines.on('line', line => {
       const address = /^AIMAP listening on (http:\/\/127\.0\.0\.1:\d+)$/.exec(line);
-      if (address) resolve(`${address[1]}/`);
+      if (address) finish(undefined, `${address[1]}/`);
     });
-    lines.once('close', () => clearTimeout(timeout));
-  }).finally(() => {
-    lines.close();
-    backend.stdout.resume();
   });
 }
 
-export default async function startDeployment() {
+export default function buildBackend() {
   const backendDir = resolve(__dirname, '../../5_backend');
   const targetDir = join(backendDir, 'target');
   execFileSync('cargo', ['build', '--locked', '--target-dir', targetDir], {
     cwd: backendDir,
     stdio: 'inherit',
   });
+}
 
+export type Deployment = {
+  url: string;
+  external: boolean;
+  tlsCertificate?: ImapCertificate;
+  stop(): Promise<void>;
+};
+
+export async function startDeployment(): Promise<Deployment> {
+  const externalURL = process.env.AIMAP_BASE_URL;
+  if (externalURL) {
+    const certificate = process.env.AIMAP_IMAP_TLS_CERT;
+    const key = process.env.AIMAP_IMAP_TLS_KEY;
+    return {
+      url: externalURL, external: true,
+      tlsCertificate: certificate && key ? { certificate, key } : undefined,
+      stop: async () => {},
+    };
+  }
+
+  const targetDir = resolve(__dirname, '../../5_backend/target');
   const scratch = mkdtempSync(join(tmpdir(), 'aimap-e2e-'));
   let tls: ReturnType<typeof createTrustedImapCertificate>;
   try {
@@ -66,11 +95,7 @@ export default async function startDeployment() {
   }
 
   try {
-    // Playwright's baseURL fixture reads this value in its test workers.
-    process.env.PLAYWRIGHT_TEST_BASE_URL = await waitForAddress(backend);
-    process.env.AIMAP_IMAP_TLS_CERT = tls.certificate;
-    process.env.AIMAP_IMAP_TLS_KEY = tls.key;
-    return stop;
+    return { url: await waitForAddress(backend), external: false, tlsCertificate: tls, stop };
   } catch (error) {
     await stop();
     throw error;

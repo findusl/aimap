@@ -1,3 +1,4 @@
 node_modules/
 test-results/
 fixtures/target/
+.e2e-runs/

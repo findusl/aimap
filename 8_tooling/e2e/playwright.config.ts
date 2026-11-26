@@ -8,5 +8,4 @@ export default defineConfig({
     ? ['./fixtures/build.ts']
     : ['./fixtures/build.ts', './deployment.ts'],
   workers: 1,
-  use: externalURL ? { baseURL: externalURL } : {},
 });

@@ -149,11 +149,12 @@ export class RuleUI {
     await expectNotice(this.region, mode === 'edit' ? 'rule-updated' : 'rule-added');
   }
 
-  async delete(title: string, confirm = true) {
+  async delete(title: string, confirm = true, beforeChoice?: () => void) {
     await this.open();
     await this.row(title).getByRole('button', { name: 'Delete rule', exact: true }).click();
     const dialog = this.page.getByRole('dialog');
     await expect(visibleValue(dialog, 'rule-title', title)).toBeVisible();
+    beforeChoice?.();
     await dialog.getByRole('button', { name: confirm ? 'Delete' : 'Cancel', exact: true }).click();
     await expect(dialog).toBeHidden();
     if (confirm) await expectNotice(this.region, 'rule-deleted');
