@@ -51,7 +51,7 @@ export const readApproved: Rule = { ...readInvoices, title: 'Read approved mail'
 
 export const textExamples = [
   { comparison: 'Contains', value: 'invoice', match: 'myinvoice@shop.test', miss: 'myorder@shop.test' },
-  { comparison: 'Starts with', value: 'bill', match: 'bill.a@shop.test', miss: 'a.bill@shop.test' },
+  { comparison: 'Starts with', value: '+bill', match: '+bill.a@shop.test', miss: 'a+bill@shop.test' },
   { comparison: 'Ends with', value: '@work.test', match: 'a@work.test', miss: 'a@work.test.example' },
   { comparison: 'Matches regex', value: '^bill[0-9]+@shop[.]test$', match: 'bill12@shop.test', miss: 'billxy@shop.test' },
 ] as const;
