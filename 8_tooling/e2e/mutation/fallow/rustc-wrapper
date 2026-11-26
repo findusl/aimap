@@ -1,0 +1,12 @@
+#!/usr/bin/env python3
+"""cargo-fallow inserts compiler flags before Cargo's inner workspace wrapper."""
+import os
+from pathlib import Path
+import sys
+
+args = sys.argv[1:]
+index = next(i for i, arg in enumerate(args) if Path(arg).name == "rustc")
+rustc = args.pop(index)
+if "instrument-coverage" in args and "--crate-name" in args and args[args.index("--crate-name") + 1] == "aimap":
+    args.extend(["--cfg", "aimap_fallow_coverage"])
+os.execvp(rustc, [rustc, *args])

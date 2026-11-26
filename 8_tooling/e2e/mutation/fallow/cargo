@@ -1,0 +1,6 @@
+#!/bin/sh
+# Cargo searches its install directory before PATH for external subcommands.
+if [ "$1" = nextest ]; then
+    exec "$AIMAP_FALLOW_BRIDGE" "$@"
+fi
+exec "$AIMAP_FALLOW_CARGO" "$@"

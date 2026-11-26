@@ -63,3 +63,65 @@ IDs, checkpointed outcomes in `results.json`, and per-run traces and logs.
 Use a candidate's file, operator, location and diff to review survivors.
 Survival can reflect equivalent behavior, unexercised code, or a change
 the browser suite does not assert.
+
+## Coverage-selected batches with cargo-fallow
+
+The `fallow.py` launcher uses cargo-fallow 0.5.0 and cargo-nextest 0.9.152.
+It stages a private Cargo workspace from the current backend, migrations, frontend
+and browser suite. The mutation target is the AIMAP Rust binary. Its sole Cargo
+test target exposes the registered ordinary browser variants. Every `--case`
+argument is one exact variant key, including its history. With no case arguments
+the catalog contains every ordinary variant. The three scale cases are excluded.
+
+Use Python 3.10+, the browser prerequisites above, a populated Cargo cache and
+the Rust `llvm-tools-preview` component matching the active compiler. The launcher
+accepts macOS and Linux. Native end-to-end verification used macOS arm64. Linux
+requires a readable `/proc` for the process guard and `/dev/fd/9` for schema activation.
+The full Linux Rust and browser workflow remains unverified. Put both pinned release executables on PATH, or specify
+their absolute paths via `CARGO_FALLOW` and `CARGO_NEXTEST`. Run from any
+directory, with a fresh output path for each invocation.
+
+```sh
+python3 8_tooling/e2e/mutation/fallow.py inventory --out .local/fallow-list
+python3 8_tooling/e2e/mutation/fallow.py inspect --id 9a390283c0e26bf3 --out .local/fallow-map
+python3 8_tooling/e2e/mutation/fallow.py run --file 5_backend/src/imap/folders.rs \
+  --max-mutants 1 --out .local/fallow-one
+```
+
+Live assets and the compiler shim are copied into each run. Complete coverage maps are reused through a native key that includes staged source, browser cases, seed, fixture binaries and bridge code. Verdict journals remain local to each run.
+
+Inventory produces native candidate IDs and the case registry without running
+tests. Inspect takes an ID from the inventory and builds or reads the native
+reference map. Run uses cargo-fallow's coverage selection, ordering, guards,
+mutant execution and confirmation. Restrict a smoke run with repeated
+`--case`, `--file` and `--max-mutants`. Use `--no-schema` to force native
+rebuilds. A result from a reduced registry describes only those cases.
+
+Each clean, inactive schema and per-case measurement invocation executes the
+actual browser case. Measurement resets counters after prerequisites and the
+harness navigation, snapshots the server after the target assertions, and
+excludes process-exit profiles. Missing or invalid target profiles invalidate
+the observation. Baseline failures, missing variants and failed-alone cases
+make the campaign incomplete. Unknown coverage must retain cargo-fallow's
+conservative native selection.
+
+For mutants the launcher privately calls the real nextest on prepared binaries
+with cargo-fallow's actual filter, exclusions and priorities. Each short-lived
+test proxy records its identity and Cargo's exact backend executable. The
+launcher sends the resulting ordered keys as `AIMAP_E2E_PRIORITY` to one
+single-worker browser run. On Unix, schema selection comes from cargo-fallow's
+validated active record on descriptor 9. The deployment opens that record on
+the same descriptor in each mutated server. Rebuild invocations use the
+compiled scratch binary.
+
+Each selected variant that passes counts once, including a requested variant
+used as a prerequisite. An attributable assertion failure names the exact
+executed variant and step, even if it was an unrequested prerequisite.
+Unexecuted cases receive no success event. Infrastructure failures, incomplete
+runs and broken measurement evidence cannot supply a kill or a pass.
+If the preceding route has no passing clean reference, the adapter replays that chain against a saved clean binary before reporting its assertion. Confirmation executes a fresh browser run from the filter cargo-fallow
+actually issues. The output holds the native JSON, catalog, ordered selections,
+executable provenance, logs and per-invocation browser traces. Native timeouts,
+runtime errors, flaky results and exclusions require investigation. A targeted
+survivor or `no_coverage` is a coverage-selected finding. To establish a
+full-suite survivor, run the full ordinary control with `--no-selection`.
