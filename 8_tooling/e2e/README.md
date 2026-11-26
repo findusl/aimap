@@ -147,3 +147,8 @@ one chain worker. The fixture defaults to port 43118 when you set a custom
 URL or use an external app. Configure an external app's `AIMAP_DECIDER_URL`
 with the fixture address and port it can reach. For a separate container, set
 `AIMAP_DECIDER_BIND_HOST` on the runner to its test-network interface.
+
+### Mutation testing
+
+Use the [backend mutation runner](mutation/README.md) to measure which
+framework-generated changes the live acceptance chains detect.

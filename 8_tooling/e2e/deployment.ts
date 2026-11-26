@@ -1,5 +1,5 @@
 import { execFileSync, spawn, type ChildProcessByStdio } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { accessSync, constants, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -32,7 +32,18 @@ function waitForAddress(backend: ChildProcessByStdio<null, Readable, null>) {
   });
 }
 
+function backendExecutable() {
+  const overridden = process.env.AIMAP_E2E_BACKEND_BIN;
+  if (overridden) return resolve(overridden);
+  const executable = process.platform === 'win32' ? 'aimap.exe' : 'aimap';
+  return resolve(__dirname, '../../5_backend/target/debug', executable);
+}
+
 export default function buildBackend() {
+  if (process.env.AIMAP_E2E_BACKEND_BIN) {
+    accessSync(backendExecutable(), constants.X_OK);
+    return;
+  }
   const backendDir = resolve(__dirname, '../../5_backend');
   const targetDir = join(backendDir, 'target');
   execFileSync('cargo', ['build', '--locked', '--target-dir', targetDir], {
@@ -60,7 +71,6 @@ export async function startDeployment(deciderPort: number): Promise<Deployment> 
     };
   }
 
-  const targetDir = resolve(__dirname, '../../5_backend/target');
   const scratch = mkdtempSync(join(tmpdir(), 'aimap-e2e-'));
   let tls: ReturnType<typeof createTrustedImapCertificate>;
   try {
@@ -69,8 +79,7 @@ export async function startDeployment(deciderPort: number): Promise<Deployment> 
     rmSync(scratch, { force: true, recursive: true });
     throw error;
   }
-  const executable = process.platform === 'win32' ? 'aimap.exe' : 'aimap';
-  const backend = spawn(join(targetDir, 'debug', executable), [], {
+  const backend = spawn(backendExecutable(), [], {
     env: {
       ...process.env,
       AIMAP_BIND: '127.0.0.1:0',
