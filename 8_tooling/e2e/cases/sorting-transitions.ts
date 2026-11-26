@@ -1,10 +1,68 @@
 import { expect } from '@playwright/test';
 import { chainCase } from '../chain/cases';
-import { receiptQuestion } from '../support/ai';
+import { prepareMail, receiptQuestion } from '../support/ai';
 import { alternateAddress, reconnectionTimeout } from '../support/connections';
-import { connectionEditor } from '../support/connection-editor';
+import { connectionEditor, fillConnectionEditor } from '../support/connection-editor';
 import { fileAiReceipts, fileAndRead, fileReceipts, readInvoices, receiptCondition, receipts, RuleUI } from '../support/rules';
 import { expectMessage, expectSavedRules, expectSortingState, savedTextExample, textDelivery } from '../support/sorting';
+
+chainCase('001-14', '015', {}, async ({ chain, scenario, page, ai, step }) => {
+  const uidValidity = 81;
+  step(1);
+  const original = await scenario.mailbox('IMAP_PUSH', { uidValidity });
+  const connection = await scenario.add(original, 'Invoice account');
+  await scenario.expectState(connection, 'Connected');
+  const { ui } = chain.first;
+  await ui.create(readInvoices);
+  const earlier = await original.deliver({ subject: 'invoice in the first account' });
+  await expectMessage(original, earlier, 'INBOX', true);
+
+  step(2);
+  const held = await ai.hold(earlier, receiptQuestion);
+  await ui.edit(readInvoices.title);
+  await ui.title.fill(fileAiReceipts.title);
+  const removeCondition = ui.condition('1').getByRole('button', { name: 'Remove condition', exact: true });
+  await removeCondition.click();
+  await ui.addCondition(receiptCondition, '1');
+  await ui.chooseFolder(receipts);
+  await ui.applyExisting.check();
+  await ui.save('edit');
+  await expect.poll(() => held.pending()).toBe(true);
+
+  step(3);
+  await ui.edit(fileAiReceipts.title);
+  await ui.title.fill(readInvoices.title);
+  await removeCondition.click();
+  await ui.addCondition(readInvoices.conditions[0], '1');
+  await ui.move.uncheck();
+  await expect(ui.applyExisting).not.toBeChecked();
+  await ui.save('edit');
+  const replacement = await scenario.mailbox('IMAP_PUSH', { uidValidity });
+  const order = prepareMail(replacement, 'unrelated order in the replacement account');
+  await ai.answer(order.id, receiptQuestion, true);
+  const [, invoice] = await replacement.deliverBatch([order, { subject: 'invoice in the replacement account' }]);
+
+  step(4);
+  await scenario.overview();
+  await scenario.edit(connection.name);
+  await fillConnectionEditor(page, { displayName: connection.name, ...replacement.settings });
+  const edited = await scenario.save(replacement, connection.name, true);
+  await scenario.expectCount(1);
+  await scenario.expectState(edited, 'Connected');
+  await expect.poll(() => original.sessions()).toBe(0);
+  await expectMessage(replacement, invoice, 'INBOX', true);
+
+  step(5);
+  await ui.edit(readInvoices.title);
+  await ui.title.fill(fileAndRead.title);
+  await ui.chooseFolder(receipts);
+  await ui.applyExisting.check();
+  await ui.save('edit');
+  await expectMessage(replacement, invoice, receipts, true);
+  expect(await replacement.inspectAll(order.id), 'The unrelated order stays unread in the replacement inbox')
+    .toEqual([expect.objectContaining({ folder: 'INBOX', read: false })]);
+  await expectSortingState({ ...edited, ui }, [fileAndRead]);
+});
 
 chainCase('013-07', '036', {}, async ({ chain, scenario, step }) => {
   const account = chain.first;

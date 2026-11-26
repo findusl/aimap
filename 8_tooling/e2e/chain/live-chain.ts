@@ -85,7 +85,7 @@ export class LiveChain {
     const settings = {
       online: true, security: 'Unencrypted' as const, serverAddress: imapFixtureHost(),
       ...options,
-      uidValidity: this.fixtureCount,
+      uidValidity: options.uidValidity ?? this.fixtureCount,
       folders: [...new Set([
         ...(kind === 'IMAP_PUSH' ? [receipts, 'Home/Receipts', review, 'Archive', 'Personal/Keep'] : []),
         ...(options.folders ?? []),

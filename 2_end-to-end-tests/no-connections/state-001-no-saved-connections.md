@@ -135,3 +135,15 @@ The connections overview shows its empty-state message and lists no connections.
 1. Open **Add connection**, enter the fixture settings and select **Test connection**. The editor reports that it could not establish trusted TLS.
 2. Verify that the IMAP server received the attempt and the TLS negotiation ended before a session authenticated. For STARTTLS, the server receives the upgrade request. Check the connection history for the whole test attempt to verify that it received no login attempt.
 3. Use browser **Back** and verify [State 001 — No saved connections](state-001-no-saved-connections.md).
+
+## TC 001-14 — A pending rule run does not act on mail in a replacement account
+
+**Use case** — [UC 200 — Apply to existing inbox mail on save](../../1_features/uc-200-create-filtering-rule.md#apply-to-existing-inbox-mail-on-save) · [UC 220](../../1_features/uc-220-edit-filtering-rule.md) · [UC 130](../../1_features/uc-130-edit-imap-connection.md).
+
+**Fixtures** — Two independent [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) accounts with the same IMAP UID validity. Their fresh inboxes give the first delivered messages the same mailbox-local UID. [AI_DECIDER](../../8_tooling/e2e/fixtures/ai/spec.md#ai_decider) controls the receipt answers.
+
+1. Add the first account and verify **Connected**. Save **Read invoices** to mark messages read when their subject contains `invoice`. Deliver the first account an unread invoice and verify it becomes read in its inbox.
+2. Edit this rule to ask “Is this a receipt?” with an 80% minimum yes confidence, move matches to Work/Receipts and mark them as read. Save with **Apply to previously processed mail still in the inbox** selected. Verify the save confirmation. Have the provider hold the invoice's reply and verify that this run is waiting for it.
+3. Restore **Read invoices** with the opt-in unchecked and verify the save. To the replacement account, deliver an unrelated unread order first, followed by an unread invoice. Have the provider answer yes if it receives the old receipt question about the order.
+4. Edit the saved connection to use the replacement account's settings. Verify the update and that the one saved connection is **Connected** to the replacement account. Verify that its invoice becomes read in its inbox.
+5. Edit **Read invoices** to also move invoices to Work/Receipts and save with the opt-in selected. Verify the save and that the replacement account's invoice moves there read. Verify that the unrelated order remains unread in its inbox. The resulting settings meet [State 015](../connected/state-015-active-connection-to-imap-push-online-one-move-and-mark-as-read-rule.md).
