@@ -4,6 +4,8 @@ Each ID names a reusable IMAP server configuration. Two servers at different add
 
 Each fixture supplies settings that pass the connection editor's [input validation](../../../../1_features/uc-100-add-imap-server.md#business-rules). Once the configured transport is established, the online server accepts its configured credentials, rejects incorrect credentials, and provides access to its own mailbox after login. Separate instances can use different credentials. Taking a fixture offline and bringing it back preserves its address, settings, and mailbox. Tests can observe connection attempts while it is online.
 
+Tests can give separate mailbox instances different nonzero IMAP `UIDVALIDITY` values so the same message UID in two mailboxes can be distinguished. A fixture keeps its configured value across sessions and outages, including when a second address reaches the same mailbox. The server reports that value in mailbox selection, status, and UID mappings for mailbox actions.
+
 When entering a display name in AIMAP, use the fixture ID unless the case supplies a name. Append a number when several connections use the same fixture ID.
 
 ## Connection security

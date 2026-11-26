@@ -1,5 +1,6 @@
 use std::{
 	collections::{BTreeMap, BTreeSet},
+	num::NonZeroU32,
 	sync::Arc,
 };
 
@@ -64,8 +65,8 @@ pub enum Action {
 	Read,
 }
 
-#[derive(Default)]
 pub struct Mailbox {
+	pub uid_validity: NonZeroU32,
 	pub folders: BTreeMap<String, Folder>,
 	pub subscribed: BTreeSet<String>,
 	delivered: BTreeSet<String>,
@@ -95,8 +96,15 @@ pub struct StoredMessage<'a> {
 }
 
 impl Mailbox {
-	pub fn new() -> Self {
-		let mut mailbox = Self::default();
+	pub fn new(uid_validity: NonZeroU32) -> Self {
+		let mut mailbox = Self {
+			uid_validity,
+			folders: BTreeMap::new(),
+			subscribed: BTreeSet::new(),
+			delivered: BTreeSet::new(),
+			refusals: BTreeSet::new(),
+			rejections: BTreeMap::new(),
+		};
 		mailbox.add_folder("INBOX");
 		mailbox
 	}

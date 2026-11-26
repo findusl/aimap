@@ -31,7 +31,6 @@ use crate::{
 	search, Config, ConnectionEvent, Security, SessionGuard,
 };
 
-const UID_VALIDITY: u32 = 1;
 const READ_ONLY: &str = "NO [READ-ONLY] Mailbox is read-only";
 const REFUSED_MOVE: &str = "NO [CANNOT] Fixture refused the move";
 const REFUSED_READ: &str = "NO [CANNOT] Fixture refused the read flag";
@@ -473,6 +472,7 @@ impl Session {
 
 	fn command(&mut self, mailbox: &mut Mailbox, body: CommandBody<'static>, response: &mut Response) -> Completion {
 		use CommandBody::*;
+		let uid_validity = mailbox.uid_validity;
 		// Sequence-number FETCH, STORE and SEARCH cannot carry expunges because
 		// the sequence numbers they use must stay stable until they complete.
 		if !matches!(
@@ -527,7 +527,7 @@ impl Session {
 					response.text(format!("* OK [UNSEEN {}] First unseen message\r\n", index + 1));
 				}
 				response.text(format!(
-					"* OK [UIDVALIDITY {UID_VALIDITY}] UIDs valid\r\n* OK [UIDNEXT {}] Next UID\r\n",
+					"* OK [UIDVALIDITY {uid_validity}] UIDs valid\r\n* OK [UIDNEXT {}] Next UID\r\n",
 					folder.next_uid
 				));
 				if read_only {
@@ -593,7 +593,7 @@ impl Session {
 				if let Some(selection) = &mut self.selection {
 					selection.updates(mailbox, response);
 				}
-				return Completion::new(format!("OK [APPENDUID {UID_VALIDITY} {uid}] APPEND completed"), true);
+				return Completion::new(format!("OK [APPENDUID {uid_validity} {uid}] APPEND completed"), true);
 			}
 			_ => {}
 		}
@@ -829,7 +829,12 @@ fn copy(
 		})
 		.unzip();
 	let list = |uids: &[u32]| uids.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
-	let code = format!("[COPYUID {UID_VALIDITY} {} {}]", list(&source_uids), list(&target_uids));
+	let code = format!(
+		"[COPYUID {} {} {}]",
+		mailbox.uid_validity,
+		list(&source_uids),
+		list(&target_uids)
+	);
 	if is_move {
 		response.text(format!("* OK {code} MOVE UID mapping\r\n"));
 		mailbox.folders.get_mut(&selection.folder).unwrap().remove(&source_uids);
@@ -925,7 +930,7 @@ fn folder_status(mailbox: &Mailbox, name: &str, items: &[StatusDataItemName], re
 			StatusDataItemName::Messages => format!("MESSAGES {}", folder.messages.len()),
 			StatusDataItemName::Recent => "RECENT 0".to_owned(),
 			StatusDataItemName::UidNext => format!("UIDNEXT {}", folder.next_uid),
-			StatusDataItemName::UidValidity => format!("UIDVALIDITY {UID_VALIDITY}"),
+			StatusDataItemName::UidValidity => format!("UIDVALIDITY {}", mailbox.uid_validity),
 			StatusDataItemName::Unseen => format!(
 				"UNSEEN {}",
 				folder

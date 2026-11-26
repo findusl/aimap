@@ -7,6 +7,7 @@ use std::{
 	env,
 	error::Error,
 	io::{self, BufWriter, Write},
+	num::NonZeroU32,
 	sync::{Arc, Mutex},
 };
 
@@ -47,6 +48,12 @@ struct Config {
 	password: String,
 	push: bool,
 	folders: Vec<String>,
+	#[serde(default = "default_uid_validity")]
+	uid_validity: NonZeroU32,
+}
+
+fn default_uid_validity() -> NonZeroU32 {
+	NonZeroU32::MIN
 }
 
 #[derive(Serialize)]
@@ -231,7 +238,7 @@ fn reply(output: &mut impl Write, value: &Value) -> Result<(), Box<dyn Error>> {
 async fn main() -> Result<(), Box<dyn Error>> {
 	let config: Arc<Config> = Arc::new(serde_json::from_str(&env::var("AIMAP_IMAP_CONFIG")?)?);
 	let tls = tls_config(config.security)?;
-	let mut mailbox = Mailbox::new();
+	let mut mailbox = Mailbox::new(config.uid_validity);
 	for folder in &config.folders {
 		mailbox.add_folder(folder);
 	}

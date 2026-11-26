@@ -62,6 +62,28 @@ class Fixture:
 
 
 class ImapWireTest(unittest.TestCase):
+    def test_uidvalidity_distinguishes_mailboxes_and_survives_an_outage(self):
+        for validity in (41, 42):
+            fixture = Fixture(uidValidity=validity)
+            self.addCleanup(fixture.close)
+            with imaplib.IMAP4('127.0.0.1', fixture.port, timeout=5) as client:
+                client.login(USERNAME, PASSWORD)
+                self.assertEqual(client.select('INBOX'), ('OK', [b'0']))
+                self.assertEqual(client.response('UIDVALIDITY')[1], [str(validity).encode()])
+                self.assertEqual(client.status('Archive', '(UIDVALIDITY)'),
+                                 ('OK', [f'"Archive" (UIDVALIDITY {validity})'.encode()]))
+                self.assertEqual(client.append('INBOX', None, None, b'Subject: Invoice\r\n\r\nBody')[0], 'OK')
+                self.assertEqual(client.response('APPENDUID')[1], [f'{validity} 1'.encode()])
+                self.assertEqual(client.uid('COPY', '1', 'Archive')[0], 'OK')
+                self.assertEqual(client.response('COPYUID')[1], [f'{validity} 1 1'.encode()])
+
+            fixture.request('setOnline', online=False)
+            fixture.request('setOnline', online=True)
+            with imaplib.IMAP4('127.0.0.1', fixture.port, timeout=5) as client:
+                client.login(USERNAME, PASSWORD)
+                self.assertEqual(client.select('INBOX'), ('OK', [b'1']))
+                self.assertEqual(client.response('UIDVALIDITY')[1], [str(validity).encode()])
+
     def test_idle_and_scoped_mutation_refusals(self):
         fixture = Fixture()
         self.addCleanup(fixture.close)
