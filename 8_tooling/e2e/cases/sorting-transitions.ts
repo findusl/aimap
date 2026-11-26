@@ -1,8 +1,9 @@
 import { expect } from '@playwright/test';
 import { chainCase } from '../chain/cases';
+import { receiptQuestion } from '../support/ai';
 import { alternateAddress, reconnectionTimeout } from '../support/connections';
 import { connectionEditor } from '../support/connection-editor';
-import { fileAndRead, fileReceipts, readInvoices, receipts } from '../support/rules';
+import { fileAiReceipts, fileAndRead, fileReceipts, readInvoices, receiptCondition, receipts, RuleUI } from '../support/rules';
 import { expectMessage, expectSavedRules, expectSortingState, savedTextExample, textDelivery } from '../support/sorting';
 
 chainCase('013-07', '036', {}, async ({ chain, scenario, step }) => {
@@ -157,6 +158,40 @@ chainCase('037-05', '037', { requires: { tls: null } }, async ({ chain, scenario
   await ui.save('edit');
   await expectSortingState({ ...edited, ui }, [readInvoices]);
   chain.mail.processed = next;
+});
+
+chainCase('037-07', '017', {}, async ({ chain, scenario, page, ai, step }) => {
+  const { mailbox, name, serverAddress, ui } = chain.first;
+  const invoice = chain.getMail('processed');
+  await chain.answerForCarriedInbox(mailbox, receiptQuestion);
+  const decision = await ai.hold(invoice, receiptQuestion);
+
+  step(1);
+  await ui.edit(readInvoices.title);
+  await ui.title.fill(fileAiReceipts.title);
+  const condition = ui.condition('1');
+  await condition.getByRole('combobox', { name: 'Condition type 1', exact: true }).selectOption({ label: receiptCondition.type });
+  await condition.getByLabel('Question', { exact: true }).fill(receiptQuestion);
+  await condition.getByLabel('Minimum confidence (%)', { exact: true }).fill(receiptCondition.confidence);
+  await ui.chooseFolder(receipts);
+  await ui.applyExisting.check();
+  await ui.save('edit');
+  await expect.poll(() => decision.pending()).toBe(true);
+  await expectMessage(mailbox, invoice, 'INBOX', true);
+
+  step(2);
+  await ai.answer(invoice, receiptQuestion, true);
+  const renamed = `${name} renamed`;
+  await scenario.overview();
+  await scenario.edit(name);
+  await connectionEditor(page).getByLabel('Display name', { exact: true }).fill(renamed);
+  const edited = await scenario.save(mailbox, renamed, true, serverAddress, name);
+  await scenario.expectState(edited, 'Connected');
+
+  step(3);
+  await decision.release(true);
+  await expectMessage(mailbox, invoice, receipts, true);
+  await expectSortingState({ ...edited, ui: new RuleUI(scenario, renamed) }, [fileAiReceipts]);
 });
 
 chainCase('043-01', '043', {}, async ({ chain, scenario, step }) => {

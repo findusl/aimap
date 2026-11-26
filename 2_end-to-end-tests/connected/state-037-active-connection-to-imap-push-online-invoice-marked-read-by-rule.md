@@ -49,3 +49,13 @@ The connection and its **Read invoices** rule meet [State 014 — Active connect
 1. Edit **Read invoices**. Rename it **File and read invoices**, add a move to Work/Receipts, and select **Apply to previously processed mail still in the inbox**.
 2. Take the mailbox offline and submit the edit. Verify the editor reports the inbox check failed and keeps the edited settings and opt-in ready to retry. The invoice is still read in the inbox. Open the saved rule in a separate browser tab and verify **Read invoices** still has only the read action.
 3. Bring the mailbox back online and wait for the connection to resume. Save the retained draft. Verify the update confirmation and that the earlier invoice is now read in Work/Receipts and absent from the inbox. Verify [State 015](state-015-active-connection-to-imap-push-online-one-move-and-mark-as-read-rule.md).
+
+## TC 037-07 — Renaming a connection preserves an opted-in rule run
+
+**Use case** — [UC 200 — Apply to existing inbox mail on save](../../1_features/uc-200-create-filtering-rule.md#apply-to-existing-inbox-mail-on-save) · [UC 130 — Edit an IMAP connection](../../1_features/uc-130-edit-imap-connection.md).
+
+**Fixture** — [AI_DECIDER](../../8_tooling/e2e/fixtures/ai/spec.md#ai_decider) holds the receipt decision for the identified invoice and answers no for other previously processed mail.
+
+1. Edit **Read invoices** to match the rule in [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md). Select **Apply to previously processed mail still in the inbox** and save. Verify the save confirmation and that the AI reply is pending. The invoice is still read in the inbox.
+2. Arrange the same true receipt answer if the service asks about the invoice again. Edit the connection, append “ renamed” to its display name, and save. Verify the connection shows its new name and is **Connected**.
+3. Release the held receipt reply as true if the request is still open. Verify the invoice is read in Work/Receipts and absent from the inbox. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md) under the new connection name.

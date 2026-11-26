@@ -63,9 +63,9 @@ export class ConnectionScenario {
   }
 
   // Register ownership before Save so a partially completed save can also be cleaned up.
-  async save(mailbox: ImapMailbox, name: string, edit = false, serverAddress = mailbox.settings.serverAddress) {
+  async save(mailbox: ImapMailbox, name: string, edit = false, serverAddress = mailbox.settings.serverAddress, previousName = name) {
     if (this.disposing) throw new Error('The connection scenario is closing');
-    const addresses = this.owned.get(name)?.addresses ?? new Set<string>();
+    const addresses = this.owned.get(previousName)?.addresses ?? new Set<string>();
     const saved: SavedConnection = { name, mailbox, serverAddress };
     addresses.add(serverAddress);
     this.owned.set(name, { saved, addresses });
@@ -75,6 +75,7 @@ export class ConnectionScenario {
     await connectionEditor(this.page).getByRole('button', { name: 'Save', exact: true }).click();
     await expectNotice(overview, outcome);
     await expect(visibleValue(this.row(name), 'connection-address', serverAddress)).toBeVisible();
+    if (previousName !== name) this.owned.delete(previousName);
     return saved;
   }
 
