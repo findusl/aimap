@@ -11,6 +11,14 @@ Before launching the browser, produce a numbered plan for the selected cases usi
 3. Use the same executable case with all its steps and assertions whether it is the target or a prerequisite. A live pass establishes its declared destination and counts once toward coverage of that case and variant. Cover every specified input variant, optional step taken and skipped, and required history. Other predecessors are interchangeable when they satisfy the starting conditions.
 4. Prefer extending the current chain. If remaining targets cannot be reached from it, plan a new chain from State 001. Report targets for which no route can be found within the search limit. A full run accounts for every selected variant as passed, failed, or unexecuted.
 
+### Ordered mutation checks
+
+Set `AIMAP_E2E_PRIORITY` to a nonempty JSON array of unique, exact ordinary variant keys in descending priority, for example `["003-01/after edit / keep stored password","003-03/keep stored password"]`. This list supplies the entire selection, including when `AIMAP_E2E_CASE` is set. Reject malformed input, unknown or scale variants, the scale group, replay and multiple workers before opening a browser.
+
+Plan the first outstanding variant even when a lower-ranked case is already eligible. If the target is eligible, run it immediately. Otherwise, use the fewest complete ordinary cases that establish its starting conditions from the current state. The route limit of 16 cases includes the target. Among equally short compatible routes prefer the one that covers the most distinct outstanding selected variants, then the one that includes the highest-ranked of the differing variants. Resolve remaining ties deterministically. Count selected prerequisites toward coverage when they pass.
+
+If there is no bounded route to the current target, try it from fresh State 001 before planning lower-ranked targets. Record a target unreachable from that fresh state as unexecuted and continue planning the remaining targets. Execute chains sequentially. The first live case or deployment failure stops the ordered run, including subsequent chains and recovery. Retain its trace, all observed prerequisite failures, and the status of every selected variant.
+
 ## Executing the plan
 
 Run each chain's cases in sequence, preserving its deployment, browser session and fixtures. Carry forward the actual saved connections, mailbox identities, messages, and other inputs the next case relies on. For example, starting a connection after editing its address uses the edited connection and its second mailbox. [TC 003-03 and TC 003-01](../../2_end-to-end-tests/manually-stopped/state-003-manually-stopped-connection-to-imap-push-online-no-rules.md)

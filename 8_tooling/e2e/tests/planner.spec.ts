@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import '../cases';
 import { destination, eligible, registeredCases, type ChainCase, type RouteState } from '../chain/cases';
 import { freshState, planChains, Planner, seededRandom } from '../chain/planner';
+import { prepareChains } from '../chain/runner';
 
 const cases = registeredCases();
 const ordinary = cases.filter(testCase => !testCase.scale);
@@ -100,4 +101,84 @@ test('recovery uses fresh numbered chains and can exclude failed prerequisites',
   expect(route.at(-1)).toBe(independent);
   expect(route).not.toContain(failed);
   follow(freshState, route);
+});
+
+test('priority routes execute the highest target first and credit useful shortest-path prerequisites', () => {
+  const target = byKey('003-01/after edit / keep stored password');
+  const unrelated = byKey('001-05/Username');
+  const wrongEdit = byKey('003-03/replace stored password');
+  const connect = byKey('001-01/with Test connection');
+  const otherConnect = byKey('001-01/without Test connection');
+  const edit = byKey('003-03/keep stored password');
+  const stop = byKey('002-01/default');
+  const selected = [target, unrelated, wrongEdit, connect, otherConnect, edit, stop];
+  const route = new Planner(seededRandom('priority'), ordinary, freshState).prioritized(freshState, selected)!;
+  expect(route).toEqual([connect, stop, edit, target]);
+  expect(follow(freshState, route).at(-1)?.before.passwordEdit).toBe('keep stored password');
+  expect(new Planner(seededRandom('limit'), ordinary, freshState, 3).prioritized(freshState, selected)).toBeUndefined();
+  const plan = planChains([target, connect, edit, stop], ordinary, 'priority', 1, true);
+  expect(plan.unreachable).toEqual([]);
+  expect(plan.chains).toHaveLength(1);
+  expect(plan.chains[0].ordinary.map(entry => entry.testCase)).toEqual(route);
+});
+
+test('equal-length priority routes maximize distinct selected coverage before breaking ties by rank', () => {
+  const edge = (key: string, start: ChainCase['start'], dest: ChainCase['destination']): ChainCase => ({
+    ...byKey('002-01/default'), key, start, destination: dest,
+  });
+  const high = edge('high', '001', '004');
+  const unselected = edge('unselected', '004', '008');
+  const low = edge('low', '001', '005');
+  const lower = edge('lower', '005', '008');
+  const target = edge('target', '008', '008');
+  const planner = new Planner(seededRandom('coverage'), [high, unselected, low, lower], freshState);
+  expect(planner.prioritized(freshState, [target, high, low, lower])).toEqual([low, lower, target]);
+  expect(planner.prioritized(freshState, [target, high, low])).toEqual([high, unselected, target]);
+  expect(planner.prioritized(freshState, [high, low, lower])).toEqual([high]);
+});
+
+test('priority starts fresh for the highest target before running a lower reachable case', () => {
+  const first = byKey('001-02/without Test connection');
+  const second = byKey('001-01/without Test connection');
+  const third = { ...first, key: 'only-from-004', start: first.destination };
+  const unreachable = { ...third, key: 'only-from-029', start: '029' as const };
+  const plan = planChains([first, second, unreachable, third], [first, second], 'reset', 1, true);
+  expect(plan.unreachable).toEqual([unreachable]);
+  expect(plan.chains.map(chain => chain.ordinary.map(entry => entry.testCase))).toEqual([[first], [second], [first, third]]);
+});
+
+test('priority input selects only exact unique ordinary variants before launching a browser', () => {
+  const original = process.env;
+  try {
+    const keys = ['003-01/after edit / keep stored password', '003-03/keep stored password'];
+    process.env = { ...original, AIMAP_E2E_PRIORITY: JSON.stringify(keys), AIMAP_E2E_CASE: '001-05', AIMAP_E2E_WORKERS: '1' };
+    delete process.env.AIMAP_E2E_REPLAY;
+    delete process.env.AIMAP_E2E_GROUP;
+    expect(prepareChains().targets.map(entry => entry.key)).toEqual(keys);
+    for (const invalid of ['', 'null', '[]', '{}', '[123]', '["001-05"]', '["035-03/default"]', JSON.stringify([keys[0], keys[0]])]) {
+      process.env.AIMAP_E2E_PRIORITY = invalid;
+      expect(() => prepareChains()).toThrow('AIMAP_E2E_PRIORITY');
+    }
+    process.env.AIMAP_E2E_PRIORITY = JSON.stringify(keys);
+    for (const [key, value] of Object.entries({ AIMAP_E2E_GROUP: 'scale', AIMAP_E2E_REPLAY: 'unused', AIMAP_E2E_WORKERS: '2' })) {
+      process.env[key] = value;
+      expect(() => prepareChains()).toThrow();
+      delete process.env[key];
+    }
+  } finally {
+    process.env = original;
+  }
+});
+
+test('an ordered ordinary inventory plans every variant with valid histories and reproducible ties', () => {
+  const plan = planChains(ordinary, ordinary, 'inventory', 1, true);
+  expect(plan.unreachable).toEqual([]);
+  expect(plan).toEqual(planChains(ordinary, ordinary, 'inventory', 1, true));
+  const covered = new Set<string>();
+  for (const chain of plan.chains) {
+    const route = chain.ordinary.map(entry => entry.testCase);
+    follow(freshState, route);
+    for (const entry of route) covered.add(entry.key);
+  }
+  expect(covered).toEqual(new Set(ordinary.map(entry => entry.key)));
 });

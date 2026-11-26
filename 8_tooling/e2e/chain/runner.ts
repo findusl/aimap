@@ -30,6 +30,23 @@ function selection(group: RunReport['group']) {
   return groupCases.filter(testCase => selectors.some(selector => matches(testCase, selector)));
 }
 
+function prioritySelection(raw: string) {
+  let keys: unknown;
+  try {
+    keys = JSON.parse(raw);
+  } catch {
+    throw new Error('AIMAP_E2E_PRIORITY must be a JSON array of exact ordinary variant keys');
+  }
+  if (!Array.isArray(keys) || !keys.length || new Set(keys).size !== keys.length) {
+    throw new Error('AIMAP_E2E_PRIORITY requires a nonempty array of unique ordinary variant keys');
+  }
+  return keys.map(key => {
+    const entry = byKey.get(key);
+    if (!entry || entry.scale) throw new Error(`Unknown ordinary variant in AIMAP_E2E_PRIORITY: ${JSON.stringify(key)}`);
+    return entry;
+  });
+}
+
 function replayInput(path: string) {
   const report = JSON.parse(readFileSync(path, 'utf8')) as RunReport;
   if (report.version !== 1 || typeof report.seed !== 'string' || !Array.isArray(report.chains)) {
@@ -60,6 +77,10 @@ export function prepareChains() {
   const output = process.env.AIMAP_E2E_TRACE;
   const path = output ? resolve(output) : defaultReportPath();
   const replay = process.env.AIMAP_E2E_REPLAY;
+  const priority = process.env.AIMAP_E2E_PRIORITY;
+  if (priority !== undefined && (replay || config.workers !== 1 || process.env.AIMAP_E2E_GROUP === 'scale')) {
+    throw new Error('AIMAP_E2E_PRIORITY requires ordinary cases, one worker, and a non-replay run');
+  }
   if (replay) {
     const input = replayInput(resolve(replay));
     if (input.path === path) throw new Error('A replay report must have a different path from its source');
@@ -72,9 +93,10 @@ export function prepareChains() {
   const group = process.env.AIMAP_E2E_GROUP ?? 'all';
   if (group !== 'all' && group !== 'ordinary' && group !== 'scale') throw new Error(`Unknown case group: ${group}`);
   const seed = process.env.AIMAP_E2E_SEED ?? randomUUID();
-  const targets = selection(group);
-  const plan = planChains(targets, ordinary, seed);
-  return { path, config, group, seed, targets, plan } as const;
+  const prioritized = priority !== undefined;
+  const targets = prioritized ? prioritySelection(priority) : selection(group);
+  const plan = planChains(targets, ordinary, seed, 1, prioritized);
+  return { path, config, group, seed, targets, plan, prioritized } as const;
 }
 
 type PreparedRun = ReturnType<typeof prepareChains>;
@@ -125,6 +147,14 @@ class Runner {
       this.reasons.set(target.key, `No compatible route from State 001 within ${routeLimit} cases`);
     }
     this.save();
+
+    if (this.prepared.prioritized) {
+      for (const job of primary) {
+        await this.runPart(job, 'ordinary');
+        if (hasDisruption([job])) break;
+      }
+      return;
+    }
 
     const crossing = primary.find(job => job.plan.ordinary.length && job.plan.scale.length);
     const ordinaryJobs = primary.filter(job => job !== crossing && job.plan.ordinary.length);
