@@ -15,6 +15,7 @@ export interface MailboxOptions {
   online?: boolean;
   serverAddress?: string;
   refuseGreeting?: boolean;
+  saslPlainOnly?: boolean;
   username?: string;
   password?: string;
   security?: Security;
@@ -90,6 +91,7 @@ export class ImapMailbox {
         port: options.port ?? 0,
         online: options.online ?? true,
         refuseGreeting: options.refuseGreeting,
+        saslPlainOnly: options.saslPlainOnly,
         push: kind === 'IMAP_PUSH',
         folders: options.folders ?? [],
         uidValidity: options.uidValidity,

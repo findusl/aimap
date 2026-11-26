@@ -118,7 +118,7 @@ The connections overview shows its empty-state message and lists no connections.
 
 **Fixture** — [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#connection-security), with a certificate that the service trusts for its address.
 
-**Input variants** — Implicit TLS or STARTTLS. Use the fixture’s assigned port and credentials for both variants.
+**Input variants** — Implicit TLS, STARTTLS, or STARTTLS with only SASL PLAIN available for password authentication. Use the fixture’s assigned port and credentials for each variant.
 
 1. Open **Add connection**, enter the fixture settings and select **Test connection**. The editor reports success. At the fixture, verify that the test establishes TLS before it sends a successful login. For STARTTLS, the upgrade request precedes the handshake on that same connection.
 2. Save the connection without changing the settings. The overview confirms the addition and shows the only entry with the saved name and address, the toggle on and **Connected**. Verify that the fixture sees a new session watching the inbox, with the same TLS and login sequence. Across the test and automatic start, every login attempt uses TLS. [UC 150](../../1_features/uc-150-start-or-stop-imap-connection.md#business-rules)

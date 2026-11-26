@@ -22,6 +22,8 @@ For each incoming connection, tests can observe the order of any `STARTTLS` requ
 
 Tests can configure an online fixture to refuse a connection with an initial IMAP `BYE` greeting and immediately close it before accepting any IMAP commands. The fixture reports the refusal and the closure for that connection. [IMAP BYE greeting](https://www.rfc-editor.org/rfc/rfc9051.html#section-7.1.5)
 
+Tests can configure password authentication to use SASL PLAIN on a verified TLS connection. The fixture advertises `AUTH=PLAIN` and `LOGINDISABLED` after TLS, authenticates the supplied credentials with SASL PLAIN, and rejects the IMAP `LOGIN` command even with valid credentials. [IMAP capabilities](https://www.rfc-editor.org/rfc/rfc9051.html#section-7.2.2) · [SASL PLAIN](https://www.rfc-editor.org/rfc/rfc4616.html#section-2)
+
 ## IMAP_PUSH
 
 New inbox messages can trigger notifications to AIMAP. Tests can place identified messages in a chosen folder before a connection starts or while its IMAP endpoint is offline, and deliver mail while AIMAP is connected. The fixture reports a message's folder and read status without altering either. It can distinguish a connection attempt from an authenticated session and report when AIMAP disconnects.

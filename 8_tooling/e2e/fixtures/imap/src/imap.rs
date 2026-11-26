@@ -173,6 +173,9 @@ fn capabilities(config: &Config, encrypted: bool) -> String {
 		caps.push_str(" STARTTLS LOGINDISABLED");
 	} else {
 		caps.push_str(" AUTH=PLAIN SASL-IR");
+		if config.sasl_plain_only {
+			caps.push_str(" LOGINDISABLED");
+		}
 	}
 	caps
 }
@@ -271,7 +274,7 @@ pub async fn serve(
 				let status = if session.authenticated {
 					session.log_login(guard, encrypted, false);
 					Some(Status::bad(Some(command.tag.clone()), None, "Already authenticated").unwrap())
-				} else if !login_allowed(config, encrypted) || command.mechanism != AuthMechanism::Plain {
+				} else if !authentication_allowed(config, encrypted) || command.mechanism != AuthMechanism::Plain {
 					Some(authenticate(
 						&mut session,
 						guard,
@@ -386,7 +389,9 @@ pub async fn serve(
 							session.log_login(guard, encrypted, false);
 							response.text(format!("{tag} BAD Already authenticated\r\n"));
 						} else {
-							let valid = login_allowed(config, encrypted)
+							let transport_allows_authentication = authentication_allowed(config, encrypted);
+							let valid = transport_allows_authentication
+								&& !config.sasl_plain_only
 								&& username.as_ref() == config.username.as_bytes()
 								&& password.declassify().as_ref() == config.password.as_bytes();
 							session.log_login(guard, encrypted, valid);
@@ -395,8 +400,10 @@ pub async fn serve(
 									"{tag} OK [CAPABILITY {}] LOGIN completed\r\n",
 									capabilities(config, encrypted)
 								));
-							} else if !login_allowed(config, encrypted) {
+							} else if !transport_allows_authentication {
 								response.text(format!("{tag} NO [PRIVACYREQUIRED] STARTTLS is required\r\n"));
+							} else if config.sasl_plain_only {
+								response.text(format!("{tag} NO LOGIN is disabled, use AUTHENTICATE PLAIN\r\n"));
 							} else {
 								response.text(format!("{tag} NO [AUTHENTICATIONFAILED] Login failed\r\n"));
 							}
@@ -421,7 +428,7 @@ pub async fn serve(
 	Ok(())
 }
 
-fn login_allowed(config: &Config, encrypted: bool) -> bool {
+fn authentication_allowed(config: &Config, encrypted: bool) -> bool {
 	config.security != Security::StartTls || encrypted
 }
 
@@ -433,7 +440,7 @@ fn authenticate(
 	tag: Tag<'static>,
 	data: Option<&[u8]>,
 ) -> Status<'static> {
-	let valid = login_allowed(config, encrypted)
+	let valid = authentication_allowed(config, encrypted)
 		&& data.is_some_and(|data| {
 			let mut fields = data.split(|byte| *byte == 0);
 			let username = config.username.as_bytes();

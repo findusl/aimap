@@ -46,6 +46,8 @@ struct Config {
 	security: Security,
 	#[serde(default)]
 	refuse_greeting: bool,
+	#[serde(default)]
+	sasl_plain_only: bool,
 	username: String,
 	password: String,
 	push: bool,

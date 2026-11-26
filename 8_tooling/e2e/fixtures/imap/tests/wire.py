@@ -89,6 +89,19 @@ class ImapWireTest(unittest.TestCase):
                 self.assertTrue(stream.readline().startswith(b'* BYE '))
                 self.assertEqual(stream.readline(), b'')
 
+    def test_starttls_sasl_plain_only_refuses_login_with_valid_credentials(self):
+        fixture, certificate = self.starttls_fixture(saslPlainOnly=True)
+        with imaplib.IMAP4('127.0.0.1', fixture.port, timeout=5) as client:
+            self.assertIn('LOGINDISABLED', client.capabilities)
+            self.assertNotIn('AUTH=PLAIN', client.capabilities)
+            client.starttls(ssl.create_default_context(cafile=str(certificate)))
+            self.assertIn('LOGINDISABLED', client.capabilities)
+            self.assertIn('AUTH=PLAIN', client.capabilities)
+            with self.assertRaises(imaplib.IMAP4.error):
+                client.login(USERNAME, PASSWORD)
+            self.assertEqual(client.authenticate('PLAIN', lambda _: f'\0{USERNAME}\0{PASSWORD}'.encode())[0], 'OK')
+            self.assertEqual(client.select('INBOX'), ('OK', [b'0']))
+
     def test_uidvalidity_distinguishes_mailboxes_and_survives_an_outage(self):
         for validity in (41, 42):
             fixture = Fixture(uidValidity=validity)

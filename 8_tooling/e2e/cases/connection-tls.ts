@@ -6,15 +6,19 @@ import { chainCase } from '../chain/cases';
 import { createUntrustedImapCertificate } from '../fixtures/imap/certificates';
 import { imapFixtureHost, type ConnectionEvent } from '../fixtures/imap/mailbox';
 import { connectionEditor, expectEmptyOverview } from '../support/connection-editor';
-import { expectNotice } from '../support/connections';
 
-for (const security of ['Implicit TLS', 'STARTTLS'] as const) {
+const displayName = 'IMAP_PUSH';
+
+for (const [variant, security, saslPlainOnly] of [
+  ['Implicit TLS', 'Implicit TLS', false],
+  ['STARTTLS', 'STARTTLS', false],
+  ['STARTTLS / SASL PLAIN only', 'STARTTLS', true],
+] as const) {
   const upgrade: ConnectionEvent[] = security === 'STARTTLS' ? [{ kind: 'startTls' }] : [];
-  const displayName = 'IMAP_PUSH';
 
-  chainCase('001-11', '002', { variant: security, produces: { tls: true } }, async ({ scenario, page, step }) => {
+  chainCase('001-11', '002', { variant, produces: { tls: true } }, async ({ scenario, page, step }) => {
     step(1);
-    const mailbox = await scenario.mailbox('IMAP_PUSH', { security });
+    const mailbox = await scenario.mailbox('IMAP_PUSH', { security, ...(saslPlainOnly && { saslPlainOnly }) });
     const tlsLogin: ConnectionEvent[] = [
       ...upgrade,
       { kind: 'tlsEstablished' },
@@ -24,7 +28,10 @@ for (const security of ['Implicit TLS', 'STARTTLS'] as const) {
     await scenario.draft(mailbox, displayName);
     const editor = connectionEditor(page);
     await editor.getByRole('button', { name: 'Test connection', exact: true }).click();
-    await expectNotice(editor, 'connection-test-success');
+    const status = editor.getByRole('status');
+    await expect(status).toHaveAttribute('data-testid', 'connection-test-success');
+    await expect(status).toBeVisible();
+    await expect(status).toHaveText(/\S/);
     const testedConnections = await mailbox.connections();
     expect(testedConnections).toContainEqual(expect.objectContaining({ authenticated: true, events: tlsLogin }));
 
@@ -41,7 +48,10 @@ for (const security of ['Implicit TLS', 'STARTTLS'] as const) {
     step(3);
     await scenario.expectNoRules(displayName);
   });
+}
 
+for (const security of ['Implicit TLS', 'STARTTLS'] as const) {
+  const upgrade: ConnectionEvent[] = security === 'STARTTLS' ? [{ kind: 'startTls' }] : [];
   chainCase('001-12', '001', { variant: security }, async ({ scenario, page, step }) => {
     step(1);
     const directory = mkdtempSync(join(tmpdir(), 'aimap-e2e-untrusted-imap-'));
