@@ -129,37 +129,48 @@ chainCase('031-03', '023', {}, async ({ chain, scenario, ai, step }) => {
   await expectSortingState(account, [fileReceipts, readApproved]);
 });
 
-chainCase('031-04', '028', { produces: { failure: 'cannot-answer' } }, async ({ chain, ai, step }) => {
-  const account = chain.first;
-  const { ui, mailbox } = account;
-  const [failed, processed] = chain.getMail('earlier');
-  step(1);
-  await ai.answer(failed, approvalQuestion, 'cannot-answer');
-  await ai.answer(processed, approvalQuestion, true);
-  await chain.answerForCarriedInbox(mailbox, approvalQuestion);
+for (const { variant, failure } of [
+  { variant: 'AI cannot answer', failure: 'cannot-answer' },
+  { variant: 'mailbox refuses read', failure: 'read' },
+] as const) {
+  chainCase('031-04', '028', { variant, produces: { failure } }, async ({ chain, ai, step }) => {
+    const account = chain.first;
+    const { ui, mailbox } = account;
+    const [failed, processed] = chain.getMail('earlier');
+    step(1);
+    await ai.answer(failed, approvalQuestion, failure === 'read' ? true : 'cannot-answer');
+    if (failure === 'read') await mailbox.reject(failed, 'read');
+    await ai.answer(processed, approvalQuestion, true);
+    await chain.answerForCarriedInbox(mailbox, approvalQuestion);
 
-  step(2);
-  await ui.create(readApproved, { applyExisting: true });
-  await expectDecisionStatus(ai, failed, approvalQuestion, 422);
-  await expectMessage(mailbox, processed, 'INBOX', true);
-  await expectMessage(mailbox, failed, 'INBOX', false);
+    step(2);
+    await ui.create(readApproved, { applyExisting: true });
+    if (failure === 'read') {
+      await expect.poll(() => mailbox.foldersAtFirstRejection(failed, 'read')).toEqual(['INBOX']);
+    } else {
+      await expectDecisionStatus(ai, failed, approvalQuestion, 422);
+    }
+    await expectMessage(mailbox, processed, 'INBOX', true);
+    await expectMessage(mailbox, failed, 'INBOX', false);
 
-  step(3);
-  await mailbox.setRead(processed, false);
-  await expectMessage(mailbox, processed, 'INBOX', false);
-  await ai.answer(failed, approvalQuestion, true);
-  await ui.edit(readApproved.title);
-  await ui.applyExisting.check();
-  await ui.save('edit');
+    step(3);
+    await mailbox.setRead(processed, false);
+    await expectMessage(mailbox, processed, 'INBOX', false);
+    await ai.answer(failed, approvalQuestion, true);
+    if (failure === 'read') await mailbox.allow(failed, 'read');
+    await ui.edit(readApproved.title);
+    await ui.applyExisting.check();
+    await ui.save('edit');
 
-  step(4);
-  await expectMessage(mailbox, processed, 'INBOX', true);
-  expect(await mailbox.inspectAll(failed), 'The invoice whose evaluation failed stays unread in the inbox')
-    .toEqual([expect.objectContaining({ folder: 'INBOX', read: false })]);
-  expect(await ai.count(failed, approvalQuestion)).toBe(1);
-  await expectSortingState(account, [fileReceipts, readApproved]);
-  chain.mail.failed = failed;
-});
+    step(4);
+    await expectMessage(mailbox, processed, 'INBOX', true);
+    expect(await mailbox.inspectAll(failed), 'The invoice whose previous rule run failed stays unread in the inbox')
+      .toEqual([expect.objectContaining({ folder: 'INBOX', read: false })]);
+    expect(await ai.count(failed, approvalQuestion)).toBe(1);
+    await expectSortingState(account, [fileReceipts, readApproved]);
+    chain.mail.failed = failed;
+  });
+}
 
 chainCase('032-01', '033', {}, async ({ chain, step }) => {
   const account = chain.first;

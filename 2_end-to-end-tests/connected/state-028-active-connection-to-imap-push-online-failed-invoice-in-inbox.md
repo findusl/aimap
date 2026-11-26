@@ -1,6 +1,6 @@
 # State 028 — Active connection to IMAP_PUSH (online), failed invoice in inbox
 
-The connection and rules meet [State 023](state-023-active-connection-to-imap-push-online-text-move-rule-before-ai-read-rule.md). One matching invoice remains unread in the inbox after its AI decision or mailbox move failed. Its approval question reached the provider once. The provider now answers true for it and the mailbox accepts both actions.
+The connection and rules meet [State 023](state-023-active-connection-to-imap-push-online-text-move-rule-before-ai-read-rule.md). One matching invoice remains unread in the inbox after its AI decision or a mailbox action failed. Its approval question reached the provider once. The provider now answers true for it and the mailbox accepts both actions.
 
 ## TC 028-01 — Sort a later invoice after an earlier failure
 

@@ -4,13 +4,13 @@ import type { ConnectionScenario } from '../support/connections';
 import type { LiveChain } from './live-chain';
 import { specifications, type CaseId, type SpecStep, type StateId } from './specifications';
 
-export type DecisionFailure = 'cannot-answer' | 'unavailable' | 'move';
+type SortingFailure = 'cannot-answer' | 'unavailable' | 'move' | 'read';
 export type PasswordEdit = 'keep stored password' | 'replace stored password';
 
 export type RouteState = {
   id: StateId;
   textRule?: string;
-  failure?: DecisionFailure;
+  failure?: SortingFailure;
   passwordEdit?: PasswordEdit | 'none';
   reordered?: true;
   tls?: true;
