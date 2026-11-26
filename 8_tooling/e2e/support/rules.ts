@@ -146,7 +146,16 @@ export class RuleUI {
 
   async save(mode: 'edit' | 'add') {
     await this.saveButton.click();
-    await expectNotice(this.region, mode === 'edit' ? 'rule-updated' : 'rule-added');
+    await this.expectSaved(mode);
+  }
+
+  async expectSaved(mode: 'edit' | 'add') {
+    const id = mode === 'edit' ? 'rule-updated' : 'rule-added';
+    const confirmation = this.region.getByTestId(id);
+    const errors = this.editor.getByRole('alert', { name: /error$/i }).filter({ visible: true });
+    await expect(confirmation.or(errors).filter({ visible: true }).first()).toBeVisible();
+    expect(await errors.allInnerTexts(), 'The rule editor rejected the save').toEqual([]);
+    await expectNotice(this.region, id);
   }
 
   async delete(title: string, confirm = true, beforeChoice?: () => void) {

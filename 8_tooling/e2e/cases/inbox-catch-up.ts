@@ -266,12 +266,7 @@ chainCase('017-05', '017', { timeout: 150_000 }, async ({ chain, scenario, ai, s
     await observer.scenario.expectState(account, 'Connected', reconnectionTimeout);
   });
 
-  const confirmation = ui.region.getByTestId('rule-updated');
-  const failure = ui.editor.getByRole('alert', { name: 'Rule save error', exact: true });
-  const result = confirmation.or(failure).filter({ visible: true });
-  await expect(result).toBeVisible();
-  expect(await confirmation.isVisible(), await result.innerText()).toBe(true);
-  await expectNotice(ui.region, 'rule-updated');
+  await ui.expectSaved('edit');
   await expectMessage(mailbox, waiting.id, 'INBOX', false);
   await ui.edit(fileAiReceipts.title);
   await expect(confidence).toHaveValue('60');

@@ -39,6 +39,8 @@ Run against a single existing deployment only with one worker. A fixed decision 
 
 On the first unmet expectation, stop that chain. Its resulting state is uncertain. Let the independent chains finish their planned work. Record the seed, planned chain and ordered executed trace, including case IDs, variants, fixture inputs and events needed for replay, the first failing step, and the remaining unexecuted steps and cases. Replay a recorded chain on a clean deployment to reproduce the history that exposed the failure.
 
+When a case expects a successful rule save, wait for the list confirmation or a visible rejection in the rule editor. Report the rejection at the save step as soon as it appears. A pending or queued save continues waiting for its outcome.
+
 After an interrupted batch, plan recovery for variants that still lack a live pass. Plan from a fresh State 001 and verify that state at the start of each recovery chain. Assign each uncovered variant as a target in at most one recovery batch in its phase. Use the seed, phase and executed outcomes to determine recovery routes and new chain numbers, excluding failed variants as prerequisites. Keep all observed failures in the run result, even when a later pass establishes coverage. An attempted variant with a failure and no pass is failed. A variant with no completed attempt is unexecuted.
 
 ## Scale cases
