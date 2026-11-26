@@ -83,6 +83,34 @@ for (const { id, state, rule, scores } of [
   });
 }
 
+chainCase('018-03', '018', {}, async ({ chain, ai, step }) => {
+  const account = chain.first;
+  const { ui } = account;
+  const extended = { ...category, options: [...category.options, 'Statement', 'Notice'] };
+  async function saveOptions(options: string[]) {
+    await ui.edit(readAiReceipts.title);
+    const condition = ui.condition('1');
+    await condition.getByLabel('Answer options', { exact: true }).fill(options.join('\n'));
+    await condition.getByRole('combobox', { name: 'Option to check', exact: true }).selectOption({ label: category.choice });
+    await ui.save('edit');
+  }
+
+  step(1);
+  await saveOptions(extended.options);
+  await expectSortingState(account, [{ ...readAiReceipts, conditions: [extended] }]);
+
+  step(2);
+  const receipt = await deliverForDecision(account.mailbox, ai, 'Receipt', {
+    [categoryQuestion]: { Receipt: 0.90625, Other: 0.03125, Statement: 0.03125, Notice: 0.03125 },
+  });
+  await expectDecisionStatus(ai, receipt, categoryQuestion, 200);
+  await expectMessage(account.mailbox, receipt, 'INBOX', true);
+
+  step(3);
+  await saveOptions(category.options);
+  await expectSortingState(account, [readAiReceipts]);
+});
+
 chainCase('019-01', '019', {}, async ({ chain, ai, step }) => {
   const account = chain.first;
   step(1);

@@ -359,7 +359,7 @@ fn choice(criteria: &Map<String, Value>, scripted: &BTreeMap<String, f64>) -> Re
 			.filter(|label| used.insert(*label))
 			.ok_or_else(|| format!("Could not identify a unique scripted option for criterion {id}"))?;
 		let probability = scripted[label];
-		probabilities.insert(id.clone(), json!(probability));
+		probabilities.insert(id.clone(), json!(rounded_probability(probability)));
 		if winner.is_none_or(|(_, best)| probability > best) {
 			winner = Some((id, probability));
 		}
@@ -368,8 +368,14 @@ fn choice(criteria: &Map<String, Value>, scripted: &BTreeMap<String, f64>) -> Re
 	let options = probabilities.len() as f64;
 	Ok(Answer::Success(json!({
 		"type": "choice", "choice": id, "probabilities": probabilities,
-		"confidence": (options * probability - 1.0) / (options - 1.0)
+		"confidence": rounded_probability((options * probability - 1.0) / (options - 1.0))
 	})))
+}
+
+fn rounded_probability(probability: f64) -> f64 {
+	format!("{probability:.4}")
+		.parse()
+		.expect("a rounded finite probability")
 }
 
 fn exactly_one<T>(mut matches: impl Iterator<Item = T>) -> Option<T> {

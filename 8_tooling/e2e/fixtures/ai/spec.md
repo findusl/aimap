@@ -4,6 +4,8 @@
 
 This external service implements the [decision API](../../../../4_technical-tweaks/ai-decision-service.md). Give each test email a distinguishable marker in its body and arrange a probability of true or a distribution over its named options. The fixture recognizes the marker in the submitted email and the question in its instructions. Tests can observe how often each question arrives and when it first arrives.
 
+For a multiple-choice reply, give the fixture the probabilities before rounding. The distribution must sum to one. The reply identifies the most probable choice and rounds each option's probability and the overall confidence to four decimal places, as the provider does. The individual probabilities in the reply can therefore sum to slightly less or more than one. [Provider reply format](https://github.com/Mapika/decider/blob/main/decider/systemone.py)
+
 For a question about the body, a case can specify the passage in each email that determines the answer. Place that passage only in the body, separate from the identifying marker. The fixture returns the arranged answer only when the submitted `state` contains the expected passage for that message and question. If the passage is missing or belongs to a different message, the fixture records the mismatch for the case and returns HTTP 422 with the reason.
 
 For a provider that explicitly cannot supply a decision, the fixture rejects the request with HTTP 422 and a reason. For service unavailability it responds with HTTP 503. Tests can observe the reply status for each question.
