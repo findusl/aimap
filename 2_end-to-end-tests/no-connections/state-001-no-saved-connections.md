@@ -149,7 +149,7 @@ The connections overview shows its empty-state message and lists no connections.
 
 **Use case** — [UC 200 — Apply to existing inbox mail on save](../../1_features/uc-200-create-filtering-rule.md#apply-to-existing-inbox-mail-on-save) · [UC 220](../../1_features/uc-220-edit-filtering-rule.md) · [UC 130](../../1_features/uc-130-edit-imap-connection.md).
 
-**Fixtures** — Two independent [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) accounts with the same IMAP UID validity. Their fresh inboxes give the first delivered messages the same mailbox-local UID. [AI_DECIDER](../../8_tooling/e2e/fixtures/ai/spec.md#ai_decider) controls the receipt answers.
+**Fixtures** — Two independent [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) accounts on different server ports reuse the same username and IMAP UID validity. Each has its own password and mailbox. Their fresh inboxes give the first delivered messages the same mailbox-local UID. [AI_DECIDER](../../8_tooling/e2e/fixtures/ai/spec.md#ai_decider) controls the receipt answers.
 
 1. Add the first account and verify **Connected**. Save **Read invoices** to mark messages read when their subject contains `invoice`. Deliver the first account an unread invoice and verify it becomes read in its inbox.
 2. Edit this rule to ask “Is this a receipt?” with an 80% minimum yes confidence, move matches to Work/Receipts and mark them as read. Save with **Apply to previously processed mail still in the inbox** selected. Verify the save confirmation. Have the provider hold the invoice's reply and verify that this run is waiting for it.

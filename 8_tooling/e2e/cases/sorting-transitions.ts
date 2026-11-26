@@ -37,7 +37,7 @@ chainCase('001-14', '015', {}, async ({ chain, scenario, page, ai, step }) => {
   await ui.move.uncheck();
   await expect(ui.applyExisting).not.toBeChecked();
   await ui.save('edit');
-  const replacement = await scenario.mailbox('IMAP_PUSH', { uidValidity });
+  const replacement = await scenario.mailbox('IMAP_PUSH', { uidValidity, username: original.settings.username });
   const order = prepareMail(replacement, 'unrelated order in the replacement account');
   await ai.answer(order.id, receiptQuestion, true);
   const [, invoice] = await replacement.deliverBatch([order, { subject: 'invoice in the replacement account' }]);
