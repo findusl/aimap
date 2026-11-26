@@ -12,4 +12,6 @@ Use the written specification as the source of truth. AI agents implement the sp
 
 When intended behavior or an interface requirement changes, or its specification is missing or ambiguous, update the relevant specification before changing the implementation. When the implementation diverges from a clear specification, fix the implementation and add regression coverage where needed.
 
+Use the [implement-feature skill](.agents/skills/implement-feature/SKILL.md) when implementing a specified feature or fix.
+
 Use automated acceptance tests to verify specified behavior across normal workflows, edge cases, and failures. Use realistic mailbox scenarios for behavior that depends on the IMAP server or other mail clients.
