@@ -52,3 +52,10 @@ The connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 3. While stopped, edit **File AI receipts** and lower the minimum confidence to 60%. Save with **Apply to previously processed mail still in the inbox** unchecked. Verify the edit confirmation, the saved 60% minimum, and that the connection remains **Not connected** with the invoice still unread in its inbox.
 4. Have the provider answer with 70% yes confidence and start the connection. Verify **Connected** and that the waiting invoice moves to Work/Receipts and is read.
 5. Restore the minimum confidence to 80% with the option to apply it to existing mail unchecked. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).
+
+## TC 017-07 — A receipt can be recognized by its subject or sender
+
+**Use case** — [UC 009](../../1_features/uc-009-sort-incoming-email.md). [AI email content](../../4_technical-tweaks/ai-decision-service.md).
+
+1. Deliver two identified unread messages with no receipt evidence in their bodies. Put “Payment receipt for order NW-902” only in the first message's subject. Put “Northwind Receipt Service” only in the second message's sender display name and give it a generic subject. Arrange for the provider to answer yes for each message when it receives that message's evidence.
+2. Verify that both messages move to Work/Receipts and become read. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).

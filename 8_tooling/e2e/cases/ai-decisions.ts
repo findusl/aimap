@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { chainCase } from '../chain/cases';
 import type { Decision } from '../fixtures/ai/decider';
 import {
-  categoryQuestion, deliverForDecision, expectDecisionStatus, expectQuestion, paymentQuestion, receiptQuestion,
+  categoryQuestion, deliverForDecision, expectDecisionStatus, expectQuestion, paymentQuestion, prepareMail, receiptQuestion,
 } from '../support/ai';
 import {
   category, fileAiReceipts, readAiReceipts, readCheckedInvoices, receipts, type Rule,
@@ -50,6 +50,29 @@ for (const { id, state, rule, scores } of [
     }
   });
 }
+
+chainCase('017-07', '017', {}, async ({ chain, ai, step }) => {
+  const account = chain.first;
+  const subjectEvidence = 'Payment receipt for order NW-902';
+  const senderEvidence = 'Northwind Receipt Service';
+  const examples = [
+    { subject: subjectEvidence, evidence: subjectEvidence },
+    { subject: 'Your weekly update', senderName: senderEvidence, evidence: senderEvidence },
+  ];
+  step(1);
+  const messages = await Promise.all(examples.map(async ({ subject, senderName, evidence }) => {
+    const mail = prepareMail(account.mailbox, subject);
+    await ai.answer(mail.id, receiptQuestion, true, evidence);
+    return account.mailbox.deliver({ ...mail, senderName });
+  }));
+
+  step(2);
+  for (const id of messages) {
+    await expectMessage(account.mailbox, id, receipts, true);
+    await expectDecisionStatus(ai, id, receiptQuestion, 200);
+  }
+  await expectSortingState(account, [fileAiReceipts]);
+});
 
 const otherAtForty: Rule = {
   ...readAiReceipts, conditions: [{ ...category, choice: 'Other', confidence: '40' }],
