@@ -30,6 +30,8 @@ New inbox messages can trigger notifications to AIMAP. Tests can place identifie
 
 The fixture provides the folders named in a case for its mailbox. As another mail client, it can set or clear a message's read flag, move the message, or delete it. For failure cases it can reject a specified move or flag change for one identified message, report the rejection, and restore normal service.
 
+When the fixture provides a child path, any parent path that was never explicitly added is a hierarchy entry only. The server lists that parent with the `\Noselect` attribute, rejects selecting it, and rejects moving mail to it. A parent that is explicitly added can also receive mail. [IMAP LIST attributes](https://www.rfc-editor.org/rfc/rfc3501.html#section-7.2.2)
+
 The fixture can make a prepared batch of messages visible in an inbox together. It can also report the stored size of an identified message in bytes, including headers and body.
 
 ## IMAP_NO_PUSH

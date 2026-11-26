@@ -36,7 +36,6 @@ for (const { key, rule } of textRuleExamples) {
 
 for (const [id, destination, rule] of [
   ['002-10', '014', readInvoices],
-  ['002-11', '015', fileAndRead],
   ['002-12', '016', readShopMail],
   ['002-14', '018', readAiReceipts],
   ['002-15', '019', readCheckedInvoices],
@@ -51,6 +50,23 @@ for (const [id, destination, rule] of [
     await ui.expectDetails(rule);
   });
 }
+
+activeCase('002-11', '015', {}, async ({ chain, step }) => {
+  const { ui } = chain.first;
+  step(1);
+  await ui.begin({ ...fileAndRead, folder: undefined });
+  await ui.move.check();
+  await ui.folder.fill('Work');
+  const destination = ui.editor.getByRole('option', { name: receipts, exact: true });
+  await expect(destination).toBeVisible();
+  const parent = ui.editor.getByRole('option', { name: 'Work', exact: true });
+  expect(await parent.isVisible() && await parent.isEnabled(), 'Work must be unavailable as a move destination').toBe(false);
+  await destination.click();
+  step(2);
+  await ui.save('add');
+  await ui.expectOrder(fileAndRead.title);
+  await ui.expectDetails(fileAndRead);
+});
 
 async function invalid(ui: RuleUI, field: string) {
   const alert = ui.editor.getByRole('alert', { name: `${field} error`, exact: true });

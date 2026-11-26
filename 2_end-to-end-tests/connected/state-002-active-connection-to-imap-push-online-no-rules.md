@@ -85,7 +85,9 @@ AIMAP has exactly one saved connection to [IMAP_PUSH](../../8_tooling/e2e/fixtur
 
 **Use case** — [UC 200](../../1_features/uc-200-create-filtering-rule.md).
 
-1. Add **File and read invoices**, matching subjects containing `invoice`. Select Work/Receipts as the move destination and add **Mark as read**. Choose stop after a match.
+**Fixture** — [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) provides Work/Receipts. Work is a hierarchy entry that cannot receive messages.
+
+1. Add **File and read invoices**, matching subjects containing `invoice`. Type `Work` into **Destination folder**. Verify that Work/Receipts is offered as a destination and Work cannot be chosen. Choose Work/Receipts, select **Mark as read**, and stop after a match.
 2. Save and reopen the rule. Verify both actions are present in [State 015 — Active connection to IMAP_PUSH (online), one move and mark as read rule](state-015-active-connection-to-imap-push-online-one-move-and-mark-as-read-rule.md). [UC 210](../../1_features/uc-210-view-filtering-rules.md)
 
 ## TC 002-12 — Save grouped and negated text conditions
