@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { chainCase } from '../chain/cases';
-import { approvalQuestion, deliverForDecision, expectQuestion, prepareMail, receiptQuestion } from '../support/ai';
+import { approvalQuestion, deliverForDecision, expectDecisionStatus, expectQuestion, prepareMail, receiptQuestion } from '../support/ai';
 import { ConnectionScenario, expectNotice, reconnectionTimeout } from '../support/connections';
 import { fileAiReceipts, fileAndRead, fileReceipts, readApproved, readInvoices, receiptCondition, receipts, RuleUI } from '../support/rules';
 import { expectMessage, expectSortingState, invoiceTextRule } from '../support/sorting';
@@ -127,6 +127,38 @@ chainCase('031-03', '023', {}, async ({ chain, scenario, ai, step }) => {
   await expectMessage(mailbox, first, 'INBOX', true);
   await expectMessage(mailbox, second, 'Archive', false);
   await expectSortingState(account, [fileReceipts, readApproved]);
+});
+
+chainCase('031-04', '028', { produces: { failure: 'cannot-answer' } }, async ({ chain, ai, step }) => {
+  const account = chain.first;
+  const { ui, mailbox } = account;
+  const [failed, processed] = chain.getMail('earlier');
+  step(1);
+  await ai.answer(failed, approvalQuestion, 'cannot-answer');
+  await ai.answer(processed, approvalQuestion, true);
+  await chain.answerForCarriedInbox(mailbox, approvalQuestion);
+
+  step(2);
+  await ui.create(readApproved, { applyExisting: true });
+  await expectDecisionStatus(ai, failed, approvalQuestion, 422);
+  await expectMessage(mailbox, processed, 'INBOX', true);
+  await expectMessage(mailbox, failed, 'INBOX', false);
+
+  step(3);
+  await mailbox.setRead(processed, false);
+  await expectMessage(mailbox, processed, 'INBOX', false);
+  await ai.answer(failed, approvalQuestion, true);
+  await ui.edit(readApproved.title);
+  await ui.applyExisting.check();
+  await ui.save('edit');
+
+  step(4);
+  await expectMessage(mailbox, processed, 'INBOX', true);
+  expect(await mailbox.inspectAll(failed), 'The invoice whose evaluation failed stays unread in the inbox')
+    .toEqual([expect.objectContaining({ folder: 'INBOX', read: false })]);
+  expect(await ai.count(failed, approvalQuestion)).toBe(1);
+  await expectSortingState(account, [fileReceipts, readApproved]);
+  chain.mail.failed = failed;
 });
 
 chainCase('032-01', '033', {}, async ({ chain, step }) => {
