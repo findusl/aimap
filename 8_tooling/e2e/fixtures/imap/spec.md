@@ -20,6 +20,8 @@ Either fixture can serve any one of the three modes on its supplied address and 
 
 For each incoming connection, tests can observe the order of any `STARTTLS` request, completed TLS handshake, and login attempt. Each login attempt shows whether it used TLS and whether it succeeded. The fixture can report a TLS negotiation ending in failure and whether the connection closed. A failed negotiation yields no authenticated mailbox session on that connection. In STARTTLS mode, the fixture requires the client to finish the upgrade before sending further IMAP commands.
 
+Tests can configure an online fixture to refuse a connection with an initial IMAP `BYE` greeting and immediately close it before accepting any IMAP commands. The fixture reports the refusal and the closure for that connection. [IMAP BYE greeting](https://www.rfc-editor.org/rfc/rfc9051.html#section-7.1.5)
+
 ## IMAP_PUSH
 
 New inbox messages can trigger notifications to AIMAP. Tests can place identified messages in a chosen folder before a connection starts or while its IMAP endpoint is offline, and deliver mail while AIMAP is connected. The fixture reports a message's folder and read status without altering either. It can distinguish a connection attempt from an authenticated session and report when AIMAP disconnects.

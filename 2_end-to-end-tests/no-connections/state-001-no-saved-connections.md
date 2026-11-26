@@ -136,6 +136,15 @@ The connections overview shows its empty-state message and lists no connections.
 2. Verify that the IMAP server received the attempt and the TLS negotiation ended before a session authenticated. For STARTTLS, the server receives the upgrade request. Check the connection history for the whole test attempt to verify that it received no login attempt.
 3. Use browser **Back** and verify [State 001 — No saved connections](state-001-no-saved-connections.md).
 
+## TC 001-13 — Testing with STARTTLS reports a connection closed at the greeting
+
+**Use case** — [UC 140 — Test an IMAP connection](../../1_features/uc-140-test-imap-connection.md#the-test-fails).
+
+**Fixture** — [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#connection-security), online with STARTTLS configured and an IMAP `BYE` greeting that immediately closes the connection.
+
+1. Open **Add connection**, enter the fixture settings and select **Test connection**. Verify the editor reports that the connection to the IMAP server was interrupted.
+2. Verify the fixture sent the refusal greeting and closed that connection before a STARTTLS request or login attempt. Use browser **Back** and verify [State 001 — No saved connections](state-001-no-saved-connections.md).
+
 ## TC 001-14 — A pending rule run does not act on mail in a replacement account
 
 **Use case** — [UC 200 — Apply to existing inbox mail on save](../../1_features/uc-200-create-filtering-rule.md#apply-to-existing-inbox-mail-on-save) · [UC 220](../../1_features/uc-220-edit-filtering-rule.md) · [UC 130](../../1_features/uc-130-edit-imap-connection.md).

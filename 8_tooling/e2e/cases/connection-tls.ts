@@ -73,3 +73,25 @@ for (const security of ['Implicit TLS', 'STARTTLS'] as const) {
     }
   });
 }
+
+chainCase('001-13', '001', {}, async ({ scenario, page, step }) => {
+  const mailbox = await scenario.mailbox('IMAP_PUSH', { security: 'STARTTLS', refuseGreeting: true });
+
+  step(1);
+  await scenario.draft(mailbox, 'IMAP_PUSH');
+  const editor = connectionEditor(page);
+  await editor.getByRole('button', { name: 'Test connection', exact: true }).click();
+  await expect(editor.getByRole('status')).toHaveText(/connection.*(?:interrupted|closed|ended)|server.*(?:closed|ended).*connection/i);
+
+  step(2);
+  await expect.poll(async () => {
+    const connections = await mailbox.connections();
+    return connections.length > 0 && connections.every(connection => connection.disconnected);
+  }).toBe(true);
+  for (const connection of await mailbox.connections()) {
+    expect(connection.authenticated).toBe(false);
+    expect(connection.events).toEqual([{ kind: 'greetingRefused' }]);
+  }
+  await page.goBack();
+  await expectEmptyOverview(page);
+});

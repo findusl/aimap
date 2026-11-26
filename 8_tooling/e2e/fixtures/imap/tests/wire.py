@@ -5,7 +5,9 @@ import json
 import os
 from pathlib import Path
 import socket
+import ssl
 import subprocess
+from tempfile import TemporaryDirectory
 import unittest
 
 BINARY = Path(__file__).resolve().parents[2] / 'target' / 'debug' / (
@@ -16,16 +18,20 @@ PASSWORD = 'fixture-password'
 
 
 class Fixture:
-    def __init__(self, **options):
+    def __init__(self, *, tls=None, **options):
         config = dict(
             bindHost='127.0.0.1', port=0, online=True,
             security='Unencrypted', username=USERNAME, password=PASSWORD,
             push=True, folders=['Archive'],
         )
         config.update(options)
+        fixture_env = {**os.environ, 'AIMAP_IMAP_CONFIG': json.dumps(config)}
+        if tls:
+            certificate, key = tls
+            fixture_env.update(AIMAP_IMAP_TLS_CERT=str(certificate), AIMAP_IMAP_TLS_KEY=str(key))
         self.process = subprocess.Popen(
             [BINARY], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-            env={**os.environ, 'AIMAP_IMAP_CONFIG': json.dumps(config)},
+            env=fixture_env,
         )
         try:
             ready = self.process.stdout.readline()
@@ -62,6 +68,27 @@ class Fixture:
 
 
 class ImapWireTest(unittest.TestCase):
+    def starttls_fixture(self, **options):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        certificate = Path(directory.name) / 'certificate.pem'
+        key = Path(directory.name) / 'key.pem'
+        subprocess.run([
+            'openssl', 'req', '-newkey', 'rsa:2048', '-x509', '-nodes', '-days', '2',
+            '-subj', '/CN=IMAP wire test', '-addext', 'subjectAltName=IP:127.0.0.1',
+            '-keyout', str(key), '-out', str(certificate),
+        ], check=True, capture_output=True)
+        fixture = Fixture(tls=(certificate, key), security='STARTTLS', **options)
+        self.addCleanup(fixture.close)
+        return fixture, certificate
+
+    def test_refusal_sends_bye_and_closes_before_starttls(self):
+        fixture, _ = self.starttls_fixture(refuseGreeting=True)
+        with socket.create_connection(('127.0.0.1', fixture.port), timeout=5) as peer:
+            with peer.makefile('rb') as stream:
+                self.assertTrue(stream.readline().startswith(b'* BYE '))
+                self.assertEqual(stream.readline(), b'')
+
     def test_uidvalidity_distinguishes_mailboxes_and_survives_an_outage(self):
         for validity in (41, 42):
             fixture = Fixture(uidValidity=validity)

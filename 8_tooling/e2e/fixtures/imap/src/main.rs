@@ -44,6 +44,8 @@ struct Config {
 	port: u16,
 	online: bool,
 	security: Security,
+	#[serde(default)]
+	refuse_greeting: bool,
 	username: String,
 	password: String,
 	push: bool,
@@ -59,6 +61,7 @@ fn default_uid_validity() -> NonZeroU32 {
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum ConnectionEvent {
+	GreetingRefused,
 	StartTls,
 	TlsEstablished,
 	TlsFailed,

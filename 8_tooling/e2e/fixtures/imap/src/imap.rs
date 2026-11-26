@@ -240,6 +240,13 @@ pub async fn serve(
 	if config.security == Security::ImplicitTls {
 		socket = socket.encrypt(tls.as_ref().unwrap(), guard).await?;
 	}
+	if config.refuse_greeting {
+		let stream = socket.stream();
+		stream.write_all(b"* BYE Fixture refused the connection\r\n").await?;
+		stream.flush().await?;
+		guard.update(|connection| connection.events.push(ConnectionEvent::GreetingRefused));
+		return stream.shutdown().await;
+	}
 	let mut protocol = Protocol::new(config.security == Security::StartTls);
 	let mut session = Session::default();
 	let mut notify = changes.subscribe();
