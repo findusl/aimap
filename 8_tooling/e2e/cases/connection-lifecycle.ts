@@ -102,7 +102,11 @@ for (const variant of [
 for (const runTest of [false, true]) {
   chainCase('001-04', '001', { variant: runTest ? 'with Test connection' : 'without Test connection' }, async ({ scenario, page, step, skip }) => {
     step(1);
-    await scenario.draft(await scenario.mailbox(), 'IMAP_PUSH');
+    const mailbox = await scenario.mailbox('IMAP_PUSH', {
+      bindHost: process.env.AIMAP_IMAP_IPV6_BIND_HOST ?? '::1',
+      serverAddress: process.env.AIMAP_IMAP_IPV6_HOST ?? '::1',
+    });
+    await scenario.draft(mailbox, 'IMAP_PUSH');
     if (runTest) {
       step(2);
       await expectTestResult(scenario, 'success');

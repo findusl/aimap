@@ -14,6 +14,7 @@ export interface MailboxOptions {
   folders?: string[];
   revision?: 'IMAP4rev1' | 'IMAP4rev2';
   online?: boolean;
+  bindHost?: string;
   serverAddress?: string;
   refuseGreeting?: boolean;
   saslPlainOnly?: boolean;
@@ -89,7 +90,7 @@ export class ImapMailbox {
     const service = await FixtureProcess.start<{ port: number }>('imap', [], {
       ...(certificate && { AIMAP_IMAP_TLS_CERT: certificate.certificate, AIMAP_IMAP_TLS_KEY: certificate.key }),
       AIMAP_IMAP_CONFIG: JSON.stringify({
-        bindHost: process.env.AIMAP_IMAP_BIND_HOST || '127.0.0.1',
+        bindHost: options.bindHost ?? (process.env.AIMAP_IMAP_BIND_HOST || '127.0.0.1'),
         port: options.port ?? 0,
         online: options.online ?? true,
         refuseGreeting: options.refuseGreeting,

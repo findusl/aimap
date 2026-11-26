@@ -120,6 +120,11 @@ and `AIMAP_IMAP_HOST` to its address as seen by the application. Set
 `AIMAP_IMAP_SECOND_HOST` to a distinct second name or address that reaches the
 same interface for cases that change the server address.
 
+The IPv6 connection-test case uses `::1` by default and requires IPv6
+connectivity between the application and fixture. For separate network
+namespaces, set `AIMAP_IMAP_IPV6_BIND_HOST` to the runner's IPv6 interface and
+`AIMAP_IMAP_IPV6_HOST` to the bare IPv6 address the application can reach.
+
 The default runner creates a temporary CA and a server certificate for the
 fixture address. It configures only the AIMAP test process to trust the CA
 via `AIMAP_IMAP_CA_FILE`. For TLS cases against an existing deployment, set

@@ -37,7 +37,7 @@ The connections overview shows its empty-state message and lists no connections.
 
 **Use case** — [UC 100 — Leave before saving](../../1_features/uc-100-add-imap-server.md#leave-before-saving).
 
-**Fixture** — [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push).
+**Fixture** — [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push), listening on IPv6. Enter its bare IPv6 address in the connection editor.
 
 1. Open **Add connection** and enter a display name and the mailbox settings. **Save** becomes available.
 2. **Optional** — Select **Test connection**. The editor reports success. [UC 140](../../1_features/uc-140-test-imap-connection.md)
