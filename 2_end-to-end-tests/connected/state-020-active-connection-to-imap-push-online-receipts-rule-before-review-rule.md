@@ -29,3 +29,14 @@ One connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 
 1. Choose **Delete rule** on **Review invoices**. Verify the dialog identifies that title and confirm the deletion.
 2. Reopen the rule list. Only **File receipts** remains at position 1. Verify its condition, action and continue setting in [State 013 — Active connection to IMAP_PUSH (online), one text move rule](state-013-active-connection-to-imap-push-online-one-text-move-rule.md).
+
+## TC 020-05 — A move back to the inbox is part of the original arrival
+
+**Use case** — [UC 009 — Sort incoming email](../../1_features/uc-009-sort-incoming-email.md#business-rules).
+
+**Fixture** — [AI_DECIDER](../../8_tooling/e2e/fixtures/ai/spec.md#ai_decider).
+
+1. Add **Return receipts to the inbox** at position 3. Ask “Is this a receipt?” with a minimum confidence of 80% for yes. Move matches to INBOX, mark them read, and stop after a match. Verify the save confirmation.
+2. Deliver an identified unread message with subject “invoice”. Have the provider answer yes on its first receipt decision and no on any later request for this message. The invoice becomes read in the inbox.
+3. Deliver a second unread invoice. Have the provider answer no for it. Verify the second invoice appears unread in Work/Review, and then verify the first invoice is still read in the inbox and the provider received only one question about it.
+4. Delete **Return receipts to the inbox** and verify the original order and settings in [State 020](state-020-active-connection-to-imap-push-online-receipts-rule-before-review-rule.md).

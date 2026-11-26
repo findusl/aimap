@@ -1,6 +1,8 @@
+import { expect } from '@playwright/test';
 import { chainCase } from '../chain/cases';
+import { deliverForDecision, prepareMail, receiptQuestion } from '../support/ai';
 import {
-  fileAndRead, fileReceipts, readInvoices, readShopMail, receipts, review, reviewInvoices,
+  fileAiReceipts, fileAndRead, fileReceipts, readInvoices, readShopMail, receipts, review, reviewInvoices,
 } from '../support/rules';
 import {
   expectFilingPair, expectMessage, expectSortingState, savedTextExample, textDelivery, textRuleExamples,
@@ -81,6 +83,33 @@ chainCase('020-01', '020', {}, async ({ chain, step }) => {
   const id = await account.mailbox.deliver({ subject: 'invoice' });
   step(2);
   await expectMessage(account.mailbox, id, review, false);
+  await expectSortingState(account, [fileReceipts, reviewInvoices]);
+});
+
+chainCase('020-05', '020', {}, async ({ chain, ai, step }) => {
+  const account = chain.first;
+  const { mailbox, ui } = account;
+  const returnToInbox = { ...fileAiReceipts, title: 'Return receipts to the inbox', position: 3, folder: 'INBOX' };
+  step(1);
+  await ui.create(returnToInbox);
+
+  step(2);
+  const first = prepareMail(mailbox, 'invoice');
+  await ai.answer(first.id, receiptQuestion, false);
+  const decision = await ai.hold(first.id, receiptQuestion);
+  await mailbox.deliver(first);
+  await expect.poll(() => decision.pending()).toBe(true);
+  await decision.release(true);
+  await expectMessage(mailbox, first.id, 'INBOX', true);
+
+  step(3);
+  const second = await deliverForDecision(mailbox, ai, 'invoice', { [receiptQuestion]: false });
+  await expectMessage(mailbox, second, review, false);
+  expect(await ai.count(first.id, receiptQuestion)).toBe(1);
+  await expectMessage(mailbox, first.id, 'INBOX', true);
+
+  step(4);
+  await ui.delete(returnToInbox.title);
   await expectSortingState(account, [fileReceipts, reviewInvoices]);
 });
 
