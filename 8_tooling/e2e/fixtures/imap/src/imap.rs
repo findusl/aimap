@@ -1,4 +1,4 @@
-use std::{collections::BTreeSet, io, time::Duration};
+use std::{borrow::Cow, collections::BTreeSet, io, time::Duration};
 
 use chrono::Utc;
 use imap_next::{
@@ -29,7 +29,7 @@ use crate::{
 	fetch::{self, Frame, Response},
 	folder_names,
 	mailbox::{Action, Flags, Folder, Mailbox, Message, DELETED, FLAGS, MAX_MESSAGE_SIZE, SEEN},
-	search, Config, ConnectionEvent, Security, SessionGuard,
+	search, Config, ConnectionEvent, Revision, Security, SessionGuard,
 };
 
 const READ_ONLY: &str = "NO [READ-ONLY] Mailbox is read-only";
@@ -166,8 +166,12 @@ async fn send(socket: &mut Transport, response: Response) -> io::Result<()> {
 }
 
 fn capabilities(config: &Config, encrypted: bool) -> String {
-	let mut caps = "IMAP4rev1 UIDPLUS MOVE NAMESPACE UNSELECT LITERAL+ ID".to_owned();
-	if config.push {
+	let mut caps = match config.revision {
+		Revision::Rev1 => "IMAP4rev1 UIDPLUS MOVE NAMESPACE UNSELECT LITERAL+ ID",
+		Revision::Rev2 => "IMAP4rev2 LITERAL+ ID",
+	}
+	.to_owned();
+	if config.push && config.revision == Revision::Rev1 {
 		caps.push_str(" IDLE");
 	}
 	if config.security == Security::StartTls && !encrypted {
@@ -183,6 +187,7 @@ fn capabilities(config: &Config, encrypted: bool) -> String {
 
 #[derive(Default)]
 struct Session {
+	revision: Revision,
 	authenticated: bool,
 	selection: Option<Selection>,
 	idle: Option<Tag<'static>>,
@@ -252,7 +257,10 @@ pub async fn serve(
 		return stream.shutdown().await;
 	}
 	let mut protocol = Protocol::new(config.security == Security::StartTls);
-	let mut session = Session::default();
+	let mut session = Session {
+		revision: config.revision,
+		..Session::default()
+	};
 	let mut notify = changes.subscribe();
 	loop {
 		let encrypted = socket.encrypted();
@@ -415,7 +423,7 @@ pub async fn serve(
 					}
 					_ if !session.authenticated => response.text(format!("{tag} BAD Authenticate first\r\n")),
 					body => {
-						let reply = session.command(&mut guard.state.lock().unwrap().mailbox, body, &mut response);
+						let reply = session.command(&mut guard.state.lock().unwrap().mailbox, body, tag, &mut response);
 						if reply.changed {
 							changes.send_replace(());
 						}
@@ -485,8 +493,21 @@ impl Session {
 		});
 	}
 
-	fn command(&mut self, mailbox: &mut Mailbox, body: CommandBody<'static>, response: &mut Response) -> Completion {
+	fn deselect(&mut self, response: &mut Response) {
+		if self.selection.take().is_some() && self.revision == Revision::Rev2 {
+			response.text("* OK [CLOSED] Previous mailbox closed\r\n");
+		}
+	}
+
+	fn command(
+		&mut self,
+		mailbox: &mut Mailbox,
+		body: CommandBody<'static>,
+		tag: &str,
+		response: &mut Response,
+	) -> Completion {
 		use CommandBody::*;
+		let revision = self.revision;
 		// Sequence-number FETCH, STORE and SEARCH cannot carry expunges because
 		// the sequence numbers they use must stay stable until they complete.
 		if !matches!(
@@ -508,6 +529,10 @@ impl Session {
 				response.text("* NAMESPACE ((\"\" \"/\")) NIL NIL\r\n");
 				return Completion::status("OK NAMESPACE completed");
 			}
+			Enable { .. } if revision == Revision::Rev2 && self.selection.is_none() => {
+				response.text("* ENABLED\r\n");
+				return Completion::status("OK ENABLE completed");
+			}
 			List {
 				ref reference,
 				ref mailbox_wildcard,
@@ -521,29 +546,31 @@ impl Session {
 					reference,
 					mailbox_wildcard,
 					matches!(body, Lsub { .. }),
+					revision,
 					response,
 				);
 				return Completion::status("OK Folder list completed");
 			}
 			Select { mailbox: ref name } | Examine { mailbox: ref name } => {
-				let Some(name) = folder_name(name) else {
-					self.selection = None;
+				self.deselect(response);
+				let Some(name) = folder_name(name, revision) else {
 					return Completion::status("NO Invalid mailbox name");
 				};
 				let Some(folder) = mailbox.folders.get(&name).filter(|folder| folder.selectable) else {
-					self.selection = None;
 					return Completion::status("NO Mailbox does not exist");
 				};
 				let uid_validity = mailbox.uid_validity(&name);
 				let read_only = matches!(body, Examine { .. });
-				self.selection = Some(Selection::new(name, read_only, folder));
-				response.text(format!(
-					"* FLAGS {FLAGS}\r\n* {} EXISTS\r\n* 0 RECENT\r\n",
-					folder.messages.len()
-				));
-				if let Some(index) = folder.messages.iter().position(|message| !message.flags.contains(SEEN)) {
-					response.text(format!("* OK [UNSEEN {}] First unseen message\r\n", index + 1));
+				response.text(format!("* FLAGS {FLAGS}\r\n* {} EXISTS\r\n", folder.messages.len()));
+				if revision == Revision::Rev2 {
+					response.text(format!("* LIST () \"/\" {}\r\n", fetch::quoted(&name)));
+				} else {
+					response.text("* 0 RECENT\r\n");
+					if let Some(index) = folder.messages.iter().position(|message| !message.flags.contains(SEEN)) {
+						response.text(format!("* OK [UNSEEN {}] First unseen message\r\n", index + 1));
+					}
 				}
+				self.selection = Some(Selection::new(name, read_only, folder));
 				response.text(format!(
 					"* OK [UIDVALIDITY {uid_validity}] UIDs valid\r\n* OK [UIDNEXT {}] Next UID\r\n",
 					folder.next_uid
@@ -561,13 +588,13 @@ impl Session {
 				mailbox: name,
 				item_names,
 			} => {
-				let Some(name) = folder_name(&name) else {
+				let Some(name) = folder_name(&name, revision) else {
 					return Completion::status("NO Invalid mailbox name");
 				};
-				return folder_status(mailbox, &name, &item_names, response);
+				return folder_status(mailbox, &name, &item_names, revision, response);
 			}
 			Create { mailbox: name } => {
-				let Some(name) = folder_name(&name) else {
+				let Some(name) = folder_name(&name, revision) else {
 					return Completion::status("NO Invalid mailbox name");
 				};
 				let name = name.trim_end_matches('/');
@@ -578,7 +605,7 @@ impl Session {
 				return Completion::new("OK CREATE completed", true);
 			}
 			Subscribe { mailbox: ref name } | Unsubscribe { mailbox: ref name } => {
-				let Some(name) = folder_name(name) else {
+				let Some(name) = folder_name(name, revision) else {
 					return Completion::status("NO Invalid mailbox name");
 				};
 				if matches!(body, Subscribe { .. }) {
@@ -594,7 +621,7 @@ impl Session {
 				date,
 				message,
 			} => {
-				let Some(folder) = folder_name(&name) else {
+				let Some(folder) = folder_name(&name, revision) else {
 					return Completion::status("NO Invalid mailbox name");
 				};
 				let raw = match message {
@@ -631,7 +658,7 @@ impl Session {
 		let folder = &mailbox.folders[&selection.folder];
 		match body {
 			Unselect => {
-				self.selection = None;
+				self.deselect(response);
 				Completion::status("OK UNSELECT completed")
 			}
 			Close => {
@@ -640,7 +667,7 @@ impl Session {
 				} else {
 					false
 				};
-				self.selection = None;
+				self.deselect(response);
 				Completion::new("OK CLOSE completed", changed)
 			}
 			Check => Completion::status("OK CHECK completed"),
@@ -676,9 +703,21 @@ impl Session {
 						}
 					})
 					.collect();
-				response.text("* SEARCH");
-				if !matches.is_empty() {
-					response.text(format!(" {}", matches.join(" ")));
+				if revision == Revision::Rev2 {
+					let uid = if uid { " UID" } else { "" };
+					response.text(format!(
+						"* ESEARCH (TAG {}){uid} COUNT {}",
+						fetch::quoted(tag),
+						matches.len()
+					));
+					if !matches.is_empty() {
+						response.text(format!(" ALL {}", matches.join(",")));
+					}
+				} else {
+					response.text("* SEARCH");
+					if !matches.is_empty() {
+						response.text(format!(" {}", matches.join(" ")));
+					}
 				}
 				response.text("\r\n");
 				Completion::status("OK SEARCH completed")
@@ -756,7 +795,7 @@ impl Session {
 				if is_move && selection.read_only {
 					return Completion::status(READ_ONLY);
 				}
-				let Some(target) = folder_name(target) else {
+				let Some(target) = folder_name(target, revision) else {
 					return Completion::status("NO Invalid mailbox name");
 				};
 				copy(mailbox, selection, sequence_set, uid, &target, is_move, response)
@@ -886,8 +925,19 @@ fn expunge(mailbox: &mut Mailbox, selection: &Selection, set: Option<&SequenceSe
 	count != folder.messages.len()
 }
 
-fn folder_name(name: &MailboxName<'_>) -> Option<String> {
-	folder_names::decode(std::str::from_utf8(wire_name(name)).ok()?)
+fn folder_name(name: &MailboxName<'_>, revision: Revision) -> Option<String> {
+	let wire = std::str::from_utf8(wire_name(name)).ok()?;
+	match revision {
+		Revision::Rev1 => folder_names::decode(wire),
+		Revision::Rev2 => Some(wire.to_owned()),
+	}
+}
+
+fn encode_folder(path: &str, revision: Revision) -> Cow<'_, str> {
+	match revision {
+		Revision::Rev1 => Cow::Owned(folder_names::encode(path)),
+		Revision::Rev2 => Cow::Borrowed(path),
+	}
 }
 
 fn wire_name<'a>(name: &'a MailboxName<'_>) -> &'a [u8] {
@@ -902,6 +952,7 @@ fn list(
 	reference: &MailboxName<'_>,
 	wildcard: &ListMailbox<'_>,
 	subscribed: bool,
+	revision: Revision,
 	response: &mut Response,
 ) {
 	let reply = if subscribed { "LSUB" } else { "LIST" };
@@ -922,7 +973,7 @@ fn list(
 		mailbox.folders.keys().collect()
 	};
 	for path in names {
-		let wire = folder_names::encode(path);
+		let wire = encode_folder(path, revision);
 		if list_matches(pattern.as_bytes(), wire.as_bytes()) {
 			let attributes = if mailbox.folders.get(path).is_some_and(|folder| folder.selectable) {
 				""
@@ -955,10 +1006,19 @@ fn list_matches(pattern: &[u8], path: &[u8]) -> bool {
 	matches[path.len()]
 }
 
-fn folder_status(mailbox: &Mailbox, name: &str, items: &[StatusDataItemName], response: &mut Response) -> Completion {
+fn folder_status(
+	mailbox: &Mailbox,
+	name: &str,
+	items: &[StatusDataItemName],
+	revision: Revision,
+	response: &mut Response,
+) -> Completion {
 	let Some(folder) = mailbox.folders.get(name).filter(|folder| folder.selectable) else {
 		return Completion::status("NO Mailbox does not exist");
 	};
+	if revision == Revision::Rev2 && items.contains(&StatusDataItemName::Recent) {
+		return Completion::status("BAD RECENT is unavailable in IMAP4rev2");
+	}
 	let items: Vec<_> = items
 		.iter()
 		.map(|item| match item {
@@ -995,7 +1055,7 @@ fn folder_status(mailbox: &Mailbox, name: &str, items: &[StatusDataItemName], re
 		.collect();
 	response.text(format!(
 		"* STATUS {} ({})\r\n",
-		fetch::quoted(&folder_names::encode(name)),
+		fetch::quoted(&encode_folder(name, revision)),
 		items.join(" ")
 	));
 	Completion::status("OK STATUS completed")

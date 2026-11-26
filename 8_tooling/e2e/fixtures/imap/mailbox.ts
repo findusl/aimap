@@ -12,6 +12,7 @@ export function imapFixtureHost() {
 
 export interface MailboxOptions {
   folders?: string[];
+  revision?: 'IMAP4rev1' | 'IMAP4rev2';
   online?: boolean;
   serverAddress?: string;
   refuseGreeting?: boolean;
@@ -95,6 +96,7 @@ export class ImapMailbox {
         saslPlainOnly: options.saslPlainOnly,
         push: kind === 'IMAP_PUSH',
         folders: options.folders ?? [],
+        revision: options.revision,
         uidValidity: options.uidValidity,
         folderUidValidity: options.folderUidValidity,
         security, username, password,

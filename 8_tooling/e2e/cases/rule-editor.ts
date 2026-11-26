@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { chainCase } from '../chain/cases';
+import { fillConnectionEditor } from '../support/connection-editor';
 import {
   correctedRegex, correctedRegexRule, expectFilingPair, expectMessage, expectSavedRules,
   invoiceTextRule, savedTextExample, textRuleExamples, workAddressRule,
@@ -68,35 +69,47 @@ activeCase('002-11', '015', {}, async ({ chain, step }) => {
   await ui.expectDetails(fileAndRead);
 });
 
-activeCase('002-20', '002', {}, async ({ chain, step }) => {
-  const { mailbox, ui } = chain.first;
-  const folder = 'Work/R&D/台北';
-  const other = 'Home/R&D/台北';
-  const rule = { ...fileAndRead, folder };
-  await mailbox.addFolder(folder);
-  await mailbox.addFolder(other);
+for (const [variant, revision, suffix, query] of [
+  ['IMAP4rev1 / Unicode', 'IMAP4rev1', '台北', '台北'],
+  ['IMAP4rev1 / literal ampersand', 'IMAP4rev1', 'R&D', 'R&D'],
+  ['IMAP4rev2', 'IMAP4rev2', 'R&-D/台北', '台北'],
+] as const) {
+  activeCase('002-20', '002', { variant, produces: { tls: true } }, async ({ chain, scenario, page, step }) => {
+    const { name, ui } = chain.first;
+    const folder = `Work/${suffix}`;
+    const other = `Home/${suffix}`;
+    const rule = { ...fileAndRead, folder };
+    const mailbox = await scenario.mailbox('IMAP_PUSH', { revision, security: 'STARTTLS', folders: [folder, other] });
 
-  step(1);
-  await ui.begin({ ...rule, folder: undefined });
-  await ui.move.check();
-  await ui.folder.fill('台北');
-  const destination = ui.editor.getByRole('option', { name: folder, exact: true });
-  await expect(destination).toBeVisible();
-  await expect(ui.editor.getByRole('option', { name: other, exact: true })).toBeVisible();
-  await destination.click();
+    step(1);
+    await scenario.overview();
+    await scenario.edit(name);
+    await fillConnectionEditor(page, { displayName: name, ...mailbox.settings });
+    const edited = await scenario.save(mailbox, name, true);
+    await scenario.expectState(edited, 'Connected');
 
-  step(2);
-  await ui.save('add');
-  await ui.expectDetails(rule);
+    step(2);
+    await ui.begin({ ...rule, folder: undefined });
+    await ui.move.check();
+    await ui.folder.fill(query);
+    const destination = ui.editor.getByRole('option', { name: folder, exact: true });
+    await expect(destination).toBeVisible();
+    await expect(ui.editor.getByRole('option', { name: other, exact: true })).toBeVisible();
+    await destination.click();
 
-  step(3);
-  const invoice = await mailbox.deliver({ subject: 'invoice' });
-  await expectMessage(mailbox, invoice, folder, true);
+    step(3);
+    await ui.save('add');
+    await ui.expectDetails(rule);
 
-  step(4);
-  await ui.delete(rule.title);
-  await ui.expectOrder();
-});
+    step(4);
+    const invoice = await mailbox.deliver({ subject: 'invoice' });
+    await expectMessage(mailbox, invoice, folder, true);
+
+    step(5);
+    await ui.delete(rule.title);
+    await ui.expectOrder();
+  });
+}
 
 async function invalid(ui: RuleUI, field: string) {
   const alert = ui.editor.getByRole('alert', { name: `${field} error`, exact: true });

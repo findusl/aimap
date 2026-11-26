@@ -101,6 +101,50 @@ class ImapWireTest(unittest.TestCase):
         self.addCleanup(fixture.close)
         return fixture, certificate
 
+    def test_rev2_selects_and_moves_to_utf8_folder_without_enable(self):
+        folder = 'Work/R&-D/台北'
+        name_bytes = folder.encode()
+        wire = f'"{folder}"'.encode()
+        listed = f'* LIST () "/" {{{len(name_bytes)}}}\r\n'.encode() + name_bytes + b'\r\n'
+        fixture, certificate = self.starttls_fixture(revision='IMAP4rev2', folders=[folder])
+        invoice = 'rev2-folder@example.test'
+        fixture.request('deliver', messages=[{'id': invoice, 'subject': 'Invoice'}])
+
+        def command(peer, stream, tag, request):
+            peer.sendall(tag + b' ' + request + b'\r\n')
+            responses = []
+            while True:
+                line = stream.readline()
+                self.assertTrue(line, f'IMAP peer closed during {tag!r}')
+                if line.startswith(tag + b' '):
+                    self.assertTrue(line.startswith(tag + b' OK '), line)
+                    return responses
+                responses.append(line)
+
+        context = ssl.create_default_context(cafile=str(certificate))
+        with socket.create_connection(('127.0.0.1', fixture.port), timeout=5) as plain:
+            with plain.makefile('rb') as stream:
+                self.assertTrue(stream.readline().startswith(b'* OK '))
+                command(plain, stream, b'a1', b'STARTTLS')
+            with context.wrap_socket(plain, server_hostname='127.0.0.1') as peer, peer.makefile('rb') as stream:
+                capabilities, = command(peer, stream, b'a2', b'CAPABILITY')
+                self.assertIn(b'IMAP4rev2', capabilities.split())
+                self.assertNotIn(b'IMAP4rev1', capabilities.split())
+                self.assertNotIn(b'MOVE', capabilities.split())
+                command(peer, stream, b'a3', f'LOGIN {USERNAME} {PASSWORD}'.encode())
+                self.assertIn(listed, b''.join(command(peer, stream, b'a4', b'LIST "" *')))
+                inbox = command(peer, stream, b'a5', b'SELECT INBOX')
+                self.assertIn(b'* 1 EXISTS\r\n', inbox)
+                self.assertFalse(any(b' RECENT\r\n' in line for line in inbox))
+                command(peer, stream, b'a6', b'UID MOVE 1 ' + wire)
+                self.assertIn(b'* 0 EXISTS\r\n', command(peer, stream, b'a7', b'SELECT INBOX'))
+                destination = command(peer, stream, b'a8', b'SELECT ' + wire)
+                self.assertIn(listed, b''.join(destination))
+                self.assertIn(b'* 1 EXISTS\r\n', destination)
+                self.assertTrue(any(line.startswith(b'* OK [CLOSED]') for line in destination))
+        locations = fixture.request('inspect', ids=[invoice])
+        self.assertEqual([copy['folder'] for copy in locations[invoice]], [folder])
+
     def test_refusal_sends_bye_and_closes_before_starttls(self):
         fixture, _ = self.starttls_fixture(refuseGreeting=True)
         with socket.create_connection(('127.0.0.1', fixture.port), timeout=5) as peer:
