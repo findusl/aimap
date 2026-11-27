@@ -12,6 +12,8 @@ The single-operator deployment relies on local operating-system file permissions
 
 Resolve an ordinary IMAP command's success or failure from the completion with its own tag. A tagged status for a different command leaves the current command pending. [IMAP command tags](https://www.rfc-editor.org/rfc/rfc9051.html#section-2.2.2)
 
+For a synchronizing literal, wait for the server's continuation before sending its octets. A tagged `BAD` for the pending command ends it as a failure while the literal is still unsent. [IMAP literal exchange](https://www.rfc-editor.org/rfc/rfc9051.html#section-4.3)
+
 ## Filtering rules
 
 Use Rust’s default `Regex::new` configuration to check draft patterns, validate saves and compile saved text conditions for matching. This dialect supports inline flags and rejects look-around and backreferences. [Rust `regex` syntax](https://docs.rs/regex/1/regex/#syntax)
