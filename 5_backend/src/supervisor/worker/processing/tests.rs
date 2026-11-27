@@ -1,0 +1,149 @@
+//! Verifies BT 033 and BT 035 in 2_backend-tests/.
+
+use std::path::Path;
+
+use tokio::sync::watch;
+
+use crate::{
+	imap::{InboxSnapshot, Security},
+	model::{ConnectionSettings, MailboxSettings, State},
+	rules::{ReplayCapture, RuleSave},
+	store::{ConnectionStore, SubmittedRuleSave},
+};
+
+use super::{Halt, Watcher, oneshot};
+
+const ACCOUNT: &str = "replay-account";
+
+fn settings(port: u16) -> ConnectionSettings {
+	ConnectionSettings {
+		display_name: "Invoices".to_owned(),
+		mailbox: MailboxSettings {
+			server_address: "localhost".to_owned(),
+			port,
+			security: Security::Unencrypted,
+			credentials: None,
+		},
+	}
+}
+
+fn inbox() -> InboxSnapshot {
+	InboxSnapshot {
+		uid_validity: 83,
+		uids: vec![9],
+	}
+}
+
+fn rule_save() -> RuleSave {
+	RuleSave {
+		target_rule_id: None,
+		apply_to_existing_inbox_mail: true,
+		rule: serde_json::from_value(serde_json::json!({
+			"title": "Read invoices", "position": 1, "continueAfterMatch": false, "match": "all",
+			"conditions": [{"kind": "text", "field": "subject", "comparison": "contains", "value": "Invoice"}],
+			"actions": {"markAsRead": true}
+		}))
+		.unwrap(),
+	}
+}
+
+async fn connected_store() -> (ConnectionStore, MailboxSettings) {
+	let store = ConnectionStore::open(Path::new(":memory:")).unwrap();
+	let connection = store.insert(ACCOUNT.to_owned(), settings(143)).await.unwrap();
+	store.set_state(ACCOUNT, State::Connected, None).await.unwrap();
+	store.record_processed(ACCOUNT, inbox()).await.unwrap();
+	(store, connection.mailbox)
+}
+
+#[expect(
+	clippy::too_many_lines,
+	reason = "Create the pending replay using the normal store operations"
+)]
+async fn replay_watcher() -> Watcher {
+	let (store, mailbox) = connected_store().await;
+	let id = ACCOUNT.to_owned();
+	let revision = store.replay_basis(&id).await.unwrap().mailbox_revision;
+	assert!(matches!(
+		store
+			.submit_rule_save(
+				id.clone(),
+				rule_save(),
+				ReplayCapture::Captured(revision, Some(inbox()))
+			)
+			.await,
+		Ok(SubmittedRuleSave::Saved(_))
+	));
+	let (ready, _) = watch::channel(super::super::Readiness::Pending);
+	Watcher {
+		store,
+		id,
+		ready,
+		mailbox,
+	}
+}
+
+#[tokio::test]
+#[expect(
+	clippy::too_many_lines,
+	reason = "Exercise both Stop signals and then claim the same durable replay"
+)]
+async fn replay_claim_respects_pending_stop_or_a_closed_channel() {
+	let watcher = replay_watcher().await;
+	let replay = watcher.store.next_rule_replay(&watcher.id).await.unwrap().unwrap();
+	for signal in [true, false] {
+		let (stop, mut stopped) = oneshot::channel();
+		if signal {
+			stop.send(()).unwrap();
+		} else {
+			drop(stop);
+		}
+		assert!(matches!(
+			watcher.claim_replay_actions(&replay, &mut stopped).await,
+			Err(Halt::Cancelled)
+		));
+		let pending = watcher.store.next_rule_replay(&watcher.id).await.unwrap().unwrap();
+		assert_eq!(pending.location, replay.location);
+	}
+	let (_stop, mut stopped) = oneshot::channel();
+	assert!(matches!(
+		watcher.claim_replay_actions(&replay, &mut stopped).await,
+		Ok(true)
+	));
+	assert!(watcher.store.next_rule_replay(&watcher.id).await.unwrap().is_none());
+}
+
+#[tokio::test]
+#[expect(
+	clippy::too_many_lines,
+	reason = "Compare old and fresh captures of otherwise identical inbox IDs"
+)]
+async fn a_replaced_mailbox_cannot_inherit_an_older_capture_with_the_same_uid() {
+	let (store, _) = connected_store().await;
+	let old = store.replay_basis(ACCOUNT).await.unwrap().mailbox_revision;
+	store.update(ACCOUNT.to_owned(), settings(1143), true).await.unwrap();
+	store.set_state(ACCOUNT, State::Connected, None).await.unwrap();
+	store.record_processed(ACCOUNT, inbox()).await.unwrap();
+	let current = store.replay_basis(ACCOUNT).await.unwrap().mailbox_revision;
+
+	store
+		.submit_rule_save(
+			ACCOUNT.to_owned(),
+			rule_save(),
+			ReplayCapture::Captured(old, Some(inbox())),
+		)
+		.await
+		.ok();
+	assert!(store.list_rules(ACCOUNT).await.unwrap().is_empty());
+	assert!(store.next_rule_replay(ACCOUNT).await.unwrap().is_none());
+
+	let result = store
+		.submit_rule_save(
+			ACCOUNT.to_owned(),
+			rule_save(),
+			ReplayCapture::Captured(current, Some(inbox())),
+		)
+		.await;
+	assert!(matches!(result, Ok(SubmittedRuleSave::Saved(_))));
+	let candidate = store.next_rule_replay(ACCOUNT).await.unwrap().unwrap();
+	assert_eq!((candidate.location.uid_validity, candidate.location.uid), (83, 9));
+}

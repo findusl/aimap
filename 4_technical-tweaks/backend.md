@@ -43,3 +43,11 @@ The [rustfmt configuration](../.rustfmt.toml) and [Cargo lint defaults](../.carg
 ## IMAP SASL PLAIN fields
 
 When using SASL PLAIN, encode the username and password as UTF-8 fields delimited by NUL. Reject either field containing NUL before transmitting the credentials and report login failure. [RFC 4616 section 2](https://www.rfc-editor.org/rfc/rfc4616.html#section-2)
+
+## Starting saved-rule actions after cancellation
+
+Check for a pending Stop immediately before claiming an evaluated replay for its mailbox actions. If Stop is pending, leave the replay available for the next start. Treat a closed cancellation channel as a stop signal at this boundary. [UC 150 — Stop](../1_features/uc-150-start-or-stop-imap-connection.md#business-rules) · [UC 200 — Apply to existing inbox mail on save](../1_features/uc-200-create-filtering-rule.md#apply-to-existing-inbox-mail-on-save)
+
+## Mailbox identity of an opted-in rule capture
+
+Before saving a rule run against existing inbox mail, verify that the captured set came from the current mailbox target. A previous target's capture cannot create a job after the target has changed, even when both mailboxes report the same UID and UIDVALIDITY. [UC 200 — Apply to existing inbox mail on save](../1_features/uc-200-create-filtering-rule.md#apply-to-existing-inbox-mail-on-save)

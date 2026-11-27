@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 use std::{
 	collections::VecDeque,
 	future::{Future, pending},
@@ -248,14 +251,7 @@ impl Watcher {
 		actions: &[&Actions],
 		stopped: &mut oneshot::Receiver<()>,
 	) -> Result<(), Halt> {
-		check_stopped(stopped)?;
-		// Once claimed, finish the plan on a clean stop. After a crash its effects may be ambiguous.
-		let claimed = Halt::storage(
-			self.store
-				.retire_rule_replay(&self.id, replay, Outcome::Processed)
-				.await,
-		)?;
-		if !claimed {
+		if !self.claim_replay_actions(replay, stopped).await? {
 			return Ok(());
 		}
 		let operation = apply_actions(mailbox, &replay.location, actions, |_| {});
@@ -272,6 +268,20 @@ impl Watcher {
 			return sorted.interruption.map_or(Ok(()), Err);
 		}
 		interruption.map_or(Ok(()), Err)
+	}
+
+	async fn claim_replay_actions(
+		&self,
+		replay: &RuleReplay,
+		stopped: &mut oneshot::Receiver<()>,
+	) -> Result<bool, Halt> {
+		check_stopped(stopped)?;
+		// Once claimed, finish the plan on a clean stop. After a crash its effects may be ambiguous.
+		Halt::storage(
+			self.store
+				.retire_rule_replay(&self.id, replay, Outcome::Processed)
+				.await,
+		)
 	}
 
 	async fn command_session<'a>(
