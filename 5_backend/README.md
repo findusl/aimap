@@ -14,6 +14,8 @@ Run one AIMAP process per database. Protect the database directory and backups w
 
 ## Backend tests
 
+The notification test [BT 040](../2_backend-tests/bt-040-idle-waits-for-new-mail.md) uses a scripted IMAP peer. The Python test [BT 041](../2_backend-tests/bt-041-ai-readable-body.md) verifies readable email evidence at the external decision provider.
+
 Run these commands from the repository root. The Rust tests cover retry scheduling with a virtual clock, IMAP4rev2 folder discovery, native IMAP move support, IMAP command completion tags, and synchronizing literal rejection. [BT 002](../2_backend-tests/bt-002-automatic-imap-reconnect-backoff.md) · [BT 004](../2_backend-tests/bt-004-imap-rev2-quoted-folder-paths.md) · [BT 005](../2_backend-tests/bt-005-imap-move-capability.md) · [BT 007](../2_backend-tests/bt-007-imap-command-completion-tag.md) · [BT 008](../2_backend-tests/bt-008-imap-synchronizing-literal-rejection.md)
 
 ```sh

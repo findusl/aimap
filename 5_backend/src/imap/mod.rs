@@ -1,4 +1,6 @@
 mod folders;
+#[cfg(test)]
+mod idle_notification_tests;
 mod mailbox;
 mod protocol;
 mod tls;
