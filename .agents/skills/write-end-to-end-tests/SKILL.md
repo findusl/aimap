@@ -17,7 +17,7 @@ Choose the [folder](../../../2_end-to-end-tests/AGENTS.md) from the starting con
 
 Link to the fixture’s stable ID in its tooling specification from the state if all its cases share it, or from the individual case that needs it. Refer to fixture defaults for ordinary inputs. When a case tests a value, name its source or supply a concrete input and check the result against it. Give case-specific conditions such as mail already waiting in the inbox. Omit the fixture entry when none is needed. The same fixture can be online or offline.
 
-## Write each transition
+## Write a test case
 
 Give each case its own Markdown section with a short heading. Name the observable outcome when the action alone leaves the purpose unclear. Include the trigger when it distinguishes the case. Leave fixture details, quantities, and rationale in the body unless they are the point of the test. In `TC SSS-CC`, `SSS` is the starting state and `CC` starts at `01` within that state. Preserve assigned state and case IDs when renaming or reordering.
 
@@ -31,13 +31,13 @@ For a timed assertion, link to the owning use case’s timing requirement. For a
 
 What plausible bug would still let this test pass?
 
-## Recognize intermediate states
+## Decide when to add an intermediate state
 
 Create a checkpoint only for observable AIMAP behavior that several cases can build on or that different paths should reach. The observation can come from an external service. In [State 024](../../../2_end-to-end-tests/connected/state-024-active-connection-to-imap-push-online-ai-decision-pending.md), the AI fixture has received AIMAP’s question about the message. Merely configuring the fixture to hold its reply is setup.
 
 Fixture-only setup never warrants its own checkpoint, even when several cases use it. Put a one-off arrangement in the case at the point it happens. For example, [TC 037-01](../../../2_end-to-end-tests/connected/state-037-active-connection-to-imap-push-online-invoice-marked-read-by-rule.md#tc-037-01--resume-sorting-and-mark-only-the-new-invoice-as-read) arranges two unread invoices while AIMAP is stopped, then verifies which one AIMAP marks read on resume. When cases share an arrangement, give it a descriptive name in the relevant [IMAP](../../../8_tooling/e2e/fixtures/imap/spec.md) or [AI](../../../8_tooling/e2e/fixtures/ai/spec.md) fixture catalog and link it from each case. Keep any prerequisite AIMAP history in the starting state or in the steps that establish it.
 
-## Express variants
+## Describe optional steps and input variants
 
 - Mark an **Optional** action where it occurs in the numbered steps and give its expected feedback there. Run the case from the same starting state once with the action and once without it. Both runs continue with the next step and verify the destination.
 - List **Input variants** under one case when they share the steps, expected outcome, and destination. Run each listed input from the starting state. Both kinds of variant share their parent case ID.
