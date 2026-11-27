@@ -28,4 +28,6 @@ Group candidates by shared behavior and the observation that would distinguish i
 
 Give each investigated ID one primary disposition and a link to the evidence. Record whether the evidence is an exact replay or a source-based inference. Distinguish tests present at the freeze from tests added during triage, including ones reused for a sibling mutant.
 
+After source changes, compare IDs across inventories, retain verdicts with their original revisions, and verify new IDs independently.
+
 Report the frozen revision, seed, registry size, wall time, and all native statuses. Keep `no_coverage`, `compile_error`, `timeout`, `runtime_error`, and `flaky` distinct from `survived`. Setup-only code can have zero target coverage even when startup would visibly fail. Finish when all inventory IDs are reconciled, pending or inconclusive work is identified, and any changed tests pass together on the clean application. Report exact replay improvements separately from the frozen totals.
