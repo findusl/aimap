@@ -163,3 +163,7 @@ A missing binary, a failed control, a prerequisite failure, or an unconfirmed
 assertion yields `inconclusive`. The trace directories contain the executable
 hash, activation record when applicable, and browser result. Scale outcomes
 remain in the sidecar, independent of the native ordinary totals.
+
+## Campaign reports
+
+- [November 26–27, 2026 backend mutation campaign](reports/2026-11-26-campaign.md) and its [826-candidate index](reports/2026-11-26-candidates.tsv).

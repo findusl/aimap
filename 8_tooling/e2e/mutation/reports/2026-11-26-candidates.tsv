@@ -1,0 +1,827 @@
+id	native_status	evidence_group	follow_up	check_or_reason
+00a9832de1cffd37	killed	native	native-only	TC 001-04/with Test connection
+00e814654cb28251	killed	native	native-only	TC 008-04/default
+00f9a1d6a99fc6f9	no_coverage	prior-compile	rebuild-rejected	Exact frozen replacement rejected by compiler
+0153a3715cded360	compile_error	native	native-only	Compiler rejection in frozen native run
+01c7a1450e00e7e3	killed	native	native-only	TC 002-14/default
+01e1e5d6b2fc2d76	killed	native	native-only	TC 001-02/without Test connection
+01fafb9301fca355	killed	native	native-only	TC 001-11/Implicit TLS
+0264e18148989ef2	survived	http	http-assertion	BT 014
+02bd0143d23525f7	killed	native	native-only	TC 042-01/default
+02dfffb57cac2a1d	killed	native	native-only	TC 008-04/default
+030b4955cac2a921	killed	native	native-only	TC 008-04/default
+038b303d7f88439a	killed	native	native-only	TC 007-01/default
+03e53643aa00d438	no_coverage	http	http-assertion	BT 012
+0406bb8c5d25e54f	no_coverage	diagnostic	backend-assertion	BT 030 → BT 003
+044b0fbbacbd0c51	no_coverage	now	browser-assertion	TC 002-20 IMAP4rev1 Unicode
+047ed70c998c285a	timeout	nonverdict	browser-assertion	TC 002-11
+04c2c07cf5ea806d	compile_error	native	native-only	Compiler rejection in frozen native run
+04c5d568fe535b1c	compile_error	native	native-only	Compiler rejection in frozen native run
+05218f292969e55d	compile_error	native	native-only	Compiler rejection in frozen native run
+057299aacb599c81	compile_error	native	native-only	Compiler rejection in frozen native run
+0594a5b6a3f64345	compile_error	native	native-only	Compiler rejection in frozen native run
+05979649f4440f19	timeout	nonverdict	browser-assertion	TC 002-11
+0636e8e0a9a77ff5	killed	native	native-only	TC 013-02/default
+06699633c0048b0d	compile_error	native	native-only	Compiler rejection in frozen native run
+068241ae1f9f8a20	killed	native	native-only	TC 042-01/default
+069b5908572b2ee1	killed	native	native-only	TC 001-02/without Test connection
+07236d3d4d67773a	survived	technical	backend-assertion	BT 031
+075f6f9882ac923d	no_coverage	now	browser-assertion	TC 002-20 IMAP4rev1 Unicode
+0815776fe9acb0e9	killed	native	native-only	TC 001-12/STARTTLS
+08605fb4f462b042	no_coverage	wire	backend-assertion	BT 025
+08b6dc038c134705	killed	native	native-only	TC 001-02/with Test connection
+0931eb477233625f	killed	native	native-only	TC 018-01/default
+0a407dbd8c4cc156	timeout	nonverdict	browser-assertion	TC 002-11
+0a44fa42638e73bb	no_coverage	wire	backend-assertion	BT 025
+0af1d9aa9a4b5229	compile_error	native	native-only	Compiler rejection in frozen native run
+0b51d83063da1ff8	compile_error	native	native-only	Compiler rejection in frozen native run
+0ba4e96f8ff44320	survived	prior-browser	browser-assertion	TC 018-03
+0bb91d91a45f4fc3	survived	prior-backend	backend-assertion	BT 004 / BT 005
+0bdd479b58c9c7cf	timeout	nonverdict	browser-assertion	TC 002-11
+0c04ac23fc666c2f	killed	native	native-only	TC 001-01/without Test connection
+0c16a5d48cf2dfc2	killed	native	native-only	TC 002-14/default
+0cda2bc2c35d9495	killed	native	native-only	TC 001-12/STARTTLS
+0d5fa0a5fa907e20	killed	native	native-only	TC 001-04/with Test connection
+0d89a7164fb4c0d2	killed	native	native-only	TC 002-10/default
+0dbe9a3d1a290a94	survived	http	http-assertion	BT 011
+0dd16d4e53957c18	killed	native	native-only	TC 008-04/default
+0de538a548787b2f	no_coverage	now	browser-assertion	TC 001-11
+0e048f9be332852d	no_coverage	now	browser-assertion	TC 002-20 IMAP4rev1 Unicode
+0e1353269bc149d1	killed	native	native-only	TC 002-18/Minimum confidence (%)
+0e724d9c575c489a	killed	native	native-only	TC 004-03/default
+0e83f67a668113cc	killed	native	native-only	TC 008-04/default
+0ebff45775505860	compile_error	native	native-only	Compiler rejection in frozen native run
+109f77a05a381e05	killed	native	native-only	TC 002-10/default
+10c444901d1ec2e5	killed	native	native-only	TC 008-04/default
+10ce40eb47ce0889	no_coverage	wire	backend-assertion	BT 027
+10d2421eed7ff58c	killed	native	native-only	TC 001-02/without Test connection
+112f89825996b62b	compile_error	native	native-only	Compiler rejection in frozen native run
+1138515720a53f01	killed	native	native-only	TC 029-01/cannot-answer
+117640b93d61067b	compile_error	native	native-only	Compiler rejection in frozen native run
+11a5ce14c1db7bb1	no_coverage	now	browser-assertion	TC 002-20 IMAP4rev1 Unicode
+11d182b94cc6d9c2	killed	native	native-only	TC 001-02/without Test connection
+12cdbb339ce8a6da	killed	native	native-only	TC 001-02/without Test connection
+1338a8ca1f214377	killed	native	native-only	TC 007-01/default
+13bc71aff795cb5a	killed	native	native-only	TC 002-14/default
+15476fd722e9ec20	killed	native	native-only	TC 001-02/without Test connection
+15c9b5dd1d7fdaa0	compile_error	native	native-only	Compiler rejection in frozen native run
+15e9c488117f5437	killed	native	native-only	TC 008-02/default
+16288f25731bde5f	compile_error	native	native-only	Compiler rejection in frozen native run
+165b46457e725a7f	survived	wire	backend-assertion	BT 028
+1689413d310c5a83	killed	native	native-only	TC 042-01/default
+176197fce801d337	survived	prior-browser	browser-assertion	TC 015-01
+1821c8602e0876d8	killed	native	native-only	TC 008-03/default
+183e0184a18abe5e	compile_error	native	native-only	Compiler rejection in frozen native run
+1874f4e73b61f3bb	compile_error	native	native-only	Compiler rejection in frozen native run
+18bc77adfeaae4bb	compile_error	native	native-only	Compiler rejection in frozen native run
+18e4f30e531d72c1	killed	native	native-only	TC 001-02/without Test connection
+19124a38506e0520	killed	native	native-only	TC 003-03/keep stored password
+1929f253e4ab860d	killed	native	native-only	TC 042-01/default
+1986e8c97786e5d4	killed	native	native-only	TC 001-01/without Test connection
+19d88c1664a28875	killed	native	native-only	TC 002-10/default
+19f4c5b7e0578c86	killed	native	native-only	TC 008-02/default
+19f56d2a9decf892	killed	native	native-only	TC 002-14/default
+1abe1bca0ce23a65	no_coverage	prior-startup	startup-detection	Matched launch or initial State 001 check
+1aff3fe68d85da52	killed	native	native-only	TC 042-01/default
+1b60065706097f8a	compile_error	native	native-only	Compiler rejection in frozen native run
+1b9582b2992a988c	survived	prior-browser	browser-assertion	TC 002-09 → TC 013-01
+1c5c48629ef2bbb8	runtime_error	nonverdict	backend-assertion	BT 041
+1cae377e76e142fd	killed	native	native-only	TC 008-04/default
+1cc1645ed0897947	compile_error	native	native-only	Compiler rejection in frozen native run
+1ce30b05d199506b	killed	native	native-only	TC 008-02/default
+1e3d42b295230dd1	killed	native	native-only	TC 017-01/default
+1e45009a493f5990	no_coverage	prior-compile	rebuild-rejected	Exact frozen replacement rejected by compiler
+1e59a19497e347fc	killed	native	native-only	TC 042-01/default
+1e5f42577d846bac	killed	native	native-only	TC 021-02/default
+1ec4d6484f3bb947	killed	native	native-only	TC 001-06/without Test connection
+1ee93ca68c0696e9	survived	prior-backend	backend-assertion	BT 002
+1f12f20dfcff38fb	killed	native	native-only	TC 042-01/default
+1f29ceeb7e0ba973	killed	native	native-only	TC 013-01/Sender name / Starts with
+1f3a7311cf15c175	compile_error	native	native-only	Compiler rejection in frozen native run
+1f8c3903c7c5143b	killed	native	native-only	TC 001-12/STARTTLS
+2043943211d40a7f	killed	native	native-only	TC 004-02/default
+204acdb938296594	killed	native	native-only	TC 002-10/default
+204c6cf2f976c501	killed	native	native-only	TC 008-02/default
+213d9cf052cd45d3	killed	native	native-only	TC 002-12/default
+21de677c903a60f3	killed	native	native-only	TC 042-01/default
+2206f77e9da95b24	killed	native	native-only	TC 001-12/STARTTLS
+2235661dd84e356a	killed	native	native-only	TC 001-07/default
+22531e5a2cf5e761	killed	native	native-only	TC 021-02/default
+2276bdec6583e539	killed	native	native-only	TC 018-01/default
+22f01d53a36410ce	killed	native	native-only	TC 042-01/default
+23074c29c633497c	killed	native	native-only	TC 011-01/default
+239360b9677a4d6e	killed	native	native-only	TC 002-18/Answer options
+23b7528e254f0198	flaky	nonverdict	backend-assertion	BT 040
+2405e3eb1f802571	killed	native	native-only	TC 008-04/default
+2442c18aabc8ddd0	no_coverage	prior-compile	rebuild-rejected	Exact frozen replacement rejected by compiler
+259365e9abfb0181	no_coverage	now	browser-assertion	TC 001-11
+25951b84f5243924	survived	prior-browser	browser-assertion	TC 001-11
+2621e214a13734d4	survived	prior-browser	browser-assertion	TC 002-20
+2623379588f710bc	no_coverage	prior-compile	rebuild-rejected	Exact frozen replacement rejected by compiler
+264baba5797befe1	killed	native	native-only	TC 018-01/default
+2654ad4481e54564	killed	native	native-only	TC 005-02/default
+2658d59bb8b7f5e7	killed	native	native-only	TC 008-02/default
+2718f82d417fd6ce	killed	native	native-only	TC 042-01/default
+2723a068c8331545	killed	native	native-only	TC 008-04/default
+27b5d7ef3b1066ca	survived	http	http-assertion	BT 012
+27f852a2b67031ee	survived	prior-browser	browser-assertion	TC 031-04
+28ec86a18c88ed40	killed	native	native-only	TC 005-02/default
+28ffc9242d9fe5fd	compile_error	native	native-only	Compiler rejection in frozen native run
+298248b13a7cbd70	no_coverage	http	http-assertion	BT 013
+298408ef34e3079c	no_coverage	technical	backend-assertion	BT 032
+29aeb8903b2ec95b	killed	native	native-only	TC 002-07/default
+2ad8bc0a0bb41778	killed	native	native-only	TC 001-02/without Test connection
+2b3f34f670a69276	killed	native	native-only	TC 042-01/default
+2b4913fdc4302545	no_coverage	prior-browser	browser-assertion	TC 001-11 → TC 001-13
+2b7e97320b56144e	killed	native	native-only	TC 008-04/default
+2ba647a82e1d79df	killed	native	native-only	TC 002-06/default
+2bc285284849d090	compile_error	native	native-only	Compiler rejection in frozen native run
+2c290aef32bf5636	killed	native	native-only	TC 001-02/with Test connection
+2c4c3f4cc0ae7d33	killed	native	native-only	TC 001-01/without Test connection
+2d865a3999199fa3	killed	native	native-only	TC 001-06/without Test connection
+2df2cf1f0c3c813b	no_coverage	fixture	backend-assertion	BT 020
+2e4224c77860a5a9	compile_error	native	native-only	Compiler rejection in frozen native run
+2e65f8f00192693a	killed	native	native-only	TC 008-04/default
+2e960708b283d4a2	no_coverage	now	browser-assertion	TC 002-20 IMAP4rev1 Unicode
+2ead6456130c4625	killed	native	native-only	TC 002-18/Minimum confidence (%)
+2ebba6cd1f76a015	killed	native	native-only	TC 008-04/default
+2ebd180db55d6d6e	killed	native	native-only	TC 017-01/default
+2ef32f197c4e4485	killed	native	native-only	TC 002-10/default
+2f3c1e3f155f9eb6	no_coverage	now	browser-assertion	TC 001-11
+2f4bca3f51328ef6	killed	native	native-only	TC 042-01/default
+2fcd05cc25f10867	killed	native	native-only	TC 037-01/default
+2fd2d2faac7b6e6b	no_coverage	fixture	backend-assertion	BT 021
+2fe25417e20530ee	no_coverage	now	browser-assertion	TC 002-20 IMAP4rev1 Unicode
+3018f50a0cdbb1b3	no_coverage	now	browser-assertion	TC 002-20 IMAP4rev1 Unicode
+3028b3f4da3f6b23	compile_error	native	native-only	Compiler rejection in frozen native run
+3062ba5db4689e32	killed	native	native-only	TC 001-04/with Test connection
+3090753d2d3bd044	killed	native	native-only	TC 042-01/default
+30ab10b6396fd454	killed	native	native-only	TC 008-03/default
+30af7d4db162f9e1	runtime_error	nonverdict	backend-assertion	BT 041
+31e1ce80e7967843	killed	native	native-only	TC 008-02/default
+326e2d2e104041fd	killed	native	native-only	TC 001-02/without Test connection
+335c577fa928542f	killed	native	native-only	TC 001-12/STARTTLS
+33636333cf168961	killed	native	native-only	TC 001-12/STARTTLS
+346ed0d5795eabea	killed	native	native-only	TC 008-04/default
+34f1261897f595d4	killed	native	native-only	TC 042-01/default
+35549d3a9bed8e91	killed	native	native-only	TC 001-07/default
+366158d9996c2873	killed	native	native-only	TC 008-04/default
+36fb8872906bdaa3	survived	scale	scale-assertion	TC 017-08
+37a5a8b3b4f9ae3f	killed	native	native-only	TC 042-01/default
+37b71cab658c6a42	compile_error	native	native-only	Compiler rejection in frozen native run
+37ea8ac0b2a7d31d	timeout	nonverdict	browser-assertion	TC 002-11
+3801e0bcd6986c45	killed	native	native-only	TC 037-06/default
+38261dc37e1c137e	killed	native	native-only	TC 002-10/default
+38e301b32e3b5ce3	compile_error	native	native-only	Compiler rejection in frozen native run
+3903e3162cb94b3d	compile_error	native	native-only	Compiler rejection in frozen native run
+393fd4cafb64d341	no_coverage	prior-browser	browser-assertion	TC 001-11 → TC 001-13
+3945137cc202c0e0	killed	native	native-only	TC 008-04/default
+3971c6a2827bd557	survived	prior-backend	backend-assertion	BT 002
+3a4e1b8e1096c9d5	no_coverage	http	http-assertion	BT 012
+3aa1b7d0142f1824	killed	native	native-only	TC 001-06/without Test connection
+3b4800185c7bf218	survived	prior-backend	backend-assertion	BT 005
+3b72f7d31c896f8e	compile_error	native	native-only	Compiler rejection in frozen native run
+3b7b84772ffe79a1	killed	native	native-only	TC 008-04/default
+3c031da194e1d264	killed	native	native-only	TC 029-01/cannot-answer
+3d185d119e01ffee	survived	prior-browser	browser-assertion	TC 020-06
+3d32f2bd48e9f11d	killed	native	native-only	TC 001-04/with Test connection
+3d337dfc8b6776d2	compile_error	native	native-only	Compiler rejection in frozen native run
+3d982cb85ec2239d	survived	prior-browser	browser-assertion	TC 013-12 → TC 013-01
+3dda33f2dd2e3876	killed	native	native-only	TC 014-02/default
+3df59ee2c5be1749	survived	prior-browser	browser-assertion	TC 017-07
+3e4cb7a65d67e2c1	killed	native	native-only	TC 037-06/default
+3ed4f10812704174	runtime_error	nonverdict	backend-assertion	BT 041
+3f22224b98298467	no_coverage	now	browser-assertion	TC 031-04
+3f33439f7198085c	killed	native	native-only	TC 018-01/default
+3f7a8ef6b17146c5	killed	native	native-only	TC 008-04/default
+403b795d07b770d2	survived	equivalent	redundant-removed	Strict IDNA already validates this DNS label constraint
+412f533d4db439fd	no_coverage	prior-compile	rebuild-rejected	Exact frozen replacement rejected by compiler
+417f5ac35ef19cfb	compile_error	native	native-only	Compiler rejection in frozen native run
+42109f046c115f04	compile_error	native	native-only	Compiler rejection in frozen native run
+42d9d044b591ed61	killed	native	native-only	TC 042-01/default
+434f6b35832a3930	killed	native	native-only	TC 042-01/default
+44b47b7cbabd539b	killed	native	native-only	TC 018-02/default
+44c5153f9a0f91ef	killed	native	native-only	TC 001-02/without Test connection
+44ee1567fde248fb	killed	native	native-only	TC 001-02/without Test connection
+45170420bab0b9cb	killed	native	native-only	TC 001-12/STARTTLS
+45691be3dc5fefad	compile_error	native	native-only	Compiler rejection in frozen native run
+457c3f9315cd0850	compile_error	native	native-only	Compiler rejection in frozen native run
+45f0839f2420098a	killed	native	native-only	TC 037-03/default
+46052f724512bfe0	compile_error	native	native-only	Compiler rejection in frozen native run
+4610e7d3f258eae5	compile_error	native	native-only	Compiler rejection in frozen native run
+461cc4087756cb5e	no_coverage	prior-startup	startup-detection	Matched launch or initial State 001 check
+469a26abce39b772	no_coverage	now	browser-assertion	TC 006-04 → TC 017-05
+471bcaa3ac23f82b	survived	wire	backend-assertion	BT 026
+47f182af2fa3f54a	timeout	nonverdict	browser-assertion	TC 002-11
+4822d3ad55a4cb65	survived	scale	scale-assertion	TC 017-08
+48fe2a2f4bb27d4e	compile_error	native	native-only	Compiler rejection in frozen native run
+490090242212f24c	killed	native	native-only	TC 014-02/default
+494ff182db264346	no_coverage	now	browser-assertion	TC 001-11
+49669d1cf29c2b12	killed	native	native-only	TC 008-02/default
+497380feee91aba5	killed	native	native-only	TC 013-04/default
+49856486e852f9c4	killed	native	native-only	TC 001-06/without Test connection
+4a0ebea4ea0ddfa2	killed	native	native-only	TC 017-04/default
+4a84e72fc02b96b4	survived	equivalent	equivalent-supported	Supported four-decimal provider format cannot reach equality
+4a853ef2cc212d4f	killed	native	native-only	TC 008-03/default
+4ab6bdd518dcaaed	killed	native	native-only	TC 001-01/without Test connection
+4af5c593a2ee3028	killed	native	native-only	TC 001-06/without Test connection
+4b01f02f7ede5a1a	killed	native	native-only	TC 018-01/default
+4b0d31bdc2604e39	killed	native	native-only	TC 002-14/default
+4b293a875b259af0	compile_error	native	native-only	Compiler rejection in frozen native run
+4bc40a4fe32b3c4c	killed	native	native-only	TC 002-18/Minimum confidence (%)
+4be1f7c85dc20c2a	killed	native	native-only	TC 008-04/default
+4c1d687a4092845b	no_coverage	prior-compile	rebuild-rejected	Exact frozen replacement rejected by compiler
+4c319121cd0567f1	killed	native	native-only	TC 017-04/default
+4c6140b3fb683567	compile_error	native	native-only	Compiler rejection in frozen native run
+4c74b83089c3a591	killed	native	native-only	TC 002-10/default
+4c83b2064d34df09	killed	native	native-only	TC 018-01/default
+4c9d119d0498587a	no_coverage	now	browser-assertion	TC 002-20 IMAP4rev1 Unicode
+4cfe7dbc5a24e698	compile_error	native	native-only	Compiler rejection in frozen native run
+4d0f3e1d4854c5a9	killed	native	native-only	TC 001-02/without Test connection
+4d3d8ca973b2132d	timeout	nonverdict	backend-panic	BT 002, retry index underflow
+4d6124bf0a5474ad	no_coverage	wire	backend-assertion	BT 028
+4df72e9b761b56c0	no_coverage	prior-compile	rebuild-rejected	Exact frozen replacement rejected by compiler
+4e3fc0076fcaf562	timeout	nonverdict	browser-assertion	TC 002-11
+4e5c835a92b30097	killed	native	native-only	TC 001-12/STARTTLS
+4e5e4b788d368e09	compile_error	native	native-only	Compiler rejection in frozen native run
+4f09de5fd63bcfc8	timeout	nonverdict	browser-assertion	TC 002-11
+4f3f4dfbfe81af9f	killed	native	native-only	TC 005-02/default
+4f64c2a4efeb13cb	survived	http	http-assertion	BT 011
+5055159704c134ef	killed	native	native-only	TC 008-02/default
+507c71947c73d057	survived	prior-backend	backend-assertion	BT 002
+507fd7e871a3d7ce	killed	native	native-only	TC 005-02/default
+50c20b9c7c0ade70	no_coverage	prior-browser	browser-assertion	TC 001-10
+5117845d4b1f7f71	killed	native	native-only	TC 004-01/default
+5160804f151dabfa	killed	native	native-only	TC 002-18/Minimum confidence (%)
+517a73e437ccc26c	timeout	nonverdict	browser-assertion	TC 002-11
+51ffdb954ecec215	killed	native	native-only	TC 008-04/default
+52283e7477d04404	killed	native	native-only	TC 001-12/STARTTLS
+523cc26a2be59a73	killed	native	native-only	TC 002-16/invalid regex
+53944b61ccd93acc	killed	native	native-only	TC 042-01/default
+53de340c4575cf7e	killed	native	native-only	TC 002-10/default
+54e12494d1591bb6	compile_error	native	native-only	Compiler rejection in frozen native run
+5526e52143e04940	survived	prior-backend	backend-assertion	BT 006
+555589802a16cfb6	killed	native	native-only	TC 017-01/default
+5586052cdfe83ab1	compile_error	native	native-only	Compiler rejection in frozen native run
+55fe9544468bbbdb	killed	native	native-only	TC 042-01/default
+566a2ca24550bf22	survived	prior-browser	browser-assertion	TC 019-02
+56bf1d188c8a3ea1	killed	native	native-only	TC 018-01/default
+56db415cff070906	killed	native	native-only	TC 003-04/default
+5909159b4a692fc6	killed	native	native-only	TC 001-02/without Test connection
+596ffd4e78061f1b	killed	native	native-only	TC 021-02/default
+59a600fb8b29bbf9	no_coverage	fixture	backend-assertion	BT 021
+5a39f6e4c910e32f	compile_error	native	native-only	Compiler rejection in frozen native run
+5a4b4f6aa41ecd5b	survived	prior-browser	browser-assertion	TC 002-20
+5a60fa7e538e9875	killed	native	native-only	TC 008-04/default
+5a686f9375711c96	timeout	nonverdict	browser-assertion	TC 002-11
+5acaf829ab55f414	killed	native	native-only	TC 018-02/default
+5b49230bb72b8d68	killed	native	native-only	TC 042-01/default
+5c16d1bb8bbc7534	compile_error	native	native-only	Compiler rejection in frozen native run
+5c2081e96a276ef1	killed	native	native-only	TC 001-02/with Test connection
+5c2f553728b0b2bb	compile_error	native	native-only	Compiler rejection in frozen native run
+5c4fa297d4b7d8d6	compile_error	native	native-only	Compiler rejection in frozen native run
+5c873dfb8d99bf79	survived	scale	scale-assertion	TC 017-08
+5ca6dfba9a3f9c7f	killed	native	native-only	TC 013-01/Sender name / Starts with
+5cc4d7d8c0a388ef	killed	native	native-only	TC 008-02/default
+5cca5692a5f12104	compile_error	native	native-only	Compiler rejection in frozen native run
+5d03c5b2c90f961e	survived	prior-browser	browser-assertion	TC 019-02
+5d8bfa3dab037294	killed	native	native-only	TC 005-04/default
+5eb8138ac7cb0d22	killed	native	native-only	TC 002-18/Minimum confidence (%)
+5ed479cee7ce261a	killed	native	native-only	TC 001-02/without Test connection
+5f1beaf21f970b97	compile_error	native	native-only	Compiler rejection in frozen native run
+5f1db1b3e57492a1	killed	native	native-only	TC 042-01/default
+5f67688c11ca881e	killed	native	native-only	TC 001-12/Implicit TLS
+5fc17147cbd1bbbc	killed	native	native-only	TC 008-04/default
+60464aa5b0bd1ed1	compile_error	native	native-only	Compiler rejection in frozen native run
+60b48cb5f134eb92	no_coverage	fixture	startup-detection	BT 020, second process cannot reopen a supported database
+60c25ca8f4c7a011	survived	prior-browser	browser-assertion	TC 019-02
+60c53ecd784e1f15	survived	http	http-assertion	BT 011
+6183e72cb251c30d	killed	native	native-only	TC 002-18/Minimum confidence (%)
+61a33d0d703a0aa5	killed	native	native-only	TC 001-06/without Test connection
+6239fd070220ce80	killed	native	native-only	TC 002-14/default
+6274c4dd1820dc08	compile_error	native	native-only	Compiler rejection in frozen native run
+62860832b89d471f	survived	wire	backend-assertion	BT 026
+628b7962c7348b6f	compile_error	native	native-only	Compiler rejection in frozen native run
+62e19efaf1c99381	killed	native	native-only	TC 008-04/default
+62f8e35d573e8b79	killed	native	native-only	TC 008-04/default
+634369f73affd2f4	killed	native	native-only	TC 042-01/default
+634f028d2995243b	killed	native	native-only	TC 008-04/default
+6383c18b6efc5817	killed	native	native-only	TC 008-04/default
+63e3e468526fb852	killed	native	native-only	TC 042-01/default
+64b05dada5683a60	killed	native	native-only	TC 008-03/default
+64d46faf39dcbd6c	compile_error	native	native-only	Compiler rejection in frozen native run
+64dab0ef5e48171e	no_coverage	fixture	backend-assertion	BT 020
+64e19c5a6013cfb3	survived	prior-browser	browser-assertion	TC 023-01
+64f5ab8f15dd2684	no_coverage	prior-compile	rebuild-rejected	Exact frozen replacement rejected by compiler
+64f7d1722726926c	compile_error	native	native-only	Compiler rejection in frozen native run
+650ca1fada12b19e	killed	native	native-only	TC 008-03/default
+6533ea51a748677b	killed	native	native-only	TC 002-10/default
+65377d08e953e23e	killed	native	native-only	TC 003-03/keep stored password
+6539d4dcfb2d05c6	killed	native	native-only	TC 002-14/default
+655620985d2f7100	compile_error	native	native-only	Compiler rejection in frozen native run
+657474dae6135a44	compile_error	native	native-only	Compiler rejection in frozen native run
+65b5c1e67e70a494	survived	equivalent	redundant-removed	Strict IDNA already validates this DNS label constraint
+65eed3a9ef2bee6a	compile_error	native	native-only	Compiler rejection in frozen native run
+66abd608a388b9c4	survived	wire	backend-assertion	BT 024
+66fdd7c8f696d11f	killed	native	native-only	TC 018-01/default
+670a353acd300d81	survived	prior-browser	browser-assertion	TC 023-01
+67619827801529f3	killed	native	native-only	TC 001-02/without Test connection
+6769bf4ba090d62c	compile_error	native	native-only	Compiler rejection in frozen native run
+6797979d1684c5af	compile_error	native	native-only	Compiler rejection in frozen native run
+67d4a20a5d01c57c	killed	native	native-only	TC 001-04/with Test connection
+67da6a06e0d6c773	killed	native	native-only	TC 008-02/default
+684416ad2fdea202	compile_error	native	native-only	Compiler rejection in frozen native run
+68ad4a732e66c2a6	survived	prior-browser	browser-assertion	TC 020-05
+68de852601f73c5f	killed	native	native-only	TC 002-18/Minimum confidence (%)
+68ee80d3c6476ca9	killed	native	native-only	TC 001-01/without Test connection
+68f92fbb9b879a3f	no_coverage	prior-backend	backend-assertion	BT 008 against original tag guard, simplified in 5299744
+696e1f5ba019865e	killed	native	native-only	TC 018-01/default
+69fdf8ceb41c8a8d	compile_error	native	native-only	Compiler rejection in frozen native run
+6a1bb4c6e62dc129	killed	native	native-only	TC 008-04/default
+6a5c74786777788e	killed	native	native-only	TC 008-03/default
+6a98020a51e43bed	killed	native	native-only	TC 018-01/default
+6ac052cfa71f2c3b	survived	prior-backend	backend-panic	BT 002, retry index out of range
+6acde4eef3d74779	survived	http	http-assertion	BT 015
+6b4bc123fd892516	compile_error	native	native-only	Compiler rejection in frozen native run
+6b7c4e16d1d51439	killed	native	native-only	TC 002-10/default
+6b89f1340660193a	no_coverage	fixture	backend-assertion	BT 023
+6b8cc5e491660144	killed	native	native-only	TC 002-10/default
+6bc285819f0bae3f	no_coverage	now	browser-assertion	TC 001-14 → TC 037-07
+6bef857172ff04ce	killed	native	native-only	TC 001-11/STARTTLS
+6c038fc30969f197	compile_error	native	native-only	Compiler rejection in frozen native run
+6c14b3e84cb0746b	killed	native	native-only	TC 008-02/default
+6c280c925a5f8fd2	runtime_error	nonverdict	backend-assertion	BT 041
+6ca00c00abd903eb	compile_error	native	native-only	Compiler rejection in frozen native run
+6cc4165782450665	killed	native	native-only	TC 001-04/with Test connection
+6d25d3007343b43a	killed	native	native-only	TC 008-02/default
+6d518dec16848dbc	killed	native	native-only	TC 042-01/default
+6d6c56c9506caf7c	survived	prior-backend	backend-assertion	BT 002
+6db9f20d6f0204fb	no_coverage	now	browser-assertion	TC 002-20 IMAP4rev1 Unicode
+6de1df866c1a8887	survived	wire	backend-assertion	BT 029
+6e0915a5ba7262a2	killed	native	native-only	TC 002-15/default
+6ec9825f7f677724	killed	native	native-only	TC 017-01/default
+6ed8a81e7fb6b4a8	killed	native	native-only	TC 001-12/STARTTLS
+6ee4c68c7f542756	killed	native	native-only	TC 004-02/default
+6f2206324735c194	killed	native	native-only	TC 014-02/default
+6f4477c18377645a	killed	native	native-only	TC 005-02/default
+6f6dffc5386f831d	no_coverage	fixture	backend-assertion	BT 021
+6fa33ca46d4520f1	no_coverage	prior-browser	browser-assertion	TC 002-20
+6fe3759dacd749da	no_coverage	prior-startup	startup-detection	Matched launch or initial State 001 check
+703f5bf4aa280441	survived	wire	backend-assertion	BT 029
+70e7487ec1f665cf	survived	wire	backend-assertion	BT 028
+71644f4e1fa4cbce	killed	native	native-only	TC 008-02/default
+71b6021fd31255ec	survived	prior-browser	browser-assertion	TC 006-04
+72002ec304aeefa7	survived	equivalent	redundant-removed	BT 029, removed redundant IDLE command-handle guard
+7263202ce8c53a29	survived	http	http-assertion	BT 011
+72b80a0da0fbacff	killed	native	native-only	TC 004-02/default
+734369066f99b3cb	compile_error	native	native-only	Compiler rejection in frozen native run
+734c39c0c008a25e	killed	native	native-only	TC 002-16/invalid regex
+7363af7daf9a34f2	no_coverage	now	browser-assertion	TC 037-07 → TC 001-14
+73f120d10676ddcf	survived	prior-browser	browser-assertion	TC 019-02
+74be5890bbe1cde3	no_coverage	prior-browser	browser-assertion	TC 020-05
+74d52454badf4eca	no_coverage	prior-compile	rebuild-rejected	Exact frozen replacement rejected by compiler
+74f30de082cfc1f4	no_coverage	technical	backend-assertion	BT 002
+74f7b7196c977eaa	survived	wire	backend-assertion	BT 028
+759ae9d5036639bb	killed	native	native-only	TC 008-02/default
+75ad17c81f63b874	survived	prior-browser	browser-assertion	TC 013-12 → TC 013-01
+75b0a447dda34ec6	killed	native	native-only	TC 008-04/default
+75e0ced551078675	no_coverage	wire	backend-assertion	BT 027
+7615bf71cc57b36f	compile_error	native	native-only	Compiler rejection in frozen native run
+7618b98e9ac2a0eb	survived	fixture	backend-assertion	BT 022
+76a74f64767ec64f	killed	native	native-only	TC 008-04/default
+76b4d3e93b084419	killed	native	native-only	TC 002-01/default
+770a348f654c6b45	killed	native	native-only	TC 001-12/STARTTLS
+771c5d26d171aa69	survived	prior-browser	browser-assertion	TC 031-04
+7795b166b8de6437	killed	native	native-only	TC 008-04/default
+77de499767e49739	compile_error	native	native-only	Compiler rejection in frozen native run
+797d01562952da20	killed	native	native-only	TC 042-01/default
+79d490febf3f511b	no_coverage	now	browser-assertion	TC 002-20 IMAP4rev1 Unicode
+7a8efbc6e4ac8a39	killed	native	native-only	TC 042-01/default
+7aabf4a968b1a14a	killed	native	native-only	TC 002-07/default
+7b67988849a48f33	no_coverage	prior-compile	rebuild-rejected	Exact frozen replacement rejected by compiler
+7c6ba7df907d795e	killed	native	native-only	TC 002-14/default
+7d29c5f0b99d3cfe	killed	native	native-only	TC 008-04/default
+7df51c43ec8bcbea	compile_error	native	native-only	Compiler rejection in frozen native run
+7e13f951d97cd253	killed	native	native-only	TC 001-04/with Test connection
+7e36e2fbd7b25380	compile_error	native	native-only	Compiler rejection in frozen native run
+7e44f3c88541aa95	compile_error	native	native-only	Compiler rejection in frozen native run
+7e76676cb856163b	compile_error	native	native-only	Compiler rejection in frozen native run
+7ea18979f2f94515	killed	native	native-only	TC 042-01/default
+7f90645d5db33f15	killed	native	native-only	TC 008-03/default
+7fe856f6740c41ea	killed	native	native-only	TC 008-02/default
+8017a197f3a06961	killed	native	native-only	TC 021-02/default
+8089a70adf9e6cdf	compile_error	native	native-only	Compiler rejection in frozen native run
+80b92b888f546449	survived	technical	backend-assertion	BT 031
+80c7016b591d456c	compile_error	native	native-only	Compiler rejection in frozen native run
+80dda234346ec2d2	killed	native	native-only	TC 020-02/default
+80e5aeb7813250e7	killed	native	native-only	TC 001-02/without Test connection
+80fe5dfb4f71b40d	killed	native	native-only	TC 018-01/default
+81081e880ef39829	killed	native	native-only	TC 017-04/default
+8135d428e977a28c	killed	native	native-only	TC 011-01/default
+8180325a2d09fad8	killed	native	native-only	TC 008-04/default
+81a0ae16e6a32260	killed	native	native-only	TC 008-02/default
+81db50a1f40b6ed1	survived	http	http-assertion	BT 010
+829909b3aaf96284	survived	prior-browser	browser-assertion	TC 013-12 → TC 013-01
+82e60ade7a798283	killed	native	native-only	TC 018-01/default
+82e83cb6a5344fa0	survived	diagnostic	backend-assertion	BT 030 → BT 003
+84004a8dfd9a4709	killed	native	native-only	TC 042-01/default
+849e370b6fedca00	compile_error	native	native-only	Compiler rejection in frozen native run
+84a12f82b72d4f97	killed	native	native-only	TC 008-02/default
+84b6b538ae0eca15	survived	equivalent	redundant-removed	Strict IDNA already validates this DNS label constraint
+84cfc092bd46642a	survived	prior-backend	backend-assertion	BT 007
+8591159f65a09b9f	no_coverage	fixture	backend-assertion	BT 006, saved-rule replay
+85bae75a36588615	no_coverage	prior-startup	startup-detection	Matched launch or initial State 001 check
+85f1c6b27dfac39a	killed	native	native-only	TC 008-02/default
+868d5899198a06de	killed	native	native-only	TC 004-03/default
+86b3bdced736552f	killed	native	native-only	TC 008-02/default
+86fc76ad6811cf2f	killed	native	native-only	TC 017-04/default
+8700c2fd3747c93a	killed	native	native-only	TC 008-04/default
+87313b017e99d1fd	killed	native	native-only	TC 008-04/default
+8741c11ec2ff21fb	killed	native	native-only	TC 001-02/without Test connection
+874608a164b07112	timeout	nonverdict	browser-assertion	TC 002-19
+87ea2b7a8620bb58	survived	prior-browser	browser-assertion	TC 002-20
+880cdf8d678ab1b8	killed	native	native-only	TC 018-01/default
+8878c3a2c2256b77	survived	decision	product-decision-open	Open deletion-flag policy, one AI request on exact active versus zero on clean
+88e3233af2342821	compile_error	native	native-only	Compiler rejection in frozen native run
+88fd6de875e97bb7	killed	native	native-only	TC 008-02/default
+89a2b732a846e63d	killed	native	native-only	TC 008-04/default
+89c491c1e4304c31	killed	native	native-only	TC 008-04/default
+89f15fd49f751c63	killed	native	native-only	TC 020-02/default
+8a06548193f7b8d1	no_coverage	prior-startup	startup-detection	Matched launch or initial State 001 check
+8a091a46fac16ea1	survived	prior-browser	browser-assertion	TC 019-02
+8a1db59cded188aa	killed	native	native-only	TC 008-04/default
+8a2fcd54d750505c	no_coverage	now	browser-assertion	TC 002-20 IMAP4rev1 Unicode
+8a3d4bd7145bcb53	killed	native	native-only	TC 002-16/invalid regex
+8a55306cbb2a5a6b	no_coverage	fixture	browser-assertion	TC 017-06
+8aafe323d42fccf6	no_coverage	prior-backend	backend-assertion	BT 008 against original tag guard, simplified in 5299744
+8abb39b7afc02173	killed	native	native-only	TC 001-12/STARTTLS
+8abebd49bf9cb459	compile_error	native	native-only	Compiler rejection in frozen native run
+8ac64127fff38709	killed	native	native-only	TC 008-04/default
+8afbb7f1e9385a70	compile_error	native	native-only	Compiler rejection in frozen native run
+8b06dc8654c53ad2	survived	prior-browser	browser-assertion	TC 001-14
+8b9bfa1d4e54c14f	killed	native	native-only	TC 001-01/without Test connection
+8bae2ba564436e68	killed	native	native-only	TC 008-03/default
+8beaaba73a8f44f8	killed	native	native-only	TC 001-06/without Test connection
+8c27bb31472692ea	killed	native	native-only	TC 001-01/without Test connection
+8ca160e241840adc	killed	native	native-only	TC 017-01/default
+8caa3a0ddcfa525f	killed	native	native-only	TC 042-01/default
+8cb7ad45b925ae39	compile_error	native	native-only	Compiler rejection in frozen native run
+8d285bbc5e1d034d	compile_error	native	native-only	Compiler rejection in frozen native run
+8dcdf9b9dfcbd45d	survived	http	http-assertion	BT 011
+8e89840ff5f8be97	compile_error	native	native-only	Compiler rejection in frozen native run
+8ebd5057e7338fc0	killed	native	native-only	TC 002-16/invalid regex
+8ed58935158a4b93	compile_error	native	native-only	Compiler rejection in frozen native run
+8f20b04fb99ab5c2	survived	http	http-assertion	BT 010
+8f6ec941dd787050	survived	prior-browser	browser-assertion	TC 019-02
+8f9c6bc660c4bc70	no_coverage	prior-browser	browser-assertion	TC 001-11
+8f9d9374d8ca424a	killed	native	native-only	TC 005-02/default
+8fc924a6f99a924a	no_coverage	now	browser-assertion	TC 002-20 IMAP4rev1 Unicode
+902932f5388e0b84	survived	prior-browser	browser-assertion	TC 037-07
+90b126a7aa0a7467	no_coverage	wire	backend-assertion	BT 027
+911f89df0851d7d9	killed	native	native-only	TC 004-02/default
+9122061b61a9065f	killed	native	native-only	TC 042-01/default
+91ae0cb348df4896	killed	native	native-only	TC 013-04/default
+91c55cef75c9e9b0	killed	native	native-only	TC 001-04/with Test connection
+929d83b3ef4bc078	killed	native	native-only	TC 002-14/default
+9341cb90210b4e61	compile_error	native	native-only	Compiler rejection in frozen native run
+9367b20c23809a2b	survived	http	http-assertion	BT 011
+93ebceff34ac50fd	timeout	nonverdict	backend-assertion	BT 011
+94ee4e30aec078c6	killed	native	native-only	TC 001-01/without Test connection
+952fbf45977850c0	killed	native	native-only	TC 002-10/default
+9556b472e07c6261	no_coverage	now	browser-assertion	TC 002-20 IMAP4rev1 Unicode
+95cbfbd9779a5cd2	killed	native	native-only	TC 001-12/STARTTLS
+9657adf14b5ea79d	killed	native	native-only	TC 008-04/default
+966e79d52f1e7efe	killed	native	native-only	TC 008-03/default
+96d9d2891f67cffd	killed	native	native-only	TC 042-01/default
+96ef197942fb95c6	no_coverage	technical	backend-assertion	BT 002
+97291947a7e1e37a	killed	native	native-only	TC 018-01/default
+97ecf98817128aaa	killed	native	native-only	TC 001-01/without Test connection
+99c3195eaa777b93	survived	http	http-assertion	BT 011
+99e3abcbb9c44609	killed	native	native-only	TC 008-03/default
+9a390283c0e26bf3	killed	native	native-only	TC 004-03/default
+9ad30e1b65c56581	no_coverage	prior-browser	browser-assertion	TC 001-01
+9b313dcc82bc8bef	killed	native	native-only	TC 001-01/without Test connection
+9bdbe66d50013e30	killed	native	native-only	TC 008-02/default
+9c04c20154d0d1d8	compile_error	native	native-only	Compiler rejection in frozen native run
+9c0f8daa66617ec7	survived	prior-backend	backend-assertion	BT 002
+9ef0efd9f890b194	compile_error	native	native-only	Compiler rejection in frozen native run
+9ef13747df6cc9a0	killed	native	native-only	TC 002-16/invalid regex
+9f78334eb7595302	killed	native	native-only	TC 008-03/default
+9f96551bd4a6c68b	compile_error	native	native-only	Compiler rejection in frozen native run
+9fa475e8c6c11f4b	killed	native	native-only	TC 037-03/default
+9fb1ce4b14738272	killed	native	native-only	TC 017-01/default
+a04e3835c7c5dae9	killed	native	native-only	TC 042-01/default
+a0b266116a72e33f	survived	prior-browser	browser-assertion	TC 020-06
+a0f7d3e4c7ee47a6	killed	native	native-only	TC 008-03/default
+a0f7e1803c6d0376	killed	native	native-only	TC 001-02/without Test connection
+a1004bc33d80e26e	killed	native	native-only	TC 001-02/without Test connection
+a16f2a62a0230751	no_coverage	now	browser-assertion	TC 002-20 three-character name
+a1798b170bf63a81	no_coverage	prior-compile	rebuild-rejected	Exact frozen replacement rejected by compiler
+a1d44d7216591926	compile_error	native	native-only	Compiler rejection in frozen native run
+a1dd8c39fe0afda3	killed	native	native-only	TC 002-01/default
+a1f109f521905c0a	killed	native	native-only	TC 004-02/default
+a203223a1a251a35	killed	native	native-only	TC 008-04/default
+a2fc1069a5ca295b	compile_error	native	native-only	Compiler rejection in frozen native run
+a3d1c95329e81630	compile_error	native	native-only	Compiler rejection in frozen native run
+a407b6d19eeccafb	compile_error	native	native-only	Compiler rejection in frozen native run
+a4390989befc0527	survived	prior-browser	browser-assertion	TC 020-05
+a4b0a004b949f06e	killed	native	native-only	TC 001-02/without Test connection
+a586fb1f9be7c8fa	killed	native	native-only	TC 011-01/default
+a5998a5cde780803	killed	native	native-only	TC 018-01/default
+a5e9833d1c804133	survived	prior-browser	browser-assertion	TC 017-07
+a608aa7ab1ffa71c	survived	prior-browser	browser-assertion	TC 037-07
+a649156392d49ec7	no_coverage	now	browser-assertion	TC 001-11
+a6beb97e1642326e	killed	native	native-only	TC 002-18/Minimum confidence (%)
+a6cb16b1301745ac	killed	native	native-only	TC 001-06/without Test connection
+a7781b2e36994c31	survived	fixture	backend-assertion	BT 023
+a7cfeac6654cadb1	killed	native	native-only	TC 018-02/default
+a8052169462cd262	compile_error	native	native-only	Compiler rejection in frozen native run
+a83eb0c0ee5b46c0	compile_error	native	native-only	Compiler rejection in frozen native run
+a85af203363e6937	compile_error	native	native-only	Compiler rejection in frozen native run
+a880c976f35f07a9	killed	native	native-only	TC 001-07/default
+a8e27bf72bce6fba	compile_error	native	native-only	Compiler rejection in frozen native run
+a9b05b33d7d1b064	survived	prior-browser	browser-assertion	TC 002-20
+a9b4a0ce7eda8eea	compile_error	native	native-only	Compiler rejection in frozen native run
+a9c938040f5f89b5	killed	native	native-only	TC 002-18/Minimum confidence (%)
+a9ead240815b2bbb	killed	native	native-only	TC 008-02/default
+a9eccc7bb3005780	killed	native	native-only	TC 008-04/default
+aa107a35a4df81ee	killed	native	native-only	TC 008-02/default
+aa1ab406d2fb2ef2	killed	native	native-only	TC 008-03/default
+aa7faeffbc7a29c9	killed	native	native-only	TC 005-02/default
+aaaac59a3e58b9cd	killed	native	native-only	TC 001-12/STARTTLS
+aab80f4b6c5a7e8b	no_coverage	prior-browser	browser-assertion	TC 013-12 → TC 013-01
+aaea6234d2ae4e2b	killed	native	native-only	TC 018-02/default
+aba101c27413e1b5	killed	native	native-only	TC 017-04/default
+ac1458063296c69d	compile_error	native	native-only	Compiler rejection in frozen native run
+ac8008a821d8a890	no_coverage	prior-startup	startup-detection	Matched launch or initial State 001 check
+ad121af5bf35669f	compile_error	native	native-only	Compiler rejection in frozen native run
+ad1afaa491df6b07	killed	native	native-only	TC 042-01/default
+ad5e4a7aa1e0a22f	survived	prior-browser	browser-assertion	TC 023-02 → TC 028-03
+add16ae5d9d36f80	compile_error	native	native-only	Compiler rejection in frozen native run
+adf2e94fa9e22bf4	killed	native	native-only	TC 001-04/with Test connection
+ae2e3e5ccefe9860	killed	native	native-only	TC 002-14/default
+ae687084016b5e89	killed	native	native-only	TC 041-01/default
+aef861406a4f4c4d	survived	prior-browser	browser-assertion	TC 013-12 → TC 013-01
+af1f6c12a2de7cc4	survived	prior-browser	browser-assertion	TC 020-06
+af3e6e69fa4cd901	compile_error	native	native-only	Compiler rejection in frozen native run
+afc068ea6596b16f	killed	native	native-only	TC 008-02/default
+afcda795588e702a	killed	native	native-only	TC 018-01/default
+b0caa29d3db6b6fc	killed	native	native-only	TC 001-12/STARTTLS
+b17121366ff64b56	no_coverage	wire	backend-assertion	BT 027
+b17c473fac3efce7	killed	native	native-only	TC 008-02/default
+b1b9ac6deea42763	no_coverage	now	browser-assertion	TC 001-11
+b2347ba0c089f0b1	killed	native	native-only	TC 042-01/default
+b23618ed6baf21f8	survived	prior-browser	browser-assertion	TC 001-14
+b23720231a93325f	no_coverage	fixture	backend-assertion	BT 022
+b2aa09da46e3db19	killed	native	native-only	TC 004-01/default
+b308d5f60a67ddba	survived	http	http-assertion	BT 010
+b3350ba5013f9e33	killed	native	native-only	TC 041-01/default
+b36c079196fde583	compile_error	native	native-only	Compiler rejection in frozen native run
+b39de31f8445c25e	compile_error	native	native-only	Compiler rejection in frozen native run
+b3b165705076272b	killed	native	native-only	TC 042-01/default
+b53c3fca5983971e	killed	native	native-only	TC 008-04/default
+b5b0a5a72a8800a0	survived	prior-browser	browser-assertion	TC 037-07
+b618b2c442117f54	no_coverage	fixture	backend-assertion	BT 021
+b642fd040db644f4	killed	native	native-only	TC 018-01/default
+b64d84aef4244caa	killed	native	native-only	TC 017-01/default
+b679f3be2cb32718	killed	native	native-only	TC 001-12/STARTTLS
+b6d0ee503a932dd9	killed	native	native-only	TC 001-12/STARTTLS
+b7161437a32f8cda	no_coverage	prior-backend	backend-assertion	BT 008 against original tag guard, simplified in 5299744
+b71c65bbd95d17c5	killed	native	native-only	TC 001-06/without Test connection
+b7d1718c7129b741	killed	native	native-only	TC 017-04/default
+b817e6fa7221d194	killed	native	native-only	TC 008-04/default
+b83d6a6e71caad96	survived	prior-browser	browser-assertion	TC 002-11
+b8a15197b0116159	killed	native	native-only	TC 023-02/default
+b8e35c2d13a40b64	killed	native	native-only	TC 042-01/default
+b96fe10e27b75baa	killed	native	native-only	TC 001-01/without Test connection
+b9aa9c0454aa3134	killed	native	native-only	TC 037-06/default
+b9d9cb2e10e47a5e	killed	native	native-only	TC 002-10/default
+b9f727ecb7549b29	survived	prior-browser	browser-assertion	TC 020-05
+bb01225f6dc2694d	compile_error	native	native-only	Compiler rejection in frozen native run
+bb26aaab1b7868e0	killed	native	native-only	TC 008-03/default
+bb39933d5cb8bbf9	killed	native	native-only	TC 008-04/default
+bbba0d3b6c4d0f24	killed	native	native-only	TC 014-02/default
+bc74b1db4d4fa2a1	killed	native	native-only	TC 002-18/Minimum confidence (%)
+bd36e28720eab496	survived	equivalent	redundant-removed	Strict IDNA already validates this DNS label constraint
+bdba299913c1712b	compile_error	native	native-only	Compiler rejection in frozen native run
+be4014bdaba9f474	killed	native	native-only	TC 018-02/default
+be41fa6acb784454	killed	native	native-only	TC 042-01/default
+beb5af21c77d1bde	killed	native	native-only	TC 008-04/default
+bedce65cd0972955	killed	native	native-only	TC 008-04/default
+bf33c8080dc20ad2	killed	native	native-only	TC 002-07/default
+bf4851a8929a43b3	no_coverage	now	browser-assertion	TC 037-07 → TC 001-14
+bfadcb1722c5ecc1	killed	native	native-only	TC 002-14/default
+bfb8177b975fddeb	killed	native	native-only	TC 019-02/default
+bfbe9df079efe5ac	killed	native	native-only	TC 042-01/default
+c01cc4bcebb148c2	survived	prior-browser	browser-assertion	TC 002-20
+c022a21142bb768b	compile_error	native	native-only	Compiler rejection in frozen native run
+c05e818521622f97	killed	native	native-only	TC 042-01/default
+c05f99d646455872	killed	native	native-only	TC 001-01/without Test connection
+c0c94e453c095903	compile_error	native	native-only	Compiler rejection in frozen native run
+c1832e927322a018	killed	native	native-only	TC 001-12/STARTTLS
+c18f648ed5cde05a	compile_error	native	native-only	Compiler rejection in frozen native run
+c20a0f25703bcb57	compile_error	native	native-only	Compiler rejection in frozen native run
+c261a25c64b7eba4	compile_error	native	native-only	Compiler rejection in frozen native run
+c302adc9a9c27900	no_coverage	prior-compile	rebuild-rejected	Exact frozen replacement rejected by compiler
+c3ac10501012b7de	compile_error	native	native-only	Compiler rejection in frozen native run
+c449f70650b4abf1	survived	http	http-assertion	BT 010
+c5abf3b24b83a23b	killed	native	native-only	TC 008-04/default
+c5bbfb12593e1964	survived	prior-browser	browser-assertion	TC 001-14
+c62eb2e0f9b47a0b	no_coverage	prior-browser	browser-assertion	TC 002-20
+c68aca14aed407c1	killed	native	native-only	TC 042-01/default
+c730dd5d2d8020cf	compile_error	native	native-only	Compiler rejection in frozen native run
+c7f3183b1b63aa62	killed	native	native-only	TC 001-06/without Test connection
+c85a177ee2bbdc6a	runtime_error	nonverdict	browser-assertion	TC 015-01
+c8911b1e353506db	survived	prior-browser	browser-assertion	TC 019-02
+c90b35057d12755e	survived	technical	backend-assertion	BT 033
+c986df396feb5ffa	survived	fixture	backend-assertion	BT 021
+ca160d3410609d84	killed	native	native-only	TC 042-01/default
+ca255c0bc6c526ee	compile_error	native	native-only	Compiler rejection in frozen native run
+ca53db9d504d3814	killed	native	native-only	TC 002-18/Minimum confidence (%)
+caf75bcd99680d1d	killed	native	native-only	TC 002-12/default
+cb19d45fe294b977	killed	native	native-only	TC 017-01/default
+cb546c131f748475	timeout	nonverdict	browser-assertion	TC 002-11
+cbafa2d0dd191ae6	killed	native	native-only	TC 002-14/default
+cc3e9cc7be3fa4e9	killed	native	native-only	TC 017-01/default
+cc4d71d8cb69ea78	no_coverage	prior-compile	rebuild-rejected	Exact frozen replacement rejected by compiler
+ccb701b75db0e1aa	compile_error	native	native-only	Compiler rejection in frozen native run
+cd894b14744fed76	killed	native	native-only	TC 029-01/cannot-answer
+cd90f28812e69936	killed	native	native-only	TC 002-10/default
+cdc1e936ee61a0eb	killed	native	native-only	TC 001-07/default
+cdce16a824c311a4	killed	native	native-only	TC 013-08/default
+ce17e26c4cc66869	killed	native	native-only	TC 001-01/with Test connection
+ceaf0871fc8dd95b	killed	native	native-only	TC 002-18/Minimum confidence (%)
+cebd1188fe22f8c9	killed	native	native-only	TC 001-07/default
+cec555e89ff6f095	compile_error	native	native-only	Compiler rejection in frozen native run
+cf3661120f67c3d6	killed	native	native-only	TC 001-02/with Test connection
+cf50c5f1307f00ee	compile_error	native	native-only	Compiler rejection in frozen native run
+cf69900f48da43ff	killed	native	native-only	TC 008-02/default
+cfbc1f9873d91fff	compile_error	native	native-only	Compiler rejection in frozen native run
+cfcc67868615227b	killed	native	native-only	TC 001-02/with Test connection
+d0029c7b44766142	survived	http	http-assertion	BT 011
+d056e4fe00d5c19f	survived	prior-browser	browser-assertion	TC 001-14
+d138776364cde7a7	compile_error	native	native-only	Compiler rejection in frozen native run
+d1778def5374547f	survived	prior-browser	browser-assertion	TC 001-13
+d19ad7f8b37663b9	killed	native	native-only	TC 021-02/default
+d2677ac9cf6fa4a5	killed	native	native-only	TC 008-04/default
+d2807bf0a41ea3b9	compile_error	native	native-only	Compiler rejection in frozen native run
+d28b34d4aaa5e71a	killed	native	native-only	TC 008-02/default
+d291106eafec9648	survived	wire	backend-assertion	BT 029
+d2c7e3ad1aa753d5	killed	native	native-only	TC 018-02/default
+d2dc34674910d9c5	killed	native	native-only	TC 001-01/without Test connection
+d2eee8237a1f3257	survived	diagnostic	backend-assertion	BT 030
+d30e00d5bc6726be	killed	native	native-only	TC 008-02/default
+d3262f1131ceeeba	survived	prior-browser	browser-assertion	TC 002-20
+d3a8d4c88d4baa2f	killed	native	native-only	TC 008-04/default
+d3ad14b05b237c2e	killed	native	native-only	TC 018-01/default
+d42ab9c5be8c1ef3	killed	native	native-only	TC 008-02/default
+d46a97a515acc4db	killed	native	native-only	TC 018-01/default
+d48f9ec0b43fd3d6	survived	prior-browser	browser-assertion	TC 002-20
+d4fcce56dd283cee	killed	native	native-only	TC 002-06/default
+d5f186bd9b2e2f2a	survived	prior-browser	browser-assertion	TC 017-06
+d6464379f63ae9b7	survived	prior-browser	browser-assertion	TC 001-14
+d66c39c5ceb3d64f	compile_error	native	native-only	Compiler rejection in frozen native run
+d67fa6c89e8721d1	killed	native	native-only	TC 017-04/default
+d708fcb031dd4378	survived	prior-browser	browser-assertion	TC 017-06
+d728a0c94f5b6c8c	killed	native	native-only	TC 008-03/default
+d767e83d5d7cfb83	no_coverage	http	http-assertion	BT 011
+d795579a0cf026d9	killed	native	native-only	TC 001-02/without Test connection
+d7e8d3a4c6956ec6	no_coverage	now	browser-assertion	TC 002-20 IMAP4rev1 Unicode
+d82ae95f86d034c0	killed	native	native-only	TC 008-02/default
+d85b1191621c0700	killed	native	native-only	TC 008-04/default
+d92891461c4cbc8b	killed	native	native-only	TC 008-04/default
+d93eb34766a68a64	killed	native	native-only	TC 001-06/without Test connection
+d961f72a7af951cb	survived	equivalent	redundant-removed	Strict IDNA already validates this DNS label constraint
+da0ec9bb976dd24d	compile_error	native	native-only	Compiler rejection in frozen native run
+da3daaba05ae9935	survived	prior-backend	backend-assertion	BT 005
+da4a3ff437bc2d6e	survived	prior-browser	browser-assertion	TC 017-06
+da9585450df6b031	no_coverage	diagnostic	sanitized-parser-detail	BT 030, changed parser detail stays private
+dae4b1a68735ef48	compile_error	native	native-only	Compiler rejection in frozen native run
+dafe6f1dbfdead6f	killed	native	native-only	TC 013-06/default
+db035c69b7e52f61	killed	native	native-only	TC 013-08/default
+db780ea9e433f409	killed	native	native-only	TC 042-01/default
+dbb6dc023fa9cd5c	compile_error	native	native-only	Compiler rejection in frozen native run
+dc24f9443ea2c9a7	no_coverage	now	browser-assertion	TC 002-20 IMAP4rev1 Unicode
+dcc181f5204514eb	killed	native	native-only	TC 002-18/Minimum confidence (%)
+dd99c4672471161d	no_coverage	http	http-assertion	BT 012
+dde70bf166b341ed	compile_error	native	native-only	Compiler rejection in frozen native run
+ddf4802b9ddd69ef	killed	native	native-only	TC 008-04/default
+de39e188686bcf6e	killed	native	native-only	TC 021-02/default
+de4d6fc6efde89d9	survived	decision	backend-assertion	BT 035
+de6728dd419b9fe6	killed	native	native-only	TC 001-02/with Test connection
+de6f6840ed0c3cde	killed	native	native-only	TC 021-02/default
+de8b7fd95ef141b5	killed	native	native-only	TC 008-04/default
+df0379e8804ed744	killed	native	native-only	TC 008-04/default
+df18f9593b6784ba	compile_error	native	native-only	Compiler rejection in frozen native run
+df21118220eb8eed	killed	native	native-only	TC 002-18/Answer options
+df7073b0edd8b597	killed	native	native-only	TC 001-04/with Test connection
+dfa720b9cfcfdff6	killed	native	native-only	TC 004-01/default
+dfc3fe8a35ba7ab6	no_coverage	wire	backend-assertion	BT 027
+dfefb368873961b5	killed	native	native-only	TC 001-02/with Test connection
+e0276d2bd129242e	killed	native	native-only	TC 042-01/default
+e111322c80f9b9e1	compile_error	native	native-only	Compiler rejection in frozen native run
+e11368d8771cfff7	compile_error	native	native-only	Compiler rejection in frozen native run
+e12e4f0223816f0a	killed	native	native-only	TC 001-06/without Test connection
+e1364729b27633c1	compile_error	native	native-only	Compiler rejection in frozen native run
+e16b61e79f81c93e	killed	native	native-only	TC 008-02/default
+e172114378bf5e8b	killed	native	native-only	TC 002-10/default
+e1c3a37b121c2ed4	no_coverage	now	browser-assertion	TC 001-11
+e1f127bda5586a5f	killed	native	native-only	TC 001-01/without Test connection
+e2327911c3aae644	compile_error	native	native-only	Compiler rejection in frozen native run
+e238a2a42557e502	timeout	nonverdict	browser-assertion	TC 002-11
+e2c3d1c647852751	killed	native	native-only	TC 001-12/STARTTLS
+e31912eb36d11364	killed	native	native-only	TC 008-03/default
+e35f932a903bbe0c	killed	native	native-only	TC 013-07/default
+e3a098ed9ec34bfe	survived	prior-browser	browser-assertion	TC 001-04
+e3aabf865949bd29	killed	native	native-only	TC 001-02/without Test connection
+e3adb8143fc5c258	survived	technical	backend-assertion	BT 031
+e440c806af8ade58	runtime_error	nonverdict	browser-assertion	TC 017-01
+e4cf97602ac13782	killed	native	native-only	TC 001-02/without Test connection
+e4de166f97075001	killed	native	native-only	TC 008-04/default
+e641c86bd64d5b80	killed	native	native-only	TC 037-06/default
+e64fb9e6bce34a31	killed	native	native-only	TC 001-02/without Test connection
+e6714f993fbd86a2	compile_error	native	native-only	Compiler rejection in frozen native run
+e7a442ff9d40dcd5	killed	native	native-only	TC 008-03/default
+e822981ccdd44351	killed	native	native-only	TC 008-02/default
+e84d61c7f0846a2c	killed	native	native-only	TC 006-02/default
+e877fcae285375cf	killed	native	native-only	TC 002-10/default
+e87d1eb9e78f4c5f	killed	native	native-only	TC 008-04/default
+e89cd3311bdae802	killed	native	native-only	TC 001-02/without Test connection
+e95fd98601961549	compile_error	native	native-only	Compiler rejection in frozen native run
+e960e93ee48a016f	compile_error	native	native-only	Compiler rejection in frozen native run
+e992ef7fb7479587	no_coverage	prior-browser	browser-assertion	TC 001-10
+e99c9a8b5c53ce08	survived	prior-browser	browser-assertion	TC 002-20
+e9b2d09fe9ef24be	survived	fixture	browser-assertion	TC 020-07
+ea2ea060e4fb3b4d	compile_error	native	native-only	Compiler rejection in frozen native run
+ea32d10440edbe12	killed	native	native-only	TC 008-03/default
+ea9090ad01e7c0f1	killed	native	native-only	TC 001-12/STARTTLS
+eb0259d0bf76d020	killed	native	native-only	TC 001-02/without Test connection
+eb3e6ac6fb3a114a	compile_error	native	native-only	Compiler rejection in frozen native run
+eb4e88b621dbf659	killed	native	native-only	TC 001-01/without Test connection
+eb5f048f2f6b64ca	compile_error	native	native-only	Compiler rejection in frozen native run
+ebb1e0c3c9100bd5	no_coverage	technical	backend-assertion	BT 032
+ec2eaaf035d95287	no_coverage	fixture	browser-assertion	TC 001-15
+eca80b2da86f7a72	killed	native	native-only	TC 008-02/default
+ecf13f5186a5fa4a	compile_error	native	native-only	Compiler rejection in frozen native run
+ede09596c6e852ca	compile_error	native	native-only	Compiler rejection in frozen native run
+ee14970db302de4e	killed	native	native-only	TC 042-01/default
+ee9a5e39f0284992	survived	diagnostic	validation-detail-only	Public 422 and field pointer preserved, validation wording differs
+ef393b175bd2ecd6	survived	prior-browser	browser-assertion	TC 017-06
+ef75414178d8cfb4	killed	native	native-only	TC 013-07/default
+f02c5246989dc016	killed	native	native-only	TC 042-01/default
+f08c216807c0a27c	no_coverage	now	browser-assertion	TC 002-20 IMAP4rev1 Unicode
+f0a6a1b1dd48820c	no_coverage	fixture	backend-assertion	BT 020
+f0c36850c409f783	killed	native	native-only	TC 002-10/default
+f0cc31750dc52c6e	survived	prior-browser	browser-assertion	TC 017-05
+f11e8c4bbde792f4	killed	native	native-only	TC 013-01/Sender name / Starts with
+f1c0bea678632428	no_coverage	prior-removed	redundant-removed	5299744, literal rejection already correlated by imap-next
+f279f9af521875af	survived	prior-browser	browser-assertion	TC 002-20
+f28866b9cd3a7b84	killed	native	native-only	TC 008-04/default
+f2a8d4d6ff2c2956	compile_error	native	native-only	Compiler rejection in frozen native run
+f2ad9beb0e38af31	compile_error	native	native-only	Compiler rejection in frozen native run
+f31653a3716fcbb7	survived	prior-browser	browser-assertion	TC 002-20
+f33c64417be79606	killed	native	native-only	TC 001-12/STARTTLS
+f3f7e0f182d64d22	no_coverage	now	browser-assertion	TC 001-11
+f43e0bc827c2f778	killed	native	native-only	TC 008-04/default
+f4b4caa93f315abc	killed	native	native-only	TC 008-02/default
+f4e1dc6853dcf9ea	survived	prior-backend	backend-assertion	BT 006
+f52193d0f55d60e0	no_coverage	fixture	backend-assertion	BT 006, saved-rule replay
+f5544760bddb5d0c	no_coverage	wire	backend-assertion	BT 025
+f5c17630053c4c5f	killed	native	native-only	TC 008-04/default
+f65fd39e9f0bc8d8	killed	native	native-only	TC 017-04/default
+f6c57d6ab81b126a	killed	native	native-only	TC 021-02/default
+f710072c7d4dd09d	survived	http	http-assertion	BT 012
+f751296749bb50e1	killed	native	native-only	TC 001-02/without Test connection
+f7a0e74b8f273ac8	killed	native	native-only	TC 008-04/default
+f7abbbda7c027b6c	killed	native	native-only	TC 008-04/default
+f7d1e25f72269dfa	killed	native	native-only	TC 001-02/without Test connection
+f8333c1e9f58c11f	killed	native	native-only	TC 008-03/default
+f84cf93f765caaf3	killed	native	native-only	TC 042-01/default
+f84de4845c757bde	killed	native	native-only	TC 008-02/default
+f88abae7fdfe1cc2	killed	native	native-only	TC 008-02/default
+f921fbaa376c1d2e	no_coverage	now	browser-assertion	TC 001-11
+f9612b60acfaa7e3	survived	prior-browser	browser-assertion	TC 019-02
+f979f30590e399e5	compile_error	native	native-only	Compiler rejection in frozen native run
+f9add20cd15d2ee3	survived	prior-browser	browser-assertion	TC 002-20
+f9b3031af38b33ba	survived	wire	backend-assertion	BT 026
+f9c57ee61a246ff7	killed	native	native-only	TC 017-04/default
+fa6a350c5626e5da	survived	wire	backend-assertion	BT 028
+faf24fc0a418def4	killed	native	native-only	TC 013-04/default
+fb2408dcf0006657	killed	native	native-only	TC 008-04/default
+fb810f6694075f2e	killed	native	native-only	TC 003-03/keep stored password
+fbca95da0e2b68b7	compile_error	native	native-only	Compiler rejection in frozen native run
+fbe1d1ead3237c19	killed	native	native-only	TC 001-02/without Test connection
+fc2670a56482e6c6	no_coverage	now	browser-assertion	TC 001-11
+fc43a1bb81d51e1b	compile_error	native	native-only	Compiler rejection in frozen native run
+fc4d24d923bddec6	compile_error	native	native-only	Compiler rejection in frozen native run
+fc50d56802f3e58e	killed	native	native-only	TC 001-02/without Test connection
+fc7ed49e792799a3	killed	native	native-only	TC 021-02/default
+fca54545457e131f	killed	native	native-only	TC 042-01/default
+fd2427267b6354cb	killed	native	native-only	TC 001-02/without Test connection
+fd2eb2c368e30cca	killed	native	native-only	TC 004-01/default
+fd671f27c304c5ab	no_coverage	decision	backend-assertion	BT 034
+fdf669b5687b302b	killed	native	native-only	TC 042-01/default
+fe924f591fc70fed	compile_error	native	native-only	Compiler rejection in frozen native run
+fee54f36a67c123a	compile_error	native	native-only	Compiler rejection in frozen native run
+ffdceb6763d00fcd	survived	wire	backend-assertion	BT 028
+ffe5cf751a6fc644	no_coverage	now	browser-assertion	TC 002-20 IMAP4rev1 Unicode
