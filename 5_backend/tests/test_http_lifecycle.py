@@ -174,13 +174,11 @@ class LifecycleContractTest(HttpContractTest):
             index + 1 for index, session in enumerate(mailbox.request('connections')) if session['watchingInbox']
         ), 0))
         markers = ['decision-refused', 'decision-approved']
-        ids = [f'{marker}@example.test' for marker in markers]
+        arrivals = [dict(id=f'{marker}@example.test', subject='Invoice', body=marker) for marker in markers]
+        ids = [message['id'] for message in arrivals]
         decider.request('answer', marker=markers[0], question=QUESTION, decision='cannot-answer')
         decider.request('answer', marker=markers[1], question=QUESTION, decision=True)
-        mailbox.request('deliver', messages=[
-            dict(id=message_id, subject='Invoice', body=marker)
-            for marker, message_id in zip(markers, ids, strict=True)
-        ])
+        mailbox.request('deliver', messages=arrivals)
         states = set()
 
         def observed_mail():
