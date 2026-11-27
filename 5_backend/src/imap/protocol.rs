@@ -2,7 +2,7 @@ use std::num::NonZeroU32;
 
 use imap_next::{
 	Interrupt, Io, State,
-	client::{Client, CommandHandle, Event, Options},
+	client::{Client, Event, Options},
 	imap_types::{
 		auth::{AuthMechanism, AuthenticateData},
 		command::{Command, CommandBody},
@@ -162,11 +162,11 @@ impl Protocol {
 		self.uid_validity = None;
 	}
 
-	pub(super) fn enqueue(&mut self, body: CommandBody<'static>) -> (Tag<'static>, CommandHandle) {
+	pub(super) fn enqueue(&mut self, body: CommandBody<'static>) -> Tag<'static> {
 		self.sequence += 1;
 		let tag = Tag::try_from(format!("A{}", self.sequence)).expect("valid generated command tag");
-		let command = self.client.enqueue_command(Command { tag: tag.clone(), body });
-		(tag, command)
+		self.client.enqueue_command(Command { tag: tag.clone(), body });
+		tag
 	}
 
 	pub(super) async fn command(
@@ -175,7 +175,7 @@ impl Protocol {
 		rejected: Failure,
 		observe: impl FnMut(Event),
 	) -> Result<(), Failure> {
-		let (tag, _) = self.enqueue(body);
+		let tag = self.enqueue(body);
 		self.completion(&tag, rejected, observe).await
 	}
 

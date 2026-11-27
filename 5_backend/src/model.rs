@@ -109,17 +109,7 @@ pub(crate) fn normalize_host(host: &str) -> Option<Cow<'_, str>> {
 	if host.parse::<IpAddr>().is_ok() {
 		return Some(Cow::Borrowed(host));
 	}
-	let ascii = idna::domain_to_ascii_strict(host).ok()?;
-	let hostname = ascii.strip_suffix('.').unwrap_or(&ascii);
-	hostname.split('.').all(valid_dns_label).then_some(Cow::Owned(ascii))
-}
-
-fn valid_dns_label(label: &str) -> bool {
-	!label.is_empty()
-		&& label.len() <= 63
-		&& !label.starts_with('-')
-		&& !label.ends_with('-')
-		&& label.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+	idna::domain_to_ascii_strict(host).ok().map(Cow::Owned)
 }
 
 impl Security {

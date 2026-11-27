@@ -251,10 +251,10 @@ fn reported_uid_validity(event: Event) -> Option<NonZeroU32> {
 }
 
 async fn enter_idle(protocol: &mut Protocol) -> Result<Idle, Failure> {
-	let (tag, command) = protocol.enqueue(CommandBody::Idle);
+	let tag = protocol.enqueue(CommandBody::Idle);
 	loop {
 		match protocol.next().await? {
-			Event::IdleAccepted { handle, .. } if handle == command => {
+			Event::IdleAccepted { .. } => {
 				return Ok(Idle {
 					tag,
 					renew_at: Instant::now() + RENEW_IDLE_AFTER,
