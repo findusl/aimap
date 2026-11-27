@@ -113,10 +113,10 @@ class LifecycleContractTest(HttpContractTest):
         try:
             _, body, _ = request_json(self.address, 'PUT', activity, {'active': True})
             self.assertNotEqual((body or {}).get('status'), 'connected', body)
+            wait_for('the failed attempt to close its IMAP session', lambda: mailbox.request('counters')['sessions'] == 0)
             counters = mailbox.request('counters')
             self.assertEqual(counters['attempts'], prior_attempts + 1)
             self.assertEqual(counters['watchers'], 0)
-            wait_for('the failed attempt to close its IMAP session', lambda: mailbox.request('counters')['sessions'] == 0)
         finally:
             with database:
                 database.execute('DROP TRIGGER refuse_connected')
