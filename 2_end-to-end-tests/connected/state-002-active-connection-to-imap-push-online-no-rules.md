@@ -155,7 +155,7 @@ AIMAP has exactly one saved connection to [IMAP_PUSH](../../8_tooling/e2e/fixtur
 
 **Use case** — [UC 200 — Move to folder](../../1_features/uc-200-create-filtering-rule.md#actions) · [UC 009 — Sort incoming email](../../1_features/uc-009-sort-incoming-email.md).
 
-**Fixture** — [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) serves both selected folder paths over STARTTLS in the indicated IMAP revision.
+**Fixture** — [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) serves both folder paths over STARTTLS in the indicated IMAP revision. In the IMAP4rev2 variant, the server lists the leaves with `\HasNoChildren` and their hierarchy-only parents with `\Noselect`.
 
 **Input variants**
 
@@ -163,10 +163,10 @@ AIMAP has exactly one saved connection to [IMAP_PUSH](../../8_tooling/e2e/fixtur
 | --- | --- | --- | --- |
 | IMAP4rev1, Unicode | `Home/台北`, `Work/台北` | `台北` | `Work/台北` |
 | IMAP4rev1, literal ampersand | `Home/R&D`, `Work/R&D` | `R&D` | `Work/R&D` |
-| IMAP4rev2 | `Home/R&-D/台北`, `Work/R&-D/台北` | `台北` | `Work/R&-D/台北` |
+| IMAP4rev2 | `Home/R&-D/台北`, `Work/R&-D/台北` | `R&-D` | `Work/R&-D/台北` |
 
 1. Edit the saved connection to use the fixture settings for the selected variant. Save and verify the connection is **Connected** to the fixture.
-2. Add **File and read invoices** with a subject containing `invoice`, a move action, **Mark as read**, and stop after a match. Type the search text for the destination. Verify both full paths appear with their original characters and choose the selected path.
+2. Add **File and read invoices** with a subject containing `invoice`, a move action, **Mark as read**, and stop after a match. Type the search text for the destination. Verify both full paths appear with their original characters. In the IMAP4rev2 variant, verify that `Home/R&-D` and `Work/R&-D` are absent from the options even though both match the search. Choose the selected path.
 3. Save and verify the confirmation. Reopen the rule and check the selected full path and the read action.
 4. Deliver an identified unread invoice to the inbox. Verify that its only copy is read in the selected folder.
 5. Delete the test rule and verify [State 002](state-002-active-connection-to-imap-push-online-no-rules.md).

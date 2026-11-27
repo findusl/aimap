@@ -105,19 +105,21 @@ class ImapWireTest(unittest.TestCase):
         folder = 'Work/R&-D/台北'
         name_bytes = folder.encode()
         wire = f'"{folder}"'.encode()
-        listed = f'* LIST () "/" {{{len(name_bytes)}}}\r\n'.encode() + name_bytes + b'\r\n'
-        fixture, certificate = self.starttls_fixture(revision='IMAP4rev2', folders=[folder])
+        list_suffix = f' "/" {{{len(name_bytes)}}}\r\n'.encode() + name_bytes + b'\r\n'
+        fixture, certificate = self.starttls_fixture(
+            revision='IMAP4rev2', folders=[folder, 'Projects', 'Projects/Active'],
+        )
         invoice = 'rev2-folder@example.test'
         fixture.request('deliver', messages=[{'id': invoice, 'subject': 'Invoice'}])
 
-        def command(peer, stream, tag, request):
+        def command(peer, stream, tag, request, status=b'OK'):
             peer.sendall(tag + b' ' + request + b'\r\n')
             responses = []
             while True:
                 line = stream.readline()
                 self.assertTrue(line, f'IMAP peer closed during {tag!r}')
                 if line.startswith(tag + b' '):
-                    self.assertTrue(line.startswith(tag + b' OK '), line)
+                    self.assertTrue(line.startswith(tag + b' ' + status + b' '), line)
                     return responses
                 responses.append(line)
 
@@ -132,14 +134,19 @@ class ImapWireTest(unittest.TestCase):
                 self.assertNotIn(b'IMAP4rev1', capabilities.split())
                 self.assertNotIn(b'MOVE', capabilities.split())
                 command(peer, stream, b'a3', f'LOGIN {USERNAME} {PASSWORD}'.encode())
-                self.assertIn(listed, b''.join(command(peer, stream, b'a4', b'LIST "" *')))
-                inbox = command(peer, stream, b'a5', b'SELECT INBOX')
+                listing = command(peer, stream, b'a4', b'LIST "" *')
+                self.assertIn(b'* LIST (\\HasNoChildren)' + list_suffix, b''.join(listing))
+                self.assertIn(b'* LIST (\\Noselect) "/" "Work/R&-D"\r\n', listing)
+                projects, = [line for line in listing if line.endswith(b' "/" "Projects"\r\n')]
+                self.assertNotIn(b'\\HasNoChildren', projects)
+                command(peer, stream, b'a5', b'SELECT "Work/R&-D"', status=b'NO')
+                inbox = command(peer, stream, b'a6', b'SELECT INBOX')
                 self.assertIn(b'* 1 EXISTS\r\n', inbox)
                 self.assertFalse(any(b' RECENT\r\n' in line for line in inbox))
-                command(peer, stream, b'a6', b'UID MOVE 1 ' + wire)
-                self.assertIn(b'* 0 EXISTS\r\n', command(peer, stream, b'a7', b'SELECT INBOX'))
-                destination = command(peer, stream, b'a8', b'SELECT ' + wire)
-                self.assertIn(listed, b''.join(destination))
+                command(peer, stream, b'a7', b'UID MOVE 1 ' + wire)
+                self.assertIn(b'* 0 EXISTS\r\n', command(peer, stream, b'a8', b'SELECT INBOX'))
+                destination = command(peer, stream, b'a9', b'SELECT ' + wire)
+                self.assertIn(b'* LIST ()' + list_suffix, b''.join(destination))
                 self.assertIn(b'* 1 EXISTS\r\n', destination)
                 self.assertTrue(any(line.startswith(b'* OK [CLOSED]') for line in destination))
         locations = fixture.request('inspect', ids=[invoice])

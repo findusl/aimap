@@ -980,14 +980,28 @@ fn list(
 	for path in names {
 		let wire = encode_folder(path, revision);
 		if list_matches(pattern.as_bytes(), wire.as_bytes()) {
-			let attributes = if mailbox.folders.get(path).is_some_and(|folder| folder.selectable) {
-				""
-			} else {
-				"\\Noselect"
+			let attributes = match mailbox.folders.get(path) {
+				Some(folder) if folder.selectable => {
+					if !subscribed && revision == Revision::Rev2 && !has_children(mailbox, path) {
+						"\\HasNoChildren"
+					} else {
+						""
+					}
+				}
+				_ => "\\Noselect",
 			};
 			response.text(format!("* {reply} ({attributes}) \"/\" {}\r\n", fetch::quoted(&wire)));
 		}
 	}
+}
+
+fn has_children(mailbox: &Mailbox, path: &str) -> bool {
+	let prefix = format!("{path}/");
+	mailbox
+		.folders
+		.range(prefix.clone()..)
+		.next()
+		.is_some_and(|(candidate, _)| candidate.starts_with(&prefix))
 }
 
 fn list_matches(pattern: &[u8], path: &[u8]) -> bool {

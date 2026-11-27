@@ -26,7 +26,7 @@ The user can apply **NOT** to the result of any condition and nest conditions us
 
 ### Actions
 
-- **Move to folder.** As the user types a folder name or path, suggest matching folders from the rule's account and show their full paths.
+- **Move to folder.** As the user types a folder name or path, suggest matching folders from the rule's account that can receive mail and show their full paths.
 - **Mark as read.**
 
 ### Apply to existing inbox mail on save

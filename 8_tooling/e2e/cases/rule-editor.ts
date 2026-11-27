@@ -72,7 +72,7 @@ activeCase('002-11', '015', {}, async ({ chain, step }) => {
 for (const [variant, revision, suffix, query] of [
   ['IMAP4rev1 / Unicode', 'IMAP4rev1', '台北', '台北'],
   ['IMAP4rev1 / literal ampersand', 'IMAP4rev1', 'R&D', 'R&D'],
-  ['IMAP4rev2', 'IMAP4rev2', 'R&-D/台北', '台北'],
+  ['IMAP4rev2', 'IMAP4rev2', 'R&-D/台北', 'R&-D'],
 ] as const) {
   activeCase('002-20', '002', { variant, produces: { tls: true } }, async ({ chain, scenario, page, step }) => {
     const { name, ui } = chain.first;
@@ -95,6 +95,11 @@ for (const [variant, revision, suffix, query] of [
     const destination = ui.editor.getByRole('option', { name: folder, exact: true });
     await expect(destination).toBeVisible();
     await expect(ui.editor.getByRole('option', { name: other, exact: true })).toBeVisible();
+    if (revision === 'IMAP4rev2') {
+      for (const root of ['Home', 'Work']) {
+        await expect(ui.editor.getByRole('option', { name: `${root}/${query}`, exact: true })).toHaveCount(0);
+      }
+    }
     await destination.click();
 
     step(3);
