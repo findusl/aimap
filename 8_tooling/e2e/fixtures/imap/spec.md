@@ -45,3 +45,9 @@ The fixture can make a prepared batch of messages visible in an inbox together. 
 ## IMAP_NO_PUSH
 
 The server lacks support for new-mail notifications.
+
+## IMAP_SCRIPTED_PEER
+
+The backend wire tests can start a preauthenticated scripted peer on a separate loopback endpoint. The peer serves one session and verifies each command before replying. For a folder lookup it replies to `CAPABILITY`, then verifies the `LIST` request and reads its tag. It can send a deliberate `OK` or `NO` completion with a different tag, then any scripted folder rows and a completion with the actual tag. It can also send the rows and matching completion alone. [IMAP command tags](https://www.rfc-editor.org/rfc/rfc9051.html#section-2.2.2)
+
+The scripted peer is compiled with the Rust backend tests because they drive the IMAP adapter directly over TCP. Its transcript implementation lives alongside the [folder adapter tests](../../../../5_backend/src/imap/folders.rs). The browser fixtures use their own server implementations and endpoints.

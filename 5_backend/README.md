@@ -14,7 +14,7 @@ Run one AIMAP process per database. Protect the database directory and backups w
 
 ## Backend tests
 
-Run these commands from the repository root. The Rust tests cover retry scheduling with a virtual clock, IMAP4rev2 folder discovery, and native IMAP move support. [BT 002](../2_backend-tests/bt-002-automatic-imap-reconnect-backoff.md) · [BT 004](../2_backend-tests/bt-004-imap-rev2-quoted-folder-paths.md) · [BT 005](../2_backend-tests/bt-005-imap-move-capability.md)
+Run these commands from the repository root. The Rust tests cover retry scheduling with a virtual clock, IMAP4rev2 folder discovery, native IMAP move support, and IMAP command completion tags. [BT 002](../2_backend-tests/bt-002-automatic-imap-reconnect-backoff.md) · [BT 004](../2_backend-tests/bt-004-imap-rev2-quoted-folder-paths.md) · [BT 005](../2_backend-tests/bt-005-imap-move-capability.md) · [BT 007](../2_backend-tests/bt-007-imap-command-completion-tag.md)
 
 ```sh
 cargo test --locked --manifest-path 5_backend/Cargo.toml

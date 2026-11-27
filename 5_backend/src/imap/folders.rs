@@ -171,7 +171,44 @@ mod tests {
 		);
 	}
 
+	// BT 007 — 2_backend-tests/bt-007-imap-command-completion-tag.md
+	#[tokio::test]
+	async fn folder_lookup_uses_the_matching_completion_tag() {
+		let mut results = Vec::new();
+		for (unrelated, matching) in [(Some("OK"), "NO"), (Some("NO"), "OK"), (None, "NO"), (None, "OK")] {
+			let rows = if matching == "OK" {
+				b"* LIST () \"/\" Archive\r\n".as_slice()
+			} else {
+				b""
+			};
+			results.push(list_with_completion("IMAP4rev1", rows, Completion { unrelated, matching }).await);
+		}
+		let rejected = Err(Failure::ListFolders);
+		let archive = Ok(vec![String::from("Archive")]);
+		assert_eq!(results, [rejected.clone(), archive.clone(), rejected, archive]);
+	}
+
+	struct Completion {
+		unrelated: Option<&'static str>,
+		matching: &'static str,
+	}
+
+	impl Completion {
+		const OK: Self = Self {
+			unrelated: None,
+			matching: "OK",
+		};
+	}
+
 	async fn list_from_peer(capabilities: &str, responses: &[u8]) -> Result<Vec<String>, Failure> {
+		list_with_completion(capabilities, responses, Completion::OK).await
+	}
+
+	async fn list_with_completion(
+		capabilities: &str,
+		responses: &[u8],
+		completion: Completion,
+	) -> Result<Vec<String>, Failure> {
 		let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
 		let settings = Settings {
 			host: "127.0.0.1",
@@ -180,27 +217,32 @@ mod tests {
 			credentials: None,
 		};
 		let capability_data = format!("* CAPABILITY {capabilities}\r\n");
-		let peer = tokio::spawn(serve_peer(listener, capability_data, responses.to_vec()));
+		let peer = tokio::spawn(serve_peer(listener, capability_data, responses.to_vec(), completion));
 		let result = list_folders(&settings).await;
 		peer.await.unwrap();
 		result
 	}
 
-	async fn serve_peer(listener: TcpListener, capabilities: String, responses: Vec<u8>) {
+	async fn serve_peer(listener: TcpListener, capabilities: String, responses: Vec<u8>, completion: Completion) {
 		let (socket, _) = listener.accept().await.unwrap();
 		let mut stream = BufReader::new(socket);
 		stream.write_all(b"* PREAUTH Test IMAP peer ready\r\n").await.unwrap();
-		reply_to(&mut stream, "CAPABILITY", capabilities.as_bytes()).await;
-		reply_to(&mut stream, "LIST \"\" *", &responses).await;
+		reply_to(&mut stream, "CAPABILITY", capabilities.as_bytes(), Completion::OK).await;
+		reply_to(&mut stream, "LIST \"\" *", &responses, completion).await;
 	}
 
-	async fn reply_to(stream: &mut BufReader<TcpStream>, expected: &str, responses: &[u8]) {
+	async fn reply_to(stream: &mut BufReader<TcpStream>, expected: &str, responses: &[u8], completion: Completion) {
 		let mut request = String::new();
 		stream.read_line(&mut request).await.unwrap();
 		let (tag, command) = request.trim_end().split_once(' ').unwrap();
 		assert_eq!(command, expected);
-		let mut reply = responses.to_vec();
-		reply.extend_from_slice(format!("{tag} OK Completed\r\n").as_bytes());
+		let mut reply = Vec::new();
+		if let Some(status) = completion.unrelated {
+			let other_tag = if tag == "Z999" { "Z998" } else { "Z999" };
+			reply.extend_from_slice(format!("{other_tag} {status} Unrelated completion\r\n").as_bytes());
+		}
+		reply.extend_from_slice(responses);
+		reply.extend_from_slice(format!("{tag} {} Completed\r\n", completion.matching).as_bytes());
 		stream.write_all(&reply).await.unwrap();
 	}
 }
