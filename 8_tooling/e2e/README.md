@@ -103,7 +103,10 @@ To run against an existing application, set `AIMAP_BASE_URL` to the root URL
 of a dedicated test deployment with no saved connections. Playwright still
 manages the fixtures. It deletes the connections it created through the
 browser at the end of each chain and verifies that the overview is empty
-before starting another chain with fresh fixtures. Use one chain worker and
+before starting another chain with fresh fixtures. Cleanup identifies a confirmed
+connection by its Filtering rules link. After an interrupted save, cleanup
+verifies the saved host, port, and username in the editor before deleting the
+entry. Use one chain worker and
 one suite at a time per external deployment and AI fixture port.
 The [storage fault case](../../2_end-to-end-tests/connected/state-013-active-connection-to-imap-push-online-one-text-move-rule.md#tc-013-12--a-failed-stop-leaves-the-connection-active)
 is available only on runner-managed deployments.

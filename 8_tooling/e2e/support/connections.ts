@@ -7,6 +7,8 @@ import { visibleValue } from './visible-value';
 
 export type SavedConnection = { name: string; mailbox: ImapMailbox; serverAddress: string };
 export type ConnectionStatus = 'Connected' | 'Not connected' | 'Reconnecting';
+type FixtureEndpoint = { serverAddress: string; port: string; username: string };
+type OwnedConnection = { saved: SavedConnection; endpoints: FixtureEndpoint[]; rulesHref?: string };
 export const reconnectionTimeout = 120_000;
 const secondAddress = process.env.AIMAP_IMAP_SECOND_HOST || 'localhost';
 
@@ -30,7 +32,7 @@ export async function expectEmptyRules(region: Locator) {
 export class ConnectionScenario {
   private readonly mailboxes: Promise<ImapMailbox>[] = [];
   private disposing = false;
-  private owned = new Map<string, { saved: SavedConnection; addresses: Set<string> }>();
+  private owned = new Map<string, OwnedConnection>();
 
   constructor(readonly page: Page, private readonly createMailbox = ImapMailbox.create) {}
 
@@ -65,16 +67,20 @@ export class ConnectionScenario {
   // Register ownership before Save so a partially completed save can also be cleaned up.
   async save(mailbox: ImapMailbox, name: string, edit = false, serverAddress = mailbox.settings.serverAddress, previousName = name) {
     if (this.disposing) throw new Error('The connection scenario is closing');
-    const addresses = this.owned.get(previousName)?.addresses ?? new Set<string>();
+    const previous = this.owned.get(previousName);
+    const endpoints = previous?.endpoints ?? [];
     const saved: SavedConnection = { name, mailbox, serverAddress };
-    addresses.add(serverAddress);
-    this.owned.set(name, { saved, addresses });
+    endpoints.push({ serverAddress, port: String(mailbox.settings.port), username: mailbox.settings.username });
+    const tracked = { saved, endpoints, rulesHref: previous?.rulesHref };
+    this.owned.set(name, tracked);
     const overview = connectionsOverview(this.page);
     const outcome = edit ? 'connection-updated' : 'connection-added';
     await expect(overview.getByTestId(outcome)).toBeHidden();
     await connectionEditor(this.page).getByRole('button', { name: 'Save', exact: true }).click();
     await expectNotice(overview, outcome);
     await expect(visibleValue(this.row(name), 'connection-address', serverAddress)).toBeVisible();
+    tracked.rulesHref = await this.row(name).getByRole('link', { name: 'Filtering rules', exact: true })
+      .getAttribute('href') ?? undefined;
     if (previousName !== name) this.owned.delete(previousName);
     return saved;
   }
@@ -134,8 +140,8 @@ export class ConnectionScenario {
     await this.overview();
   }
 
-  private async deletionDialog(name: string, address: string) {
-    await this.row(name).getByRole('button', { name: 'Delete', exact: true }).click();
+  private async deletionDialog(name: string, address: string, row = this.row(name)) {
+    await row.getByRole('button', { name: 'Delete', exact: true }).click();
     const dialog = this.page.getByRole('dialog');
     await expect(visibleValue(dialog, 'connection-name', name)).toBeVisible();
     await expect(visibleValue(dialog, 'connection-address', address)).toBeVisible();
@@ -156,18 +162,42 @@ export class ConnectionScenario {
     }
   }
 
-  private async removeOwned(name: string, addresses: Set<string>) {
+  private rowForLink(name: string, rulesHref: string) {
+    return this.row(name).filter({ has: this.page.locator(`a[href=${JSON.stringify(rulesHref)}]`) });
+  }
+
+  private async verifyUnconfirmedEndpoint(row: Locator, endpoints: FixtureEndpoint[]) {
+    await row.getByRole('button', { name: 'Edit', exact: true }).click();
+    const editor = connectionEditor(this.page);
+    await expect(editor).toBeVisible();
+    const [serverAddress, port, username] = await Promise.all(
+      ['Server address', 'Port', 'Username'].map(label => editor.getByLabel(label, { exact: true }).inputValue()),
+    );
+    expect(endpoints, 'Expected the saved endpoint of an interrupted test connection')
+      .toContainEqual({ serverAddress, port, username });
+    await this.overview();
+  }
+
+  private async removeOwned(name: string, { endpoints, rulesHref }: OwnedConnection) {
     await this.overview();
     // Wait for saved data to load before treating a missing row as an already-completed deletion.
     const empty = connectionsOverview(this.page).getByTestId('empty-connections');
     const populated = connectionList(this.page).getByRole('listitem');
     await expect(empty.or(populated).filter({ visible: true }).first()).toBeVisible();
-    const row = this.row(name);
-    if (await row.count() === 0) return;
-    await expect(row).toHaveCount(1);
+    const candidate = rulesHref ? this.rowForLink(name, rulesHref) : this.row(name);
+    if (await candidate.count() === 0) {
+      if (await this.row(name).count()) throw new Error(`Unexpected connection with the test name ${name}`);
+      return;
+    }
+    await expect(candidate).toHaveCount(1);
+    const href = rulesHref ?? await candidate.getByRole('link', { name: 'Filtering rules', exact: true }).getAttribute('href');
+    if (!href) throw new Error(`Missing Filtering rules link for test connection ${name}`);
+    const row = this.rowForLink(name, href);
+    if (!rulesHref) await this.verifyUnconfirmedEndpoint(row, endpoints);
+    const addresses = new Set(endpoints.map(({ serverAddress }) => serverAddress));
     for (const address of addresses) {
       if (!await visibleValue(row, 'connection-address', address).isVisible()) continue;
-      const dialog = await this.deletionDialog(name, address);
+      const dialog = await this.deletionDialog(name, address, row);
       await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
       await expect(row).toHaveCount(0);
       return;
@@ -179,9 +209,9 @@ export class ConnectionScenario {
     this.disposing = true;
     const failures: unknown[] = [];
     if (deleteConnections) {
-      for (const [name, { addresses }] of this.owned) {
+      for (const [name, tracked] of this.owned) {
         try {
-          await this.removeOwned(name, addresses);
+          await this.removeOwned(name, tracked);
         } catch (error) {
           failures.push(error);
         }
