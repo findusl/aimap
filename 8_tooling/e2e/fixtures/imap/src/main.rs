@@ -58,6 +58,8 @@ struct Config {
 	#[serde(default)]
 	refuse_greeting: bool,
 	#[serde(default)]
+	refuse_idle: bool,
+	#[serde(default)]
 	sasl_plain_only: bool,
 	username: String,
 	password: String,
@@ -79,6 +81,7 @@ fn default_uid_validity() -> NonZeroU32 {
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum ConnectionEvent {
 	GreetingRefused,
+	IdleRefused,
 	StartTls,
 	TlsEstablished,
 	TlsFailed,

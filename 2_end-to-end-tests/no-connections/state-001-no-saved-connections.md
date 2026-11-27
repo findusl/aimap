@@ -158,3 +158,12 @@ The connections overview shows its empty-state message and lists no connections.
 3. Restore **Read invoices** with the opt-in unchecked and verify the save. To the replacement account, deliver an unrelated unread order first, followed by an unread invoice. Have the provider answer yes if it receives the old receipt question about the order.
 4. Edit the saved connection to use the replacement account's settings. Verify the update and that the one saved connection is **Connected** to the replacement account. Verify that its invoice becomes read in its inbox.
 5. Edit **Read invoices** to also move invoices to Work/Receipts and save with the opt-in selected. Verify the save and that the replacement account's invoice moves there read. Verify that the unrelated order remains unread in its inbox. The resulting settings meet [State 015](../connected/state-015-active-connection-to-imap-push-online-one-move-and-mark-as-read-rule.md).
+
+## TC 001-15 — Testing rejects a server that advertises IDLE but refuses it
+
+**Use case** — [UC 140 — Test an IMAP connection](../../1_features/uc-140-test-imap-connection.md#the-test-fails).
+
+**Fixtures** — Two online [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) instances. The first advertises IDLE but refuses the command. The second accepts it.
+
+1. Open **Add connection**, fill in the first mailbox's settings and select **Test connection**. Verify the editor shows the new-mail notification error specified in UC 140. The first fixture observes a successful login followed by the IDLE refusal and session closure, with no inbox watcher established.
+2. Change the unsaved draft to use the second mailbox and retest. Verify the editor reports success. Return to the overview without saving and verify [State 001 — No saved connections](state-001-no-saved-connections.md).

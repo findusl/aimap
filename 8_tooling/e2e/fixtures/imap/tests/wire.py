@@ -236,6 +236,19 @@ class ImapWireTest(unittest.TestCase):
         self.assertEqual(fixture.request('rejections', message=target, action='read'), [['INBOX']])
         self.assertEqual(fixture.request('rejections', message=bystander, action='read'), [])
 
+    def test_advertises_idle_before_refusing_the_authenticated_command(self):
+        fixture = Fixture(refuseIdle=True)
+        self.addCleanup(fixture.close)
+        with socket.create_connection(('127.0.0.1', fixture.port), timeout=5) as client, client.makefile('rb') as stream:
+            self.assertTrue(stream.readline().startswith(b'* OK'))
+            client.sendall(f'a1 LOGIN {USERNAME} {PASSWORD}\r\na2 SELECT INBOX\r\na3 IDLE\r\n'.encode())
+            lines = stream.readlines()
+        self.assertTrue(any(line.startswith(b'a1 OK [CAPABILITY ') and b' IDLE ' in line for line in lines), lines)
+        self.assertTrue(any(line.startswith(b'a2 OK ') for line in lines), lines)
+        self.assertFalse(any(line.startswith(b'+') for line in lines), lines)
+        self.assertEqual(lines[-1], b'a3 BAD IDLE is unavailable\r\n')
+        self.assertEqual(fixture.request('counters')['watchers'], 0)
+
     def test_idle_and_scoped_mutation_refusals(self):
         fixture = Fixture()
         self.addCleanup(fixture.close)

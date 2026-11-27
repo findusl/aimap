@@ -120,6 +120,27 @@ for (const runTest of [false, true]) {
   });
 }
 
+chainCase('001-15', '001', {}, async ({ scenario, page, step }) => {
+  const rejecting = await scenario.mailbox('IMAP_PUSH', { refuseIdle: true });
+  const name = 'IMAP_PUSH';
+  step(1);
+  await scenario.draft(rejecting, name);
+  const editor = connectionEditor(page);
+  await editor.getByRole('button', { name: 'Test connection', exact: true }).click();
+  await expect.poll(() => rejecting.connections()).toEqual([{
+    authenticated: true, watchingInbox: false, disconnected: true,
+    events: [{ kind: 'login', tls: false, succeeded: true }, { kind: 'idleRefused' }],
+  }]);
+  await expect(editor.getByRole('status')).toHaveText(notificationError);
+
+  step(2);
+  const accepting = await scenario.mailbox();
+  await fillConnectionEditor(page, { displayName: name, ...accepting.settings });
+  await expectTestResult(scenario, 'success');
+  await page.goBack();
+  await expectEmptyOverview(page);
+});
+
 chainCase('001-07', '008', {}, async ({ chain, scenario, step }) => {
   const mailbox = await scenario.mailbox();
   const earlier = await deliverInvoices(mailbox);

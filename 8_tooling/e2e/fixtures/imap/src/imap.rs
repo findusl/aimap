@@ -333,6 +333,12 @@ pub async fn serve(
 				protocol.server.authenticate_finish(status).unwrap();
 			}
 			Event::IdleCommandReceived { tag } => {
+				if config.refuse_idle && config.push && session.authenticated {
+					response.text(format!("{} BAD IDLE is unavailable\r\n", tag.as_ref()));
+					send(&mut socket, response).await?;
+					guard.update(|connection| connection.events.push(ConnectionEvent::IdleRefused));
+					return socket.stream().shutdown().await;
+				}
 				if config.push && session.authenticated {
 					let watches_inbox = session
 						.selection

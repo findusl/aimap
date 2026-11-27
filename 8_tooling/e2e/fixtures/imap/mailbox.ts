@@ -17,6 +17,7 @@ export interface MailboxOptions {
   bindHost?: string;
   serverAddress?: string;
   refuseGreeting?: boolean;
+  refuseIdle?: boolean;
   saslPlainOnly?: boolean;
   username?: string;
   password?: string;
@@ -46,7 +47,7 @@ export interface StoredMessage {
 }
 
 export type ConnectionEvent =
-  | { kind: 'greetingRefused' | 'startTls' | 'tlsEstablished' | 'tlsFailed' }
+  | { kind: 'greetingRefused' | 'idleRefused' | 'startTls' | 'tlsEstablished' | 'tlsFailed' }
   | { kind: 'login'; tls: boolean; succeeded: boolean };
 
 export interface MailboxConnection {
@@ -95,6 +96,7 @@ export class ImapMailbox {
         port: options.port ?? 0,
         online: options.online ?? true,
         refuseGreeting: options.refuseGreeting,
+        refuseIdle: options.refuseIdle,
         saslPlainOnly: options.saslPlainOnly,
         push: kind === 'IMAP_PUSH',
         folders: options.folders ?? [],
