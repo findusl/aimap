@@ -281,7 +281,7 @@ fn command_result(event: &Event, tag: &Tag<'_>, rejected: Failure) -> Option<Res
 		} else {
 			Err(rejected)
 		}),
-		Event::CommandRejected { command, .. } if &command.tag == tag => Some(Err(rejected)),
+		Event::CommandRejected { .. } => Some(Err(rejected)),
 		_ => None,
 	}
 }
