@@ -9,3 +9,9 @@ Use decoded From, To, Cc, Date and Subject headers and the readable MIME body as
 ## Request timeout
 
 Allow 30 seconds for the complete HTTP exchange, including the response body. `AIMAP_DECIDER_TIMEOUT_MS` can override this deadline with a positive number of milliseconds. [BT 003](../2_backend-tests/bt-003-ai-decision-timeout.md) uses a shorter deadline. A decision request that times out follows the [AI failure flow](../1_features/uc-009-sort-incoming-email.md#the-ai-cannot-answer-a-required-question).
+
+## Endpoint and response size
+
+The configured endpoint must use HTTP or HTTPS and include a host. Reject unsupported endpoint URLs as a configuration error before sending a request.
+
+Limit the complete provider response body to 4 MiB (4,194,304 bytes). A valid body of exactly that size is eligible. A body exceeding the limit is unusable even when it arrives in multiple chunks. Handle it using the [AI failure flow](../1_features/uc-009-sort-incoming-email.md#the-ai-cannot-answer-a-required-question).
