@@ -1,9 +1,10 @@
-"""Verifies BT 020 and BT 023 in 2_backend-tests/."""
+"""Verifies BT 020 through BT 023 in 2_backend-tests/."""
 
 from concurrent.futures import ThreadPoolExecutor, wait
 from http.client import HTTPConnection
 import json
 from pathlib import Path
+import sqlite3
 import tempfile
 from threading import Event
 import unittest
@@ -14,6 +15,7 @@ from backend_support import (
     start_backend_process, stop_backend, wait_for,
 )
 from relay import ImapRelay
+from test_decision_timeout import DeciderFixture
 
 
 READ_INVOICES = dict(
@@ -38,15 +40,22 @@ def wait_for_read(mailbox, message):
     wait_for(f'{message} to become read in INBOX', lambda: locations(mailbox, message) == [('INBOX', True)])
 
 
-def save_rule(address, connection_id, rule=READ_INVOICES):
+def save_rule(address, connection_id, rule=READ_INVOICES, *, replay=False):
     url = f'{address}/api/connections/{connection_id}/rules'
-    with post_json(url, dict(rule=rule)) as response:
+    with post_json(url, dict(rule=rule, applyToExistingInboxMail=replay)) as response:
         if response.status == 201:
             return
         if response.status != 202:
             raise AssertionError(f'Unexpected rule save response: {response.status}')
         queued = response.headers['Location']
     wait_for('the queued rule save', lambda: get_json(f'{address}{queued}')['status'] == 'saved')
+
+
+def log_since(path, offset, *messages):
+    with path.open('rb') as log:
+        log.seek(offset)
+        updates = log.read()
+    return any(message in updates for message in messages)
 
 
 class WorkerRecoveryTest(unittest.TestCase):
@@ -123,6 +132,122 @@ class WorkerRecoveryTest(unittest.TestCase):
         self.assertEqual(stopped_mailbox.request('counters')['attempts'], stopped_attempts)
         self.assertEqual(locations(active_mailbox, original), [('INBOX', False)])
         self.assertEqual(locations(stopped_mailbox, parked), [('INBOX', False)])
+
+    def test_recovers_after_rejecting_the_reconnecting_state_write(self):
+        directory = self.scratch()
+        mailbox = self.mailbox()
+        relay = self.relay(mailbox)
+        path, address, output = start_backend(self, directory)
+        saved = self.connect(address, relay, 'Reconnecting-state recovery')
+        save_rule(address, saved['id'])
+        first = deliver(mailbox, 'before-reconnecting-state-failure')
+        wait_for_read(mailbox, first)
+        database = sqlite3.connect(path)
+        self.addCleanup(database.close)
+        wait_for('the earlier write to settle', lambda: database.execute(
+            'SELECT outcome FROM processing_history WHERE connection_id = ?', (saved['id'],),
+        ).fetchall() == [('processed',)])
+        wait_for('an established inbox watcher', lambda: mailbox.request('counters')['watchers'] == 1)
+        database.executescript(f"""
+            CREATE TRIGGER reject_reconnecting BEFORE UPDATE OF state ON connections
+            WHEN NEW.id = '{saved["id"]}' AND NEW.state = 'reconnecting'
+            BEGIN SELECT RAISE(ABORT, 'transient reconnecting-state write failure'); END;
+        """)
+        offset = output.stat().st_size
+        relay.refuse_connections.set()
+        relay.close_watcher()
+        waiting = deliver(mailbox, 'during-reconnecting-state-failure')
+        wait_for('the rejected write or a new connection attempt while the fault is active', lambda: (
+            relay.refused_connection.is_set()
+            or log_since(output, offset, b'Could not update the active IMAP connection state. Retrying.')
+        ))
+        database.execute('DROP TRIGGER reject_reconnecting')
+        wait_for('the active connection to report reconnecting while offline', lambda: (
+            get_json(f'{address}/api/connections')[0]['status'] == 'reconnecting'
+        ))
+        relay.refuse_connections.clear()
+        self.verify_connected_sorting(mailbox, address, waiting)
+
+    def test_recovers_after_rejecting_the_catchup_boundary_write(self):
+        directory = self.scratch()
+        mailbox = self.mailbox()
+        path, address, _ = start_backend(self, directory)
+        saved = self.connect(address, mailbox, 'Catch-up boundary recovery')
+        save_rule(address, saved['id'])
+        wait_for_read(mailbox, deliver(mailbox, 'before-catchup-failure'))
+        database = sqlite3.connect(path)
+        self.addCleanup(database.close)
+        # This single-statement write rolls back the state change but retains the audit insert on FAIL.
+        database.executescript(f"""
+            CREATE TABLE rejected_catchup_write (connection_id TEXT NOT NULL);
+            CREATE TRIGGER reject_one_catchup_write BEFORE UPDATE OF state ON connections
+            WHEN NEW.id = '{saved["id"]}' AND NEW.state = 'connected'
+              AND NOT EXISTS (SELECT 1 FROM rejected_catchup_write)
+            BEGIN
+                INSERT INTO rejected_catchup_write VALUES (NEW.id);
+                SELECT RAISE(FAIL, 'transient catch-up write failure');
+            END;
+        """)
+        mailbox.request('setOnline', online=False)
+        waiting = deliver(mailbox, 'during-catchup-failure')
+        wait_for('the active connection to report reconnecting while offline', lambda: (
+            get_json(f'{address}/api/connections')[0]['status'] == 'reconnecting'
+        ))
+        mailbox.request('setOnline', online=True)
+        wait_for('the catch-up boundary rejection', lambda: database.execute(
+            'SELECT connection_id FROM rejected_catchup_write',
+        ).fetchall() == [(saved['id'],)])
+        self.verify_connected_sorting(mailbox, address, waiting)
+
+    def verify_connected_sorting(self, mailbox, address, waiting):
+        wait_for('the active connection to recover from the rejected write', lambda: (
+            get_json(f'{address}/api/connections')[0]['status'] == 'connected'
+        ))
+        wait_for_read(mailbox, waiting)
+        wait_for('the recovered inbox watcher', lambda: mailbox.request('counters')['watchers'] == 1)
+        wait_for_read(mailbox, deliver(mailbox, 'after-storage-recovery'))
+
+    def test_settled_rule_replay_recovers_without_another_decision(self):
+        directory = self.scratch()
+        mailbox = self.mailbox()
+        decider = DeciderFixture()
+        self.addCleanup(decider.close)
+        path, address, output = start_backend(self, directory, AIMAP_DECIDER_URL=decider.url)
+        saved = self.connect(address, mailbox, 'Rule replay recovery')
+        first_marker, next_marker, fresh_marker = 'older-invoice', 'later-invoice', 'fresh-invoice'
+        first = deliver(mailbox, first_marker)
+        second = deliver(mailbox, next_marker)
+        database = sqlite3.connect(path)
+        self.addCleanup(database.close)
+        wait_for('both original invoices to be recorded as processed', lambda: database.execute(
+            'SELECT uid, outcome FROM processing_history WHERE connection_id = ? ORDER BY uid', (saved['id'],),
+        ).fetchall() == [(1, 'processed'), (2, 'processed')])
+
+        question = 'Is this invoice approved?'
+        hold = decider.request('hold', marker=first_marker, question=question)
+        for marker in (first_marker, next_marker, fresh_marker):
+            decider.request('answer', marker=marker, question=question, decision=True)
+        rule = {**READ_INVOICES, 'conditions': [
+            dict(kind='trueOrFalse', question=question, minimumConfidencePercent=80),
+        ]}
+        save_rule(address, saved['id'], rule, replay=True)
+        wait_for('the first replay question', lambda: decider.request('pending', hold=hold))
+        database.executescript('''
+            CREATE TRIGGER reject_first_retirement BEFORE DELETE ON rule_replay_messages WHEN OLD.uid = 1
+            BEGIN SELECT RAISE(ABORT, 'transient replay retirement failure'); END;
+        ''')
+        offset = output.stat().st_size
+        decider.request('release', hold=hold, decision=False)
+
+        # Release the transactional fault after the attempt. The assertions use mail and the decision fixture.
+        wait_for('the attempted replay retirement to be rejected', lambda: log_since(
+            output, offset, b'Retrying the sorting outcome write.', b'Reopening INBOX to catch up.',
+        ))
+        database.execute('DROP TRIGGER reject_first_retirement')
+        wait_for_read(mailbox, deliver(mailbox, fresh_marker))
+        wait_for_read(mailbox, second)
+        requests = decider.request('observe', marker=first_marker, question=question)['count']
+        self.assertEqual((requests, locations(mailbox, first)), (1, [('INBOX', False)]))
 
     def hold_issued_read(self):
         directory = self.scratch()
