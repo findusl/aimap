@@ -160,6 +160,23 @@ class SuccessorAttributionTests(unittest.TestCase):
             "cases": ["017-08/default"], "controls": [], "mutants": [],
         })
 
+    def test_scale_history_matches_the_same_reused_fixture_port(self):
+        def history(first_port, second_port, reused_port):
+            return {"chains": [{"number": 1, "plan": {}, "cases": [
+                {"id": "001-01", "variant": "default", "status": "passed", "start": {"id": "001"},
+                 "fixtures": [
+                     {"fixture": "imap-1", "input": {"command": "listening", "port": first_port}},
+                     {"fixture": "imap-2", "input": {"command": "listening", "port": second_port}},
+                 ]},
+                {"id": "002-01", "variant": "default", "status": "passed", "start": {"id": "002"},
+                 "fixtures": [{"fixture": "imap-3", "input": {"command": "start", "port": reused_port}}]},
+            ]}]}
+
+        control = history(40100, 40101, 40100)
+        self.bridge.matching_scale_history(control, history(40200, 40201, 40200))
+        with self.assertRaisesRegex(ValueError, "fixture inputs differ"):
+            self.bridge.matching_scale_history(control, history(40200, 40201, 40201))
+
 
 if __name__ == "__main__":
     unittest.main()

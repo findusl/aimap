@@ -61,15 +61,29 @@ export type RunReport = {
   replay?: { path: string; chain: number; result?: string };
 };
 
+function fixtureInputs(entry: Pick<CaseTrace, 'fixtures'>, history: readonly Pick<CaseTrace, 'fixtures'>[]) {
+  const ports = new Map<number, string>();
+  const normalize = (events: FixtureEvent[]) => events.flatMap((event) => {
+    const { command, port } = event.input;
+    if (command === 'listening') {
+      if (typeof port === 'number') ports.set(port, event.fixture);
+      return [];
+    }
+    const owner = command === 'start' && typeof port === 'number' ? ports.get(port) : undefined;
+    return [owner ? { ...event, input: { ...event.input, port: { fixture: owner } } } : event];
+  });
+  for (const { fixtures } of history) normalize(fixtures);
+  return normalize(entry.fixtures);
+}
+
 export function replayFixtureInputsMatch(
   recorded: Pick<CaseTrace, 'fixtures' | 'status'>, actual: Pick<CaseTrace, 'fixtures' | 'status'>,
+  recordedHistory: readonly Pick<CaseTrace, 'fixtures'>[] = [], actualHistory: readonly Pick<CaseTrace, 'fixtures'>[] = [],
 ) {
-  // Listening events contain OS-assigned ports. The commands leading up to a
-  // failure must match when both executions fail, even within the same step.
-  const inputs = (entry: Pick<CaseTrace, 'fixtures'>) =>
-    entry.fixtures.filter(event => event.input.command !== 'listening');
-  const expected = inputs(recorded);
-  const observed = inputs(actual);
+  // The commands leading up to a failure must match when both executions fail,
+  // even within the same step.
+  const expected = fixtureInputs(recorded, recordedHistory);
+  const observed = fixtureInputs(actual, actualHistory);
   if (actual.status === recorded.status) return isDeepStrictEqual(expected, observed);
   if (recorded.status === 'failed') return isDeepStrictEqual(expected, observed.slice(0, expected.length));
   return isDeepStrictEqual(expected.slice(0, observed.length), observed);

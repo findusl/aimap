@@ -151,17 +151,33 @@ def rebuild_snapshot(mutant):
     return OUT / "scale-rebuilds" / mutant
 
 
+def fixture_inputs(events, ports):
+    inputs = []
+    for event in events:
+        payload = event["input"]
+        command, port = payload["command"], payload.get("port")
+        if command == "listening":
+            if type(port) is int:
+                ports[port] = event["fixture"]
+            continue
+        if command == "start" and type(port) is int and port in ports:
+            event = {**event, "input": {**payload, "port": {"fixture": ports[port]}}}
+        inputs.append(event)
+    return inputs
+
+
 def matching_scale_history(control, attempt):
-    # Exact selection uses a single clean deployment. Ignore OS-assigned listener
-    # ports and compare only the commands the failing attempt reached.
+    # Exact selection uses a single clean deployment. Compare reused ports by
+    # fixture identity and compare only the commands the failing attempt reached.
     require(len(control["chains"]) == len(attempt["chains"]) == 1, "ambiguous scale history")
     before, after = control["chains"][0], attempt["chains"][0]
     require(before["number"] == after["number"] and before["plan"] == after["plan"],
             "scale route differs from its reference")
     require(len(after["cases"]) <= len(before["cases"]), "scale run went beyond its reference route")
+    expected_ports, observed_ports = {}, {}
     for expected, observed in zip(before["cases"], after["cases"]):
-        expected_inputs = [x for x in expected["fixtures"] if x["input"]["command"] != "listening"]
-        observed_inputs = [x for x in observed["fixtures"] if x["input"]["command"] != "listening"]
+        expected_inputs = fixture_inputs(expected["fixtures"], expected_ports)
+        observed_inputs = fixture_inputs(observed["fixtures"], observed_ports)
         require(case_key(expected) == case_key(observed) and expected["start"] == observed["start"]
                 and (expected_inputs == observed_inputs if expected["status"] == observed["status"]
                      else expected_inputs[:len(observed_inputs)] == observed_inputs),

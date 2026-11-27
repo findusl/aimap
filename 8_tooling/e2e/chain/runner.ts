@@ -296,7 +296,7 @@ class Runner {
       const originalFailure = input.chain.cases.find(entry => entry.status === 'failed');
       for (const [index, testCase] of input.ordered.entries()) {
         const recorded = input.chain.cases[index];
-        const actual = await this.execute(active, testCase, 'replay', 'replay', recorded);
+        const actual = await this.execute(active, testCase, 'replay', 'replay', recorded, input.chain.cases.slice(0, index));
         if (actual.status === 'failed') {
           actual.routeNotExecuted = [
             ...input.ordered.slice(index + 1).map(entry => entry.key),
@@ -359,7 +359,7 @@ class Runner {
 
   private async execute(
     { live, trace: chain }: ActiveChain, testCase: ChainCase, role: CaseTrace['role'],
-    phase: CaseTrace['phase'], recorded?: CaseTrace,
+    phase: CaseTrace['phase'], recorded?: CaseTrace, recordedHistory: readonly CaseTrace[] = [],
   ) {
     const trace: CaseTrace = {
       id: testCase.id, variant: testCase.variant, role, phase, start: live.state,
@@ -419,7 +419,7 @@ class Runner {
       live.recordFixtures();
     }
 
-    if (recorded && !replayFixtureInputsMatch(recorded, trace)) {
+    if (recorded && !replayFixtureInputsMatch(recorded, trace, recordedHistory, chain.cases.slice(0, -1))) {
       trace.status = 'failed';
       trace.failureKind = 'infrastructure';
       trace.error = `Replay diverged from the recorded fixture inputs\n${trace.error ?? ''}`.trimEnd();

@@ -47,7 +47,7 @@ Cases using [STORAGE_FAULTS](fixtures/storage/spec.md#storage_faults) require a 
 
 ## Failure and replay
 
-On the first unmet expectation, stop that chain. Its resulting state is uncertain. Let the independent chains finish their planned work. Record the seed, planned chain and ordered executed trace, including case IDs, variants, fixture inputs and events needed for replay, the first failing step, and the remaining unexecuted steps and cases. Replay a recorded chain on a clean deployment to reproduce the history that exposed the failure.
+On the first unmet expectation, stop that chain. Its resulting state is uncertain. Let the independent chains finish their planned work. Record the seed, planned chain and ordered executed trace, including case IDs, variants, fixture inputs and events needed for replay, the first failing step, and the remaining unexecuted steps and cases. Replay a recorded chain on a clean deployment to reproduce the history that exposed the failure. When an input reuses a listening port allocated earlier in the chain, compare which fixture supplied the port. Each deployment receives its own allocation.
 
 When a case expects a successful rule save, wait for the list confirmation or a visible rejection in the rule editor. Report the rejection at the save step as soon as it appears. A pending or queued save continues waiting for its outcome.
 
