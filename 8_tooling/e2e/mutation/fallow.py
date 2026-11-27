@@ -14,6 +14,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 E2E = ROOT / "8_tooling/e2e"
 TOOLS = HERE / "fallow"
+FIXTURE_BINARIES = ("aimap-imap-fixture", "aimap-ai-fixture", "aimap-storage-fixture")
 
 
 def tool(variable, name, version, args):
@@ -84,8 +85,14 @@ def stage(out, cases, env, build_fixtures):
     if build_fixtures:
         subprocess.run(["cargo", "build", "--workspace", "--frozen", "--target-dir", "target"],
                        cwd=E2E / "fixtures", env=env, check=True)
-        for name in ["aimap-imap-fixture", "aimap-ai-fixture"]:
-            copy(E2E / "fixtures/target/debug" / name, suite / "fixtures/target/debug" / name)
+        for name in FIXTURE_BINARIES:
+            executable = E2E / "fixtures/target/debug" / name
+            if not executable.is_file() or not os.access(executable, os.X_OK):
+                raise ValueError(f"Cargo did not build fixture executable {name}")
+            staged = suite / "fixtures/target/debug" / name
+            copy(executable, staged)
+            fingerprint.update(name.encode() + b"\0")
+            fingerprint.update(hashlib.sha256(staged.read_bytes()).digest())
     (workspace / "browser-fingerprint").write_text(f"{env['AIMAP_E2E_SEED']}\n{fingerprint.hexdigest()}\n")
     return workspace, selected
 

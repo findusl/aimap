@@ -16,13 +16,12 @@ The following test identifiers distinguish visible feedback with flexible wordin
 
 The connection editor shows the current test result in a status region. A TLS verification failure identifies that the test could not establish a trusted TLS connection. [UC 140](../1_features/uc-140-test-imap-connection.md#the-test-fails)
 
-When an explicit Stop fails, the overview shows its operation notice (`role="status"` and `data-overview-notice`) with the `error` class. [UC 150](../1_features/uc-150-start-or-stop-imap-connection.md#an-active-connection-cannot-be-stopped)
-
 | Location | Result | Test identifier |
 | --- | --- | --- |
 | Overview | Saving a new connection, saving an edit, or deleting a connection succeeded | `connection-added`, `connection-updated`, `connection-deleted` |
 | Connection item | The server lacks new-mail notifications or could not be reached | `start-no-notifications`, `start-unreachable` |
 | Overview | An explicit Start attempt finished unsuccessfully | `manual-start-failed` |
+| Overview | An explicit Stop attempt finished unsuccessfully, identifying the connection by display name and the Stop action in the status notice | `manual-stop-failed` |
 | Editor | A stored password can be reused | `stored-password` |
 | Editor | The current test succeeded, found no new-mail notifications, could not authenticate, or could not reach the server | `connection-test-success`, `connection-test-no-notifications`, `connection-test-login-failed`, `connection-test-unreachable` |
 | Filtering rules | This connection has no saved rules | `no-saved-rules` |

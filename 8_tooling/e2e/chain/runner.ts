@@ -16,12 +16,11 @@ import {
 
 const cases = registeredCases();
 const byKey = new Map(cases.map(testCase => [testCase.key, testCase]));
-const ordinary = cases.filter(testCase => !testCase.scale);
 
-function selection(group: RunReport['group']) {
+function selection(group: RunReport['group'], available: readonly ChainCase[]) {
   const selectors = process.env.AIMAP_E2E_CASE?.split(',').map(value => value.trim());
   const groupCases = cases.filter(testCase => group === 'all' || testCase.scale === (group === 'scale'));
-  if (!selectors) return groupCases;
+  if (!selectors) return groupCases.filter(testCase => available.includes(testCase));
   const matches = (testCase: ChainCase, selector: string) => testCase.id === selector || testCase.key === selector;
   for (const selector of selectors) {
     if (!groupCases.some(testCase => matches(testCase, selector))) {
@@ -29,6 +28,11 @@ function selection(group: RunReport['group']) {
     }
   }
   return groupCases.filter(testCase => selectors.some(selector => matches(testCase, selector)));
+}
+
+function requireAvailable(entries: readonly ChainCase[], available: readonly ChainCase[]) {
+  const unavailable = entries.find(testCase => !available.includes(testCase));
+  if (unavailable) throw new Error(`TC ${unavailable.id} requires a runner-managed deployment`);
 }
 
 function prioritySelection(raw: string) {
@@ -75,6 +79,8 @@ function defaultReportPath() {
 
 export function prepareChains() {
   const config = chainConfig();
+  const available = cases.filter(testCase => !process.env.AIMAP_BASE_URL || !testCase.managedOnly);
+  const ordinary = available.filter(testCase => !testCase.scale);
   const output = process.env.AIMAP_E2E_TRACE;
   const path = output ? resolve(output) : defaultReportPath();
   const replay = process.env.AIMAP_E2E_REPLAY;
@@ -94,10 +100,11 @@ export function prepareChains() {
   }
   if (replay) {
     const input = replayInput(resolve(replay));
+    requireAvailable(input.ordered, available);
     if (input.path === path) throw new Error('A replay report must have a different path from its source');
     return {
       path, config: { ...config, workers: 1 }, input, group: 'all' as const,
-      seed: input.seed, targets: [...new Set(input.ordered)],
+      seed: input.seed, targets: [...new Set(input.ordered)], ordinary, available,
     };
   }
 
@@ -105,12 +112,13 @@ export function prepareChains() {
   if (group !== 'all' && group !== 'ordinary' && group !== 'scale') throw new Error(`Unknown case group: ${group}`);
   const seed = process.env.AIMAP_E2E_SEED ?? randomUUID();
   const prioritized = priority !== undefined;
-  const targets = prioritized ? prioritySelection(priority) : selection(group);
+  const targets = prioritized ? prioritySelection(priority) : selection(group, available);
+  requireAvailable(targets, available);
   if (profile !== undefined && (targets.length !== 1 || targets[0].scale || targets[0].key !== process.env.AIMAP_E2E_CASE)) {
     throw new Error('AIMAP_FALLOW_PROFILE requires one exact ordinary AIMAP_E2E_CASE variant key');
   }
-  const plan = planChains(targets, ordinary, seed, 1, prioritized, { successors: cases });
-  return { path, config, group, seed, targets, plan, failFast: prioritized || profile !== undefined } as const;
+  const plan = planChains(targets, ordinary, seed, 1, prioritized, { successors: available });
+  return { path, config, group, seed, targets, ordinary, available, plan, failFast: prioritized || profile !== undefined } as const;
 }
 
 type PreparedRun = ReturnType<typeof prepareChains>;
@@ -226,9 +234,9 @@ class Runner {
     if (!remaining.length) return;
 
     const seed = JSON.stringify([this.report.seed, 'recovery', phase, batch]);
-    const plan = planChains(remaining, ordinary.filter(testCase => !failed.has(testCase.key)),
+    const plan = planChains(remaining, this.prepared.ordinary.filter(testCase => !failed.has(testCase.key)),
       seed, this.report.chains.length + 1, false, {
-        successors: cases.filter(testCase => !failed.has(testCase.key)), satisfied,
+        successors: this.prepared.available.filter(testCase => !failed.has(testCase.key)), satisfied,
       });
     for (const target of plan.unreachable) {
       this.reasons.set(target.key, `No compatible recovery route from State 001 within ${routeLimit} cases`);

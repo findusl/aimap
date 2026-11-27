@@ -188,6 +188,36 @@ test('an ordered ordinary inventory plans every variant with valid histories and
   expect(covered).toEqual(new Set(ordinary.map(entry => entry.key)));
 });
 
+test('external deployments cannot plan, explicitly select or replay managed-only cases', ({}, testInfo) => {
+  const original = process.env;
+  const replay = testInfo.outputPath('managed-replay.json');
+  const key = '013-12/default';
+  try {
+    process.env = { AIMAP_BASE_URL: 'http://localhost:8080/', AIMAP_E2E_SEED: 'external-storage' };
+    const prepared = prepareChains();
+    expect(prepared.targets.map(entry => entry.key)).not.toContain(key);
+    const planned = prepared.plan!.chains.flatMap(chain => [...chain.ordinary, ...chain.scale]);
+    expect(planned.map(entry => entry.testCase.key)).not.toContain(key);
+
+    process.env.AIMAP_E2E_CASE = '013-12';
+    expect(() => prepareChains()).toThrow('TC 013-12 requires a runner-managed deployment');
+    delete process.env.AIMAP_E2E_CASE;
+    process.env.AIMAP_E2E_PRIORITY = JSON.stringify([key]);
+    expect(() => prepareChains()).toThrow('TC 013-12 requires a runner-managed deployment');
+    delete process.env.AIMAP_E2E_PRIORITY;
+
+    writeFileSync(replay, JSON.stringify({
+      version: 1, seed: 'managed', chains: [{ number: 1, verifiedClean: true, cases: [
+        { id: '013-12', variant: 'default', status: 'passed' },
+      ] }],
+    }));
+    process.env.AIMAP_E2E_REPLAY = replay;
+    expect(() => prepareChains()).toThrow('TC 013-12 requires a runner-managed deployment');
+  } finally {
+    process.env = original;
+  }
+});
+
 test('coverage requires an isolated exact ordinary case and a fresh absolute profile', ({}, testInfo) => {
   const original = process.env;
   const env = {

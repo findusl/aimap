@@ -179,8 +179,11 @@ export function activateOverview(root, { signal, feedback, routes }) {
         showNotice(`Could not start ${updated.displayName}.`, 'manual-start-failed', 'error');
       }
     }, (error) => {
-      const fallback = `Could not ${active ? 'start' : 'stop'} ${connection.displayName}.`;
-      showNotice(errorMessage(error, fallback), active ? 'manual-start-failed' : undefined, 'error');
+      if (active) {
+        showNotice(errorMessage(error, `Could not start ${connection.displayName}.`), 'manual-start-failed', 'error');
+      } else {
+        showNotice(`Could not stop ${connection.displayName}.`, 'manual-stop-failed', 'error');
+      }
     });
   }
 

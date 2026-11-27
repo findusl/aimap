@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { chainCase } from '../chain/cases';
 import { deliverForDecision, prepareMail, receiptQuestion } from '../support/ai';
+import { connectionsOverview } from '../support/connection-editor';
 import {
   fileAiReceipts, fileAndRead, fileReceipts, readInvoices, readShopMail, receipts, review, reviewInvoices,
 } from '../support/rules';
@@ -33,6 +34,28 @@ chainCase('013-02', '013', {}, async ({ chain, step }) => {
   await expectMessage(account.mailbox, inside, receipts, false);
   await expectMessage(account.mailbox, outside, 'Home/Receipts', false);
   await expectSortingState(account, [example.rule]);
+});
+
+chainCase('013-12', '013', { managedOnly: true }, async ({ chain, scenario, page, step }) => {
+  const account = chain.first;
+  const overview = connectionsOverview(page);
+  const notice = overview.getByRole('status').and(overview.getByTestId('manual-stop-failed'));
+  await scenario.expectState(account, 'Connected');
+  const { rule } = savedTextExample(chain.state.textRule);
+
+  step(1);
+  await expect(notice).toBeHidden();
+  await chain.withRejectedStop(account, async () => {
+    await scenario.toggle(account.name);
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText(account.name, { useInnerText: true });
+    await expect(notice).toContainText(/\bstop(?:ped|ping)?\b/i, { useInnerText: true });
+  });
+
+  step(2);
+  await scenario.overview();
+  await scenario.expectState(account, 'Connected');
+  await expectSortingState(account, [rule]);
 });
 
 chainCase('014-01', '037', {}, async ({ chain, step }) => {

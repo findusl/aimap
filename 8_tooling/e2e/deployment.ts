@@ -6,6 +6,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { createTrustedImapCertificate, type ImapCertificate } from './fixtures/imap/certificates';
 import { imapFixtureHost } from './fixtures/imap/mailbox';
+import { StorageFaults } from './fixtures/storage/faults';
 
 function waitForAddress(backend: ChildProcess) {
   return new Promise<string>((resolve, reject) => {
@@ -57,6 +58,7 @@ export type Deployment = {
   url: string;
   external: boolean;
   tlsCertificate?: ImapCertificate;
+  storage?: StorageFaults;
   measure?(boundary: 'begin' | 'end'): void;
   stop(): Promise<void>;
 };
@@ -161,7 +163,7 @@ export async function startDeployment(deciderPort: number): Promise<Deployment> 
         if (!snapshot.isFile() || !snapshot.size) throw new Error('Backend did not publish a target profile');
       }
     } : undefined;
-    return { url, external: false, tlsCertificate: tls, measure, stop };
+    return { url, external: false, tlsCertificate: tls, storage: new StorageFaults(scratch), measure, stop };
   } catch (error) {
     await stop(false);
     throw error;

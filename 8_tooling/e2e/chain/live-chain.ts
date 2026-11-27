@@ -6,7 +6,7 @@ import { DeciderFixture } from '../fixtures/ai/decider';
 import { imapFixtureHost, ImapMailbox, type ImapKind, type MailboxOptions } from '../fixtures/imap/mailbox';
 import type { FixtureCommand } from '../fixtures/process';
 import { expectEmptyOverview } from '../support/connection-editor';
-import { ConnectionScenario } from '../support/connections';
+import { ConnectionScenario, type SavedConnection } from '../support/connections';
 import { receipts, review, RuleUI } from '../support/rules';
 import type { RouteState } from './cases';
 
@@ -78,6 +78,13 @@ export class LiveChain {
 
   get measure() {
     return this.deployment.measure;
+  }
+
+  async withRejectedStop({ name, serverAddress, mailbox }: SavedConnection, attempt: () => Promise<void>) {
+    const storage = this.deployment.storage;
+    if (!storage) throw new Error('The storage fault fixture requires a runner-managed deployment');
+    await storage.withRejectedStop({ name, address: serverAddress, port: mailbox.settings.port }, attempt,
+      command => this.record?.('storage', { command, connection: name, mailbox: this.fixtures.get(mailbox) }));
   }
 
   private async startMailbox(kind: ImapKind = 'IMAP_PUSH', options: MailboxOptions = {}) {

@@ -92,7 +92,7 @@ serves the interface and HTTP API from the same origin. The runner sets its
 own `AIMAP_BIND` and `AIMAP_DB_PATH`. It stops the processes and removes the
 temporary files after the chain. Fixture controls use private subprocess pipes.
 
-Check [Rust style](../../4_technical-tweaks/backend.md#rust-style) for both fixtures with
+Check [Rust style](../../4_technical-tweaks/backend.md#rust-style) for the fixtures with
 
 ```sh
 cargo fmt --manifest-path fixtures/Cargo.toml --all --check
@@ -105,6 +105,8 @@ manages the fixtures. It deletes the connections it created through the
 browser at the end of each chain and verifies that the overview is empty
 before starting another chain with fresh fixtures. Use one chain worker and
 one suite at a time per external deployment and AI fixture port.
+The [storage fault case](../../2_end-to-end-tests/connected/state-013-active-connection-to-imap-push-online-one-text-move-rule.md#tc-013-12--a-failed-stop-leaves-the-connection-active)
+is available only on runner-managed deployments.
 
 ```sh
 AIMAP_BASE_URL=http://127.0.0.1:8080/ \
@@ -137,12 +139,13 @@ Full raw-message fetches work for multipart mail and attached `message/rfc822`
 messages. Requests for their MIME structure or individual numbered body
 parts return IMAP `NO [CANNOT]`.
 
-Run the IMAP and AI fixtures' independent wire checks with Python's standard library.
+Run the independent fixture checks with Python's standard library.
 
 ```sh
 cargo build --locked --manifest-path fixtures/Cargo.toml
 python3 fixtures/imap/tests/wire.py
 python3 fixtures/ai/tests/wire.py
+python3 fixtures/storage/tests/contract.py
 ```
 
 Each chain starts a fresh [decision-service fixture](fixtures/ai/spec.md).

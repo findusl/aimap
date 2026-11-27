@@ -2,9 +2,14 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
-type Service = 'imap' | 'ai';
+type Service = 'imap' | 'ai' | 'storage';
 export type FixtureCommand = { command: string; [key: string]: unknown };
 export type FixtureObserver = (command: FixtureCommand) => void;
+
+export function fixtureExecutable(service: Service) {
+  const extension = process.platform === 'win32' ? '.exe' : '';
+  return join(__dirname, 'target', 'debug', `aimap-${service}-fixture${extension}`);
+}
 
 type Reply = { resolve(value: unknown): void; reject(error: Error): void };
 
@@ -65,9 +70,7 @@ export class FixtureProcess<Ready = unknown> {
   static async start<T>(
     service: Service, args: string[] = [], env: NodeJS.ProcessEnv = {}, observe?: FixtureObserver,
   ) {
-    const extension = process.platform === 'win32' ? '.exe' : '';
-    const binary = join(__dirname, 'target', 'debug', `aimap-${service}-fixture${extension}`);
-    const child = spawn(binary, args, { env: { ...process.env, ...env }, stdio: 'pipe' });
+    const child = spawn(fixtureExecutable(service), args, { env: { ...process.env, ...env }, stdio: 'pipe' });
     const fixture = new FixtureProcess<T>(child, service, observe);
     const timer = setTimeout(() => {
       fixture.fail(new Error(`Timed out starting ${service} fixture`));

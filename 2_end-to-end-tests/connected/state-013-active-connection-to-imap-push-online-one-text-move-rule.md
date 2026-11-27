@@ -104,5 +104,5 @@ One connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 
 **Required next case**: TC 013-01
 
-1. Arrange for the fixture to reject saving a Stop for the active connection. Choose **Stop** and verify the overview reports that Stop failed while the fault is in place.
-2. Remove the fault and reopen the overview. The original connection still shows **Connected** with its switch on and its saved rule intact, in [State 013](state-013-active-connection-to-imap-push-online-one-text-move-rule.md).
+1. Arrange for the fixture to reject saving a Stop for the active connection. Choose **Stop** and verify the overview reports that this connection could not be stopped while the fault is in place.
+2. After the fixture removes the fault, reopen the overview. The original connection still shows **Connected** with its switch on and its saved rule intact, in [State 013](state-013-active-connection-to-imap-push-online-one-text-move-rule.md).

@@ -33,6 +33,7 @@ type CaseDefinition = {
   requires?: StateDetails;
   produces?: StateDetails;
   timeout?: number;
+  managedOnly?: boolean;
 };
 
 export type ChainCase = Required<Pick<CaseDefinition, 'variant' | 'timeout'>> & Omit<CaseDefinition, 'variant' | 'timeout'> & {
