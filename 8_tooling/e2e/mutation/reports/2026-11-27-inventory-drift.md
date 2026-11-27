@@ -28,6 +28,19 @@ The clean and inactive-schema baselines each passed all **27** Rust tests, and t
 
 The two new `claim_replay_actions` stubs were both killed by BT 033. Its direct claim check does not reach the caller’s opted-in action path, where both changed sites had no line coverage. Both `normalize_host` stubs survived their selected Rust tests. The public draft-validation test and opted-in rule edit browser case were outside this run. The two default-return stubs failed schema compilation and the tool confirmed the same compiler errors in isolated rebuilds.
 
+## Focused browser follow-up
+
+The documented browser mutation runner detected all four current IDs with a Rust survivor or no-coverage verdict. Each run selected one existing ordinary case using seed `aimap-fallow-v1`. Matching clean and inactive-schema controls passed. Each exact candidate failed the listed numbered assertion on two fresh deployments.
+
+| Current ID | Native Rust result | Native browser result | Observed failure |
+| --- | --- | --- | --- |
+| `5556d7e5a7a13fb3` | Survived | Killed by TC 001-01 / with Test connection, step 2 | The valid draft's connection test never reports success. |
+| `a67137761a0272ea` | Survived | Killed by TC 001-01 / with Test connection, step 2 | The valid draft's connection test never reports success. |
+| `bb78e0fbac92a6b4` | No coverage | Killed by TC 037-02 / default, step 2 | The already processed invoice remains in INBOX after the opted-in edit. |
+| `a0d1b3a54cec59fc` | No coverage | Killed by TC 037-02 / default, step 2 | The already processed invoice remains in INBOX after the opted-in edit. |
+
+The [connection test](../../../../2_end-to-end-tests/no-connections/state-001-no-saved-connections.md#tc-001-01--saving-a-valid-connection-starts-it-automatically) uses the real fixture address. The [opted-in edit](../../../../2_end-to-end-tests/connected/state-037-active-connection-to-imap-push-online-invoice-marked-read-by-rule.md#tc-037-02--saving-an-edit-applies-the-new-move-action-to-a-processed-invoice) confirms the same previously read invoice appears only in Work/Receipts. Both replay mutations passed their ordinary prerequisites. The browser harness replayed that exact prerequisite route against clean, and the same route also passed with the inactive schema. The Rust and browser outcomes describe their own selections.
+
 ## Historical counterparts
 
 Each pair follows the effect of a rewritten source site. The left ID remains historical.
