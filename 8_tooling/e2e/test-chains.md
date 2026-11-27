@@ -60,6 +60,7 @@ Schedule ordinary cases first in a full run, using only ordinary cases as prereq
 - [TC 035-03 — 100 active connections](../../2_end-to-end-tests/multiple-connections/state-035-two-active-connections-to-imap-push-online-only-one-with-a-move-rule.md#tc-035-03--all-100-active-connections-sort-successive-arrivals)
 - [TC 013-09 — 1,000 emails in one burst](../../2_end-to-end-tests/connected/state-013-active-connection-to-imap-push-online-one-text-move-rule.md#tc-013-09--sort-a-burst-of-1000-emails-and-the-next-arrival)
 - [TC 013-10 — one 100 MiB email](../../2_end-to-end-tests/connected/state-013-active-connection-to-imap-push-online-one-text-move-rule.md#tc-013-10--sort-a-100-mib-email-and-the-next-ordinary-arrival)
+- [TC 017-08 — AI rule on one 100 MiB email](../../2_end-to-end-tests/connected/state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md#tc-017-08--use-the-body-of-a-100-mib-email-to-sort-it-and-handle-the-next-arrival)
 
 Finish the ordinary attempts and ordinary recovery before starting the scale phase. If a plan continues a chain from the ordinary phase into the scale phase, run its ordinary prefix after the other ordinary chains and any recovery for targets outside that prefix. Keep the same deployment, browser state and fixtures live for the scale continuation. If that prefix fails, finish ordinary recovery before proceeding with independent scale chains and planning scale recovery.
 

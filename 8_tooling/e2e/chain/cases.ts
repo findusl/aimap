@@ -48,7 +48,7 @@ export type ChainCase = Required<Pick<CaseDefinition, 'variant' | 'timeout'>> & 
   run(context: CaseContext): Promise<void>;
 };
 
-const scaleIds = new Set<CaseId>(['013-09', '013-10', '035-03']);
+const scaleIds = new Set<CaseId>(['013-09', '013-10', '017-08', '035-03']);
 const registered: ChainCase[] = [];
 
 export function chainCase(

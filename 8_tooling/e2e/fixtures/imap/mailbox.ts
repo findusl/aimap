@@ -36,6 +36,7 @@ export interface Delivery {
   folder?: string;
   read?: boolean;
   sizeBytes?: number;
+  padWithAttachment?: boolean;
 }
 
 export interface StoredMessage {

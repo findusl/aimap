@@ -42,6 +42,8 @@ When the fixture provides a child path, any parent path that was never explicitl
 
 The fixture can make a prepared batch of messages visible in an inbox together. It can also report the stored size of an identified message in bytes, including headers and body.
 
+For a size-boundary delivery, the fixture can fill the requested encoded message size up to 100 MiB with a CSV attachment, leaving the supplied readable text in a separate MIME part. The requested size includes headers, attachment contents and MIME separators.
+
 ## IMAP_NO_PUSH
 
 The server lacks support for new-mail notifications.

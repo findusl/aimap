@@ -87,6 +87,8 @@ pub struct Delivery {
 	folder: Option<String>,
 	read: Option<bool>,
 	size_bytes: Option<usize>,
+	#[serde(default)]
+	pad_with_attachment: bool,
 }
 
 #[derive(Serialize)]
@@ -290,17 +292,35 @@ impl Delivery {
 		}
 		let date = Utc::now().fixed_offset();
 		let mut raw = format!(
-            "Message-ID: <{}>\r\nDate: {}\r\nFrom: \"{name}\" <{address}>\r\nTo: inbox@example.test\r\nSubject: {}\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n",
-            self.id, date.to_rfc2822(), self.subject,
-        ).into_bytes();
+			"Message-ID: <{}>\r\nDate: {}\r\nFrom: \"{name}\" <{address}>\r\nTo: inbox@example.test\r\nSubject: {}\r\n",
+			self.id,
+			date.to_rfc2822(),
+			self.subject,
+		)
+		.into_bytes();
+		let text_part = b"Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n";
+		let body = self.body.as_deref().unwrap_or("Test message").as_bytes();
+		let ending: &[u8] = if self.pad_with_attachment {
+			if self.size_bytes.is_none() {
+				return Err("Attachment padding requires a message size".to_owned());
+			}
+			raw.extend_from_slice(b"MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"fixture-attachment\"\r\n\r\n--fixture-attachment\r\n");
+			raw.extend_from_slice(text_part);
+			raw.extend_from_slice(body);
+			raw.extend_from_slice(b"\r\n--fixture-attachment\r\nContent-Type: text/csv; name=\"data.csv\"\r\nContent-Transfer-Encoding: 7bit\r\nContent-Disposition: attachment; filename=\"data.csv\"\r\n\r\nvalue\r\n");
+			b"\r\n--fixture-attachment--\r\n"
+		} else {
+			raw.extend_from_slice(text_part);
+			b"\r\n"
+		};
 		if let Some(size) = self.size_bytes {
 			let length = size
-				.checked_sub(raw.len() + 2)
-				.ok_or("Message is too small for its headers")?;
+				.checked_sub(raw.len() + ending.len())
+				.ok_or("Message size is too small for its headers and MIME parts")?;
 			if size > MAX_MESSAGE_SIZE {
 				return Err("Message exceeds the 100 MiB limit".to_owned());
 			}
-			raw.reserve_exact(length + 2);
+			raw.reserve_exact(length + ending.len());
 			let mut line = [b'x'; 80];
 			line[78..].copy_from_slice(b"\r\n");
 			for _ in 0..length / line.len() {
@@ -308,9 +328,9 @@ impl Delivery {
 			}
 			raw.resize(raw.len() + length % line.len(), b'x');
 		} else {
-			raw.extend_from_slice(self.body.as_deref().unwrap_or("Test message").as_bytes());
+			raw.extend_from_slice(body);
 		}
-		raw.extend_from_slice(b"\r\n");
+		raw.extend_from_slice(ending);
 		let flags = self
 			.read
 			.unwrap_or(false)

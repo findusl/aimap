@@ -1,8 +1,9 @@
 import { expect } from '@playwright/test';
 import { chainCase } from '../chain/cases';
+import { deliverForDecision, expectDecisionStatus, prepareMail, receiptQuestion } from '../support/ai';
 import { connectionList } from '../support/connection-editor';
 import type { ConnectionScenario, SavedConnection } from '../support/connections';
-import { fileReceipts, receipts, RuleUI } from '../support/rules';
+import { fileAiReceipts, fileReceipts, receipts, RuleUI } from '../support/rules';
 import {
   addAccount, expectFilingPair, expectMessage, expectSortingState, savedTextExample, textDelivery,
 } from '../support/sorting';
@@ -41,6 +42,30 @@ chainCase('013-10', '013', { timeout: 10 * 60_000 }, async ({ chain, step }) => 
   const ordinary = await account.mailbox.deliver({ ...matching, body: 'Amount due today.' });
   await expectMessage(account.mailbox, ordinary, receipts, false);
   await expectSortingState(account, [example.rule]);
+});
+
+chainCase('017-08', '017', { timeout: 3 * 60_000 }, async ({ chain, ai, step }) => {
+  const account = chain.first;
+  const sizeBytes = 104_857_600;
+  step(1);
+  const evidence = 'Payment received for order NW-903';
+  const mail = prepareMail(account.mailbox, 'Document delivery', evidence);
+  await ai.answer(mail.id, receiptQuestion, true, evidence);
+  const large = await account.mailbox.deliver({ ...mail, sizeBytes, padWithAttachment: true });
+
+  step(2);
+  await expect.poll(() => ai.observe(large, receiptQuestion), {
+    message: `Expected a successful receipt decision from the body of ${large}`,
+    timeout: 30_000,
+  }).toMatchObject({ count: 1, lastStatus: 200, passageMismatches: 0 });
+  await expectMessage(account.mailbox, large, receipts, true, { sizeBytes });
+
+  step(3);
+  const ordinary = await deliverForDecision(account.mailbox, ai, 'Order update',
+    { [receiptQuestion]: true }, 'The card payment for order NW-904 has cleared.');
+  await expectDecisionStatus(ai, ordinary, receiptQuestion, 200);
+  await expectMessage(account.mailbox, ordinary, receipts, true);
+  await expectSortingState(account, [fileAiReceipts]);
 });
 
 async function expectAllActive(scenario: ConnectionScenario, accounts: SavedConnection[]) {

@@ -59,3 +59,11 @@ The connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 
 1. Deliver two identified unread messages with no receipt evidence in their bodies. Put “Payment receipt for order NW-902” only in the first message's subject. Put “Northwind Receipt Service” only in the second message's sender display name and give it a generic subject. Arrange for the provider to answer yes for each message when it receives that message's evidence.
 2. Verify that both messages move to Work/Receipts and become read. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).
+
+## TC 017-08 — Use the body of a 100 MiB email to sort it and handle the next arrival
+
+**Use case** — [UC 009](../../1_features/uc-009-sort-incoming-email.md). [AI email content](../../4_technical-tweaks/ai-decision-service.md).
+
+1. Deliver an identified unread email whose complete encoded size is 100 MiB (104,857,600 bytes), including a short readable message and a large CSV attachment. Give it the subject “Document delivery” and put “Payment received for order NW-903” only in its readable body. Arrange a yes answer when the provider receives that evidence for this message's receipt question.
+2. Verify that the provider receives the receipt question for this message and returns the scripted answer. Verify that the sole copy is read in Work/Receipts and still measures 100 MiB.
+3. Deliver an identified ordinary-size unread follow-up. Give it separate receipt evidence in its body and arrange a yes answer for it. Verify a successful receipt decision for the follow-up and that its sole copy is read in Work/Receipts. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).
