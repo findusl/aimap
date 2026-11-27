@@ -2,7 +2,8 @@
   "name": "aimap-browser-tests",
   "private": true,
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:visual": "playwright test --config=visual.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1"

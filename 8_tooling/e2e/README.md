@@ -161,3 +161,5 @@ with the fixture address and port it can reach. For a separate container, set
 
 Use the [backend mutation runner](mutation/README.md) to measure which
 framework-generated changes the live acceptance chains detect.
+
+See [visual regression tests](visual-tests.md) for the six local screenshot comparisons and reference review workflow.
