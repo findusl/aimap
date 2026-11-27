@@ -37,7 +37,7 @@ Leave the email in the folder the other client chose and skip this arrival's out
 
 ### Sorting errors
 
-Log the error, mark the email as failed, and continue with other arrivals.
+Log the error for the operator, mark the email as failed, and continue with other arrivals. See [sorting diagnostics](../4_technical-tweaks/operational-diagnostics.md).
 
 #### The AI cannot answer a required question
 

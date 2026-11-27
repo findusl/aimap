@@ -41,7 +41,7 @@ class DecisionTimeoutTest(unittest.TestCase):
         self.addCleanup(mailbox.close)
         decider = DeciderFixture()
         self.addCleanup(decider.close)
-        path, address, output = start_backend(
+        path, address, _ = start_backend(
             self, Path(scratch.name), AIMAP_DECIDER_URL=decider.url, AIMAP_DECIDER_TIMEOUT_MS='750',
         )
         connection = dict(
@@ -89,7 +89,6 @@ class DecisionTimeoutTest(unittest.TestCase):
         wait_for('the failed decision outcome', lambda: history() == [(1, 'failed')])
         wait_for('the dropped decision request', lambda: not decider.request('pending', hold=hold))
         self.assertEqual(decider.request('observe', marker=original, question=question)['count'], 1)
-        self.assertIn('The AI decision service did not respond in time.', output.read_text())
         self.assertEqual(locations(original), [('INBOX', False)])
 
         new = 'next-email'

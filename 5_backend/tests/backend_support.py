@@ -12,6 +12,7 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / '8_tooling/e2e/fixtures/imap/tests'))
+sys.path.insert(0, str(ROOT / '8_tooling/e2e/fixtures/ai/tests'))
 from wire import Fixture, PASSWORD, USERNAME
 
 
@@ -68,13 +69,13 @@ def start_backend(test, directory, **settings):
     return path, address, output
 
 
-def start_backend_process(test, directory, **settings):
+def start_backend_process(test, directory, *, stderr=None, **settings):
     path = directory / 'aimap.sqlite3'
     output = directory / 'backend.log'
     binary = ROOT / '5_backend/target/debug' / ('aimap.exe' if os.name == 'nt' else 'aimap')
     env = {**os.environ, 'AIMAP_BIND': '127.0.0.1:0', 'AIMAP_DB_PATH': str(path), **settings}
     with output.open('w') as log:
-        backend = subprocess.Popen([binary], env=env, stdout=log, stderr=subprocess.STDOUT)
+        backend = subprocess.Popen([binary], env=env, stdout=log, stderr=stderr if stderr is not None else subprocess.STDOUT)
     test.addCleanup(stop_backend, backend)
 
     def address():

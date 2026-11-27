@@ -13,3 +13,7 @@ For a provider that explicitly cannot supply a decision, the fixture rejects the
 To simulate a provider returning unusable probabilities, a case can script the exact `noul` or `choice` answer for a question of that type. The fixture sends the answer with HTTP 200 and preserves its values, including an out-of-range probability or a malformed choice distribution. Normal scripted decisions still validate their inputs and format the response as usual.
 
 For concurrent mailbox events, the provider can hold the next reply after it receives the question for an identified message. Tests can observe whether the reply is pending. Keep the reply on hold across states that name the pending decision. After the other mail client's change, release the reply if the request is still open. A client disconnect clears a pending reply.
+
+## AI_HTTP_REPLY_PEER
+
+The backend tests can start a loopback HTTP peer for one decision exchange and a later successful control. The peer records the submitted email state. For the first complete request, it can send a configured HTTP status and body or close the connection without a response. Later requests receive a valid positive answer to each requested true-or-false question. This peer allows tests to distinguish provider refusal and invalid reply data from a transport failure.
