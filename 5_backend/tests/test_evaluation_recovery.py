@@ -2,55 +2,13 @@
 
 import json
 from pathlib import Path
-import select
-import socket
-import socketserver
 import sqlite3
 import tempfile
-import threading
 import unittest
 from urllib.request import urlopen
 
 from backend_support import Fixture, PASSWORD, USERNAME, post_json, start_backend, wait_for
-
-
-class ImapRelay(socketserver.ThreadingTCPServer):
-    daemon_threads = True
-
-    def __init__(self, port):
-        super().__init__(('127.0.0.1', 0), ImapRelayHandler)
-        self.target = ('127.0.0.1', port)
-        self.dropped_fetch = threading.Event()
-        self.thread = threading.Thread(target=self.serve_forever)
-        self.thread.start()
-
-    def close(self):
-        self.shutdown()
-        self.server_close()
-        self.thread.join()
-
-
-class ImapRelayHandler(socketserver.BaseRequestHandler):
-    def handle(self):
-        client = self.request
-        with socket.create_connection(self.server.target) as peer:
-            pending = b''
-            while True:
-                ready, _, _ = select.select([client, peer], [], [])
-                for source in ready:
-                    data = source.recv(8192)
-                    if not data:
-                        return
-                    if source is peer:
-                        client.sendall(data)
-                        continue
-                    pending += data
-                    while b'\n' in pending:
-                        line, pending = pending.split(b'\n', 1)
-                        if b'BODY.PEEK[HEADER.FIELDS' in line and not self.server.dropped_fetch.is_set():
-                            self.server.dropped_fetch.set()
-                            return
-                        peer.sendall(line + b'\n')
+from relay import ImapRelay
 
 
 class EvaluationRecoveryTest(unittest.TestCase):
@@ -65,11 +23,11 @@ class EvaluationRecoveryTest(unittest.TestCase):
         self.addCleanup(scratch.cleanup)
         mailbox = Fixture()
         self.addCleanup(mailbox.close)
-        relay = ImapRelay(mailbox.port)
+        relay = ImapRelay(mailbox.port, drop_headers=True)
         self.addCleanup(relay.close)
         path, address, _ = start_backend(self, Path(scratch.name))
         draft = dict(
-            displayName='Evaluation recovery', serverAddress='127.0.0.1', port=relay.server_address[1],
+            displayName='Evaluation recovery', serverAddress='127.0.0.1', port=relay.port,
             security='unencrypted', useLogin=True, username=USERNAME, password=PASSWORD,
         )
         with post_json(f'{address}/api/connections', draft) as response:

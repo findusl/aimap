@@ -59,3 +59,11 @@ The backend wire tests can start a scripted peer on a separate loopback endpoint
 For a `LOGIN` transcript, the peer greets the client unauthenticated and advertises IMAP4rev1 without `LOGINDISABLED`. It checks the command prefix through the literal's octet count. It can send a matching `BAD`, close its sending side, and read up to the client's closure to detect any further bytes. For acceptance it sends a continuation, verifies exactly the agreed literal and command terminator, then sends a matching `OK` and serves the authenticated client's capability request. The peer can inject a deliberate `BAD` with an unrelated tag before the continuation. [IMAP literal exchange](https://www.rfc-editor.org/rfc/rfc9051.html#section-4.3)
 
 The scripted peer is compiled with the Rust backend tests because they drive the IMAP adapter directly over TCP. Its transcripts live alongside the [folder adapter tests](../../../../5_backend/src/imap/folders.rs) and the [mailbox adapter tests](../../../../5_backend/src/imap/mailbox/tests.rs). The browser fixtures use their own server implementations and endpoints.
+
+## IMAP_COMMAND_RELAY
+
+Backend tests for timing-sensitive IMAP interactions can route an unencrypted session through a relay in front of IMAP_PUSH. It forwards the exchange and can interrupt the first header-fetch connection while leaving the IDLE session in place. The relay reports when it made the interruption.
+
+The relay can close the current IDLE connection while retaining the existing command connection. It can temporarily decline new sessions at the same endpoint and report an attempted connection. The test can restore new sessions without changing the mailbox.
+
+For one mark-as-read command, the relay can forward the request to the mailbox and hold the server's reply. It reports receipt of the command and whether the client closed the command connection while the reply was held. The mailbox fixture remains available for independent inspection. Releasing the hold resumes forwarding on a still-open connection.

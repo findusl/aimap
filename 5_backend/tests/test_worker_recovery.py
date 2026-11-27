@@ -1,14 +1,19 @@
-"""Verifies BT 020 in 2_backend-tests/."""
+"""Verifies BT 020 and BT 023 in 2_backend-tests/."""
 
+from concurrent.futures import ThreadPoolExecutor, wait
+from http.client import HTTPConnection
 import json
 from pathlib import Path
 import tempfile
+from threading import Event
 import unittest
+from urllib.parse import urlsplit
 
 from backend_support import (
-    Fixture, PASSWORD, USERNAME, get_json, post_json, send_json,
+    Fixture, PASSWORD, USERNAME, get_json, post_json, send_json, start_backend,
     start_backend_process, stop_backend, wait_for,
 )
+from relay import ImapRelay
 
 
 READ_INVOICES = dict(
@@ -54,6 +59,11 @@ class WorkerRecoveryTest(unittest.TestCase):
         mailbox = Fixture()
         self.addCleanup(mailbox.close)
         return mailbox
+
+    def relay(self, mailbox):
+        relay = ImapRelay(mailbox.port)
+        self.addCleanup(relay.close)
+        return relay
 
     def connect(self, address, mailbox, name):
         draft = dict(
@@ -113,3 +123,70 @@ class WorkerRecoveryTest(unittest.TestCase):
         self.assertEqual(stopped_mailbox.request('counters')['attempts'], stopped_attempts)
         self.assertEqual(locations(active_mailbox, original), [('INBOX', False)])
         self.assertEqual(locations(stopped_mailbox, parked), [('INBOX', False)])
+
+    def hold_issued_read(self):
+        directory = self.scratch()
+        mailbox = self.mailbox()
+        relay = self.relay(mailbox)
+        _, address, _ = start_backend(self, directory)
+        saved = self.connect(address, relay, 'In-flight read')
+        save_rule(address, saved['id'])
+        wait_for('an established inbox watcher', lambda: mailbox.request('counters')['watchers'] == 1)
+        relay.hold_read.set()
+        message = deliver(mailbox, 'held-read-reply')
+        self.assertTrue(relay.read_held.wait(timeout=5), 'No read command reached the relay')
+        wait_for_read(mailbox, message)
+        return mailbox, relay, address, saved['id'], message
+
+    def test_stop_acknowledges_disconnection_with_a_read_reply_held(self):
+        mailbox, relay, address, connection_id, message = self.hold_issued_read()
+        path = f'/api/connections/{connection_id}/activity'
+        sent = Event()
+
+        def stop():
+            client = HTTPConnection(urlsplit(address).netloc, timeout=5)
+            try:
+                client.request('PUT', path, b'{"active":false}', {'Content-Type': 'application/json'})
+                sent.set()
+                with client.getresponse() as response:
+                    return response.status, json.load(response)
+            finally:
+                client.close()
+
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            stopped = executor.submit(stop)
+            try:
+                self.assertTrue(sent.wait(timeout=5), 'The Stop request was not sent')
+                completed, _ = wait([stopped], timeout=0.5)
+                if completed:
+                    self.assertEqual(stopped.result()[0], 200)
+                    self.assertTrue(relay.abandoned_read.wait(timeout=0.15), (
+                        'Stop replied while the held IMAP command session was still open'
+                    ))
+            finally:
+                relay.release_read.set()
+            status, connection = stopped.result(timeout=5)
+        self.assertEqual((status, connection['status']), (200, 'notConnected'))
+        wait_for('both mailbox sessions to close', lambda: mailbox.request('counters')['sessions'] == 0)
+        self.assertEqual(locations(mailbox, message), [('INBOX', True)])
+        with send_json('PUT', f'{address}{path}', {'active': True}) as response:
+            self.assertEqual(json.load(response)['status'], 'connected')
+        wait_for_read(mailbox, deliver(mailbox, 'after-restarting-from-stop'))
+
+    def test_watch_loss_reports_reconnecting_with_a_read_reply_held(self):
+        mailbox, relay, address, _, message = self.hold_issued_read()
+        relay.refuse_connections.set()
+        relay.close_watcher()
+        try:
+            wait_for('reconnecting to be reported while the IMAP reply is held', lambda: (
+                get_json(f'{address}/api/connections')[0]['status'] == 'reconnecting'
+            ))
+        finally:
+            relay.release_read.set()
+            relay.refuse_connections.clear()
+        wait_for('the mailbox watcher to reconnect', lambda: mailbox.request('counters')['watchers'] == 1)
+        wait_for('the active connection to report connected again', lambda: (
+            get_json(f'{address}/api/connections')[0]['status'] == 'connected'
+        ))
+        wait_for_read(mailbox, deliver(mailbox, 'after-watch-reconnect'))
+        self.assertEqual(locations(mailbox, message), [('INBOX', True)])
