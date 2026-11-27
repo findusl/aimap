@@ -4,6 +4,9 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+import unittest
+from urllib.error import HTTPError
+from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
 
@@ -17,6 +20,19 @@ def post_json(url, data):
         Request(url, data=json.dumps(data).encode(), headers={'Content-Type': 'application/json'}),
         timeout=12,
     )
+
+
+def request_json(address, method, route, data=None):
+    body = json.dumps(data).encode() if data is not None else None
+    headers = {'Content-Type': 'application/json'} if body is not None else {}
+    request = Request(urljoin(address, route), data=body, headers=headers, method=method)
+    try:
+        response = urlopen(request, timeout=12)
+    except HTTPError as error:
+        response = error
+    with response:
+        payload = response.read()
+        return response.status, json.loads(payload) if payload else None, response.headers
 
 
 def wait_for(description, condition):
@@ -54,3 +70,28 @@ def start_backend(test, directory, **settings):
         return next((line.removeprefix(prefix) for line in lines if line.startswith(prefix)), '')
 
     return path, wait_for('the backend address', address), output
+
+
+CONNECTIONS = '/api/connections'
+
+
+def connection_draft(mailbox, name='HTTP test mailbox'):
+    return dict(
+        displayName=name, serverAddress='127.0.0.1', port=mailbox.port,
+        security='unencrypted', useLogin=True, username=USERNAME, password=PASSWORD,
+    )
+
+
+def rule_draft(title, position=1, *, condition=None, actions=None):
+    return dict(
+        title=title, position=position, continueAfterMatch=False, match='all',
+        conditions=[condition or dict(kind='text', field='subject', comparison='contains', value='invoice')],
+        actions=actions or dict(markAsRead=True),
+    )
+
+
+class HttpContractTest(unittest.TestCase):
+    def request(self, method, route, data=None, *, expected):
+        status, body, headers = request_json(self.address, method, route, data)
+        self.assertEqual(status, expected, f'{method} {route} returned {body!r}')
+        return body, headers
