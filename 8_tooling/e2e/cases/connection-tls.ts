@@ -9,14 +9,15 @@ import { connectionEditor, expectEmptyOverview } from '../support/connection-edi
 
 const displayName = 'IMAP_PUSH';
 
-for (const [variant, security, saslPlainOnly] of [
-  ['Implicit TLS', 'Implicit TLS', false],
-  ['STARTTLS', 'STARTTLS', false],
-  ['STARTTLS / SASL PLAIN only', 'STARTTLS', true],
+for (const [variant, security, saslPlainOnly, retryPassword] of [
+  ['Implicit TLS', 'Implicit TLS', false, false],
+  ['STARTTLS', 'STARTTLS', false, false],
+  ['STARTTLS / SASL PLAIN only', 'STARTTLS', true, false],
+  ['STARTTLS / SASL PLAIN only / retry after rejected password', 'STARTTLS', true, true],
 ] as const) {
   const upgrade: ConnectionEvent[] = security === 'STARTTLS' ? [{ kind: 'startTls' }] : [];
 
-  chainCase('001-11', '002', { variant, produces: { tls: true } }, async ({ scenario, page, step }) => {
+  chainCase('001-11', '002', { variant, produces: { tls: true } }, async ({ scenario, page, step, skip }) => {
     step(1);
     const mailbox = await scenario.mailbox('IMAP_PUSH', { security, ...(saslPlainOnly && { saslPlainOnly }) });
     const tlsLogin: ConnectionEvent[] = [
@@ -27,15 +28,40 @@ for (const [variant, security, saslPlainOnly] of [
 
     await scenario.draft(mailbox, displayName);
     const editor = connectionEditor(page);
-    await editor.getByRole('button', { name: 'Test connection', exact: true }).click();
+    const testConnection = editor.getByRole('button', { name: 'Test connection', exact: true });
     const status = editor.getByRole('status');
+    let rejectedConnections = 0;
+    if (retryPassword) {
+      step(2);
+      const password = editor.getByLabel('Password', { exact: true });
+      await password.fill(`${mailbox.settings.password}-wrong`);
+      await testConnection.click();
+      await expect.poll(() => mailbox.connections()).toContainEqual(
+        expect.objectContaining({
+          events: [...upgrade, { kind: 'tlsEstablished' }, { kind: 'login', tls: true, succeeded: false }],
+        }),
+      );
+      await expect(status).toHaveAttribute('data-testid', 'connection-test-login-failed');
+      await expect(status).toBeVisible();
+      await expect(status).toHaveText(/credentials|password|authenticat|log[ -]?in/i);
+
+      const rejected = await mailbox.connections();
+      expect(rejected.filter(connection => connection.authenticated)).toEqual([]);
+      rejectedConnections = rejected.length;
+      await password.fill(mailbox.settings.password);
+    } else skip(2);
+
+    step(3);
+    await testConnection.click();
     await expect(status).toHaveAttribute('data-testid', 'connection-test-success');
     await expect(status).toBeVisible();
     await expect(status).toHaveText(/\S/);
     const testedConnections = await mailbox.connections();
-    expect(testedConnections).toContainEqual(expect.objectContaining({ authenticated: true, events: tlsLogin }));
+    expect(testedConnections.slice(rejectedConnections)).toContainEqual(
+      expect.objectContaining({ authenticated: true, events: tlsLogin }),
+    );
 
-    step(2);
+    step(4);
     const saved = await scenario.save(mailbox, displayName);
     await scenario.expectCount(1);
     await scenario.expectState(saved, 'Connected');
@@ -45,7 +71,7 @@ for (const [variant, security, saslPlainOnly] of [
     const events = (await mailbox.connections()).flatMap(connection => connection.events);
     expect(events).not.toContainEqual({ kind: 'tlsFailed' });
     expect(events).not.toContainEqual(expect.objectContaining({ kind: 'login', tls: false }));
-    step(3);
+    step(5);
     await scenario.expectNoRules(displayName);
   });
 }
