@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / '8_tooling/e2e/fixtures/imap/tests'))
-sys.path.insert(0, str(ROOT / '8_tooling/e2e/fixtures/ai/tests'))
+sys.path.insert(1, str(ROOT / '8_tooling/e2e/fixtures/ai/tests'))
 from wire import Fixture, PASSWORD, USERNAME
 
 
