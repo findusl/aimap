@@ -40,6 +40,8 @@ The fixture provides the folders named in a case for its mailbox. As another mai
 
 To arrange a concurrent read, the fixture can wait for the next IMAP `STORE` command that would mark one identified unread message read. On receiving that command, it applies the other mail client's read change and replies to the requesting client with a tagged refusal. The fixture reports the refusal, and a subsequent flag read returns the new read state. The arrangement applies once and leaves other messages' flag changes available.
 
+Tests can also arrange for another client to clear the read flag during the next non-silent `STORE` command that would mark one identified unread message read. The requesting session receives the read flag set by its request and then the unread flags from the other client, before the tagged successful completion. Subsequent flag reads return the unread state. The fixture reports when it has applied the concurrent change. [IMAP STORE and unsolicited flag updates](https://www.rfc-editor.org/rfc/rfc9051.html#section-6.4.6)
+
 When the fixture provides a child path, any parent path that was never explicitly added is a hierarchy entry only. The server lists that parent with the `\Noselect` attribute, rejects selecting it, and rejects moving mail to it. A parent that is explicitly added can also receive mail. [IMAP LIST attributes](https://www.rfc-editor.org/rfc/rfc3501.html#section-7.2.2)
 
 The fixture can make a prepared batch of messages visible in an inbox together. It can also report the stored size of an identified message in bytes, including headers and body.

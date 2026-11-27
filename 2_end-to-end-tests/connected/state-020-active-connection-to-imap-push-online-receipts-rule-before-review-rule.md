@@ -49,3 +49,12 @@ One connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 2. Arrange for another mail client to mark the next identified invoice read while the [IMAP fixture](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) refuses AIMAP's request to mark it read. Deliver that invoice unread, then verify the refusal at the fixture.
 3. Deliver a second unread invoice with normal service. Verify that both invoices move to Work/Review and are read.
 4. Restore the first rule's move action to Work/Receipts and remove **Mark as read**. Verify the original order and settings in [State 020](state-020-active-connection-to-imap-push-online-receipts-rule-before-review-rule.md).
+
+## TC 020-07 — Skip the move when another mail client undoes the read during the request
+
+**Use case** — [UC 009 — An action fails](../../1_features/uc-009-sort-incoming-email.md#an-action-fails).
+
+1. Edit **File receipts** to mark matches read instead of moving them. Leave **Continue after match** on and **Review invoices** in second position. Verify the edit confirmation.
+2. Arrange for another mail client to clear the read flag on the next identified invoice during AIMAP's request to mark it read. Deliver that invoice unread and verify that the [IMAP fixture](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) applied the concurrent change before completing the request.
+3. Deliver a second unread invoice with normal service. Verify it moves to Work/Review and is read. Verify the first invoice is still unread in the inbox.
+4. Restore the first rule's move action to Work/Receipts and remove **Mark as read**. Verify the original order and settings in [State 020](state-020-active-connection-to-imap-push-online-receipts-rule-before-review-rule.md).

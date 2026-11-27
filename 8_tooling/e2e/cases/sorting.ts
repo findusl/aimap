@@ -109,34 +109,42 @@ chainCase('020-01', '020', {}, async ({ chain, step }) => {
   await expectSortingState(account, [fileReceipts, reviewInvoices]);
 });
 
-chainCase('020-06', '020', {}, async ({ chain, step }) => {
-  const account = chain.first;
-  const { ui, mailbox } = account;
-  step(1);
-  await ui.edit(fileReceipts.title);
-  await ui.move.uncheck();
-  await ui.markRead.check();
-  await expect(ui.continueAfter).toBeChecked();
-  await ui.save('edit');
+for (const [id, clearsRead] of [['020-06', false], ['020-07', true]] as const) {
+  chainCase(id, '020', {}, async ({ chain, step }) => {
+    const account = chain.first;
+    const { ui, mailbox } = account;
+    step(1);
+    await ui.edit(fileReceipts.title);
+    await ui.move.uncheck();
+    await ui.markRead.check();
+    await expect(ui.continueAfter).toBeChecked();
+    await ui.save('edit');
 
-  step(2);
-  const invoice = prepareMail(mailbox, 'invoice read by another client');
-  await mailbox.readBeforeRefusal(invoice.id);
-  await mailbox.deliver(invoice);
-  await expect.poll(() => mailbox.foldersAtFirstRejection(invoice.id, 'read')).toEqual(['INBOX']);
+    step(2);
+    const invoice = prepareMail(mailbox, 'invoice with concurrent read change');
+    if (clearsRead) {
+      await mailbox.unreadDuringStore(invoice.id);
+      await mailbox.deliver(invoice);
+      await expect.poll(() => mailbox.clearedReadDuringStore(invoice.id)).toBe(true);
+    } else {
+      await mailbox.readBeforeRefusal(invoice.id);
+      await mailbox.deliver(invoice);
+      await expect.poll(() => mailbox.foldersAtFirstRejection(invoice.id, 'read')).toEqual(['INBOX']);
+    }
 
-  step(3);
-  const next = await mailbox.deliver({ subject: 'invoice with an ordinary read action' });
-  await expectMessage(mailbox, next, review, true);
-  await expectMessage(mailbox, invoice.id, review, true);
+    step(3);
+    const next = await mailbox.deliver({ subject: 'invoice with an ordinary read action' });
+    await expectMessage(mailbox, next, review, true);
+    await expectMessage(mailbox, invoice.id, clearsRead ? 'INBOX' : review, !clearsRead);
 
-  step(4);
-  await ui.edit(fileReceipts.title);
-  await ui.chooseFolder(receipts);
-  await ui.markRead.uncheck();
-  await ui.save('edit');
-  await expectSortingState(account, [fileReceipts, reviewInvoices]);
-});
+    step(4);
+    await ui.edit(fileReceipts.title);
+    await ui.chooseFolder(receipts);
+    await ui.markRead.uncheck();
+    await ui.save('edit');
+    await expectSortingState(account, [fileReceipts, reviewInvoices]);
+  });
+}
 
 chainCase('020-05', '020', {}, async ({ chain, ai, step }) => {
   const account = chain.first;

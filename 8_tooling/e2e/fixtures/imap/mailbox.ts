@@ -158,6 +158,12 @@ export class ImapMailbox {
   async readBeforeRefusal(message: string) {
     await this.process.request({ command: 'readBeforeRefusal', message });
   }
+  async unreadDuringStore(message: string) {
+    await this.process.request({ command: 'unreadDuringStore', message });
+  }
+  clearedReadDuringStore(message: string) {
+    return this.process.request<boolean>({ command: 'clearedReadDuringStore', message });
+  }
   async allow(message: string, action: Action) {
     await this.process.request({ command: 'reject', message, action, reject: false });
   }

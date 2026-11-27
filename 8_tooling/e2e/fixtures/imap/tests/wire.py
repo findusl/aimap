@@ -249,6 +249,24 @@ class ImapWireTest(unittest.TestCase):
         self.assertEqual(lines[-1], b'a3 BAD IDLE is unavailable\r\n')
         self.assertEqual(fixture.request('counters')['watchers'], 0)
 
+    def test_reports_a_read_then_a_concurrent_unread_in_the_same_store_reply(self):
+        fixture = Fixture()
+        self.addCleanup(fixture.close)
+        invoice = 'read-then-unread@example.test'
+        fixture.request('unreadDuringStore', message=invoice)
+        fixture.request('deliver', messages=[{'id': invoice, 'subject': 'Invoice'}])
+        with imaplib.IMAP4('127.0.0.1', fixture.port, timeout=5) as client:
+            client.login(USERNAME, PASSWORD)
+            client.select('INBOX')
+            result, flags = client.uid('STORE', '1', '+FLAGS', r'(\Seen)')
+            self.assertEqual(result, 'OK')
+            self.assertEqual(len(flags), 2)
+            self.assertIn(rb'FLAGS (\Seen)', flags[0])
+            self.assertIn(b'FLAGS ()', flags[1])
+            self.assertIn(b'FLAGS ()', client.uid('FETCH', '1', '(FLAGS)')[1][0])
+        self.assertTrue(fixture.request('clearedReadDuringStore', message=invoice))
+        self.assertEqual(fixture.request('inspect', ids=[invoice])[invoice][0]['read'], False)
+
     def test_idle_and_scoped_mutation_refusals(self):
         fixture = Fixture()
         self.addCleanup(fixture.close)

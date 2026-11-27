@@ -176,6 +176,12 @@ enum Command {
 	ReadBeforeRefusal {
 		message: String,
 	},
+	UnreadDuringStore {
+		message: String,
+	},
+	ClearedReadDuringStore {
+		message: String,
+	},
 	Rejections {
 		message: String,
 		action: Action,
@@ -222,6 +228,8 @@ fn control(state: &mut State, command: Command, changes: &watch::Sender<()>) -> 
 			reject,
 		} => mailbox.reject(message, action, reject),
 		Command::ReadBeforeRefusal { message } => mailbox.schedule_read_before_refusal(message),
+		Command::UnreadDuringStore { message } => mailbox.schedule_unread_during_store(message),
+		Command::ClearedReadDuringStore { message } => return Ok(json!(mailbox.cleared_read_during_store(&message))),
 		Command::Deliver { messages } => {
 			let ids = mailbox.deliver(messages)?;
 			changes.send_replace(());

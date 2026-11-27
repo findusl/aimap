@@ -73,6 +73,7 @@ pub struct Mailbox {
 	delivered: BTreeSet<String>,
 	refusals: BTreeSet<(String, Action)>,
 	read_before_refusal: BTreeSet<String>,
+	unread_during_store: BTreeMap<String, bool>,
 	rejections: BTreeMap<(String, Action), Vec<Vec<String>>>,
 }
 
@@ -109,6 +110,7 @@ impl Mailbox {
 			delivered: BTreeSet::new(),
 			refusals: BTreeSet::new(),
 			read_before_refusal: BTreeSet::new(),
+			unread_during_store: BTreeMap::new(),
 			rejections: BTreeMap::new(),
 		};
 		mailbox.add_folder("INBOX");
@@ -248,6 +250,21 @@ impl Mailbox {
 		};
 		self.record_rejection((id.clone(), Action::Read));
 		true
+	}
+
+	pub fn schedule_unread_during_store(&mut self, id: String) {
+		self.unread_during_store.insert(id, false);
+	}
+
+	pub fn take_unread_during_store(&mut self, message: &Message) -> bool {
+		let Some(applied) = message.id.as_ref().and_then(|id| self.unread_during_store.get_mut(id)) else {
+			return false;
+		};
+		!std::mem::replace(applied, true)
+	}
+
+	pub fn cleared_read_during_store(&self, id: &str) -> bool {
+		self.unread_during_store.get(id) == Some(&true)
 	}
 
 	pub fn refuses(&mut self, message: &Message, action: Action) -> bool {

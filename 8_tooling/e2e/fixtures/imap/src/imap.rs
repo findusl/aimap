@@ -859,13 +859,19 @@ fn store(
 		updates.push((sequence, message, changed));
 	}
 	let mut changed = false;
-	for (sequence, message, update) in updates {
+	for (sequence, mut message, update) in updates {
+		let marks_read = message.flags.contains(SEEN) && !selection.known[sequence - 1].1.contains(SEEN);
 		if update {
 			set_flags(mailbox, selection, sequence, &message);
 			changed = true;
 		}
 		if let Some(response) = response.as_deref_mut() {
 			fetch::flag_data(response, sequence, message.uid, &message.flags);
+			if marks_read && mailbox.take_unread_during_store(&message) {
+				message.flags.remove(SEEN);
+				set_flags(mailbox, selection, sequence, &message);
+				fetch::flag_data(response, sequence, message.uid, &message.flags);
+			}
 		}
 	}
 	Completion::new("OK STORE completed", changed)
