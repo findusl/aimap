@@ -8,25 +8,25 @@ Eleven historical-only IDs have source-level counterparts among the new keys. Ni
 
 The stock pinned cargo-fallow 0.5.0 changed-line list selects exactly these 13 current-only IDs. The check uses cargo-nextest 0.9.152, Rust 1.89.0 and the existing Rust tests in an isolated checkout. Its outcomes apply to that selection. The 796 common IDs received no fresh mutation verdict in this check.
 
-The clean baseline passed all **27** Rust tests. Its clean build took 2 minutes 39 seconds, already beyond the 150-second mutant-start budget. The run was stopped during the coverage build. **All 13 rows have no fresh mutation result.** No current native kill, no-coverage or compiler verdict is assigned.
+The clean and inactive-schema baselines each passed all **27** Rust tests, and the coverage map included all 27. The run finished in 1 minute 51 seconds with **7 killed**, **2 survived**, **2 no coverage**, and **2 compile errors**. It reached all 13 candidate outcomes and supersedes the earlier budget trial.
 
 | Current ID | Function | Source change | Stock result |
 | --- | --- | --- | --- |
-| `9813eb460b0fe704` | `imap::enter_idle` | Return a default IDLE session | No fresh result |
-| `6cce17e7d081b900` | `imap::enter_idle` | Ignore acceptance of IDLE | No fresh result |
-| `0068bd5f36e374ab` | `Protocol::enqueue` | Return a default instead of queuing a command | No fresh result |
-| `9c76c18b74d392b2` | `Protocol::command` | Return success without sending an IMAP command | No fresh result |
-| `6c416944eb73e576` | `protocol::command_result` | Treat any incoming event as a successful completion | No fresh result |
-| `6646e472b8068e8a` | `protocol::command_result` | Recognize no command completion | No fresh result |
-| `f7b190e811980c68` | `protocol::command_result` | Discard the literal rejection event | No fresh result |
-| `5556d7e5a7a13fb3` | `model::normalize_host` | Accept an empty normalized hostname | No fresh result |
-| `a67137761a0272ea` | `model::normalize_host` | Reject every hostname | No fresh result |
-| `bb78e0fbac92a6b4` | `Watcher::apply_replay_actions` | Skip replay actions and retirement | No fresh result |
-| `a0d1b3a54cec59fc` | `Watcher::apply_replay_actions` | Invert the response to the replay claim | No fresh result |
-| `ea08fa6152ecdd4d` | `Watcher::claim_replay_actions` | Report a successful claim without checking Stop or retiring the candidate | No fresh result |
-| `142754b605602438` | `Watcher::claim_replay_actions` | Report an unsuccessful claim without retiring the candidate | No fresh result |
+| `9813eb460b0fe704` | `imap::enter_idle` | Return a default IDLE session | Compile error (`E0277`). The trait bound `imap::Idle: Default` is not satisfied |
+| `6cce17e7d081b900` | `imap::enter_idle` | Ignore acceptance of IDLE | Killed by `supported_peers_acknowledge_idle_again_after_an_inbox_scan` |
+| `0068bd5f36e374ab` | `Protocol::enqueue` | Return a default instead of queuing a command | Compile error (`E0277`). The trait bound `imap_next::imap_types::core::Tag<'_>: Default` is not satisfied |
+| `9c76c18b74d392b2` | `Protocol::command` | Return success without sending an IMAP command | Killed by `lists_a_repeated_wire_mailbox_once` |
+| `6c416944eb73e576` | `protocol::command_result` | Treat any incoming event as a successful completion | Killed by `lists_a_repeated_wire_mailbox_once` |
+| `6646e472b8068e8a` | `protocol::command_result` | Recognize no command completion | Killed by `lists_a_repeated_wire_mailbox_once` |
+| `f7b190e811980c68` | `protocol::command_result` | Discard the literal rejection event | Killed by `login_waits_for_literal_continuation_or_matching_rejection` |
+| `5556d7e5a7a13fb3` | `model::normalize_host` | Accept an empty normalized hostname | Survived |
+| `a67137761a0272ea` | `model::normalize_host` | Reject every hostname | Survived |
+| `bb78e0fbac92a6b4` | `Watcher::apply_replay_actions` | Skip replay actions and retirement | No coverage in the stock Rust run |
+| `a0d1b3a54cec59fc` | `Watcher::apply_replay_actions` | Invert the response to the replay claim | No coverage in the stock Rust run |
+| `ea08fa6152ecdd4d` | `Watcher::claim_replay_actions` | Report a successful claim without checking Stop or retiring the candidate | Killed by `replay_claim_respects_pending_stop_or_a_closed_channel` |
+| `142754b605602438` | `Watcher::claim_replay_actions` | Report an unsuccessful claim without retiring the candidate | Killed by `replay_claim_respects_pending_stop_or_a_closed_channel` |
 
-The two default-return stubs would require `Default` for `Tag` and `Idle`, respectively. The pinned definitions lack those implementations. This is a source-based compiler expectation. The Rust tests directly drive the IMAP command and replay-claim paths. The public draft check and opted-in action cases provide other candidate oracles outside this stock Rust run.
+The two new `claim_replay_actions` stubs were both killed by BT 033. Its direct claim check does not reach the caller’s opted-in action path, where both changed sites had no line coverage. Both `normalize_host` stubs survived their selected Rust tests. The public draft-validation test and opted-in rule edit browser case were outside this run. The two default-return stubs failed schema compilation and the tool confirmed the same compiler errors in isolated rebuilds.
 
 ## Historical counterparts
 
@@ -49,8 +49,8 @@ Each pair follows the effect of a rewritten source site. The left ID remains his
 To reproduce the filter, add a root Cargo workspace with `5_backend` as its only member in a disposable checkout, and copy `5_backend/Cargo.lock` to the workspace root. Use the pinned tool versions above. Add `--list` to check scope without running tests.
 
 ```sh
-cargo fallow mutants --frozen --format json --in-diff 651896e --jobs 1 \
-  --timeout 20 --time-budget 150 --no-doctests \
+cargo fallow mutants --frozen --format json --in-diff 651896e --jobs 4 \
+  --timeout 20 --no-doctests \
   --file 5_backend/src/imap/mod.rs --file 5_backend/src/imap/protocol.rs \
   --file 5_backend/src/model.rs --file 5_backend/src/supervisor/worker/processing.rs
 ```
