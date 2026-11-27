@@ -16,8 +16,12 @@ from wire import Fixture, PASSWORD, USERNAME
 
 
 def post_json(url, data):
+    return send_json('POST', url, data)
+
+
+def send_json(method, url, data):
     return urlopen(
-        Request(url, data=json.dumps(data).encode(), headers={'Content-Type': 'application/json'}),
+        Request(url, method=method, data=json.dumps(data).encode(), headers={'Content-Type': 'application/json'}),
         timeout=12,
     )
 
@@ -33,6 +37,11 @@ def request_json(address, method, route, data=None):
     with response:
         payload = response.read()
         return response.status, json.loads(payload) if payload else None, response.headers
+
+
+def get_json(url):
+    with urlopen(url, timeout=12) as response:
+        return json.load(response)
 
 
 def wait_for(description, condition):
@@ -55,6 +64,11 @@ def stop_backend(backend):
 
 
 def start_backend(test, directory, **settings):
+    path, address, output, _ = start_backend_process(test, directory, **settings)
+    return path, address, output
+
+
+def start_backend_process(test, directory, **settings):
     path = directory / 'aimap.sqlite3'
     output = directory / 'backend.log'
     binary = ROOT / '5_backend/target/debug' / ('aimap.exe' if os.name == 'nt' else 'aimap')
@@ -64,12 +78,12 @@ def start_backend(test, directory, **settings):
     test.addCleanup(stop_backend, backend)
 
     def address():
-        test.assertIsNone(backend.poll(), 'Backend exited during startup')
+        test.assertIsNone(backend.poll(), f'Backend exited during startup:\n{output.read_text()}')
         prefix = 'AIMAP listening on '
         lines = output.read_text().splitlines()
         return next((line.removeprefix(prefix) for line in lines if line.startswith(prefix)), '')
 
-    return path, wait_for('the backend address', address), output
+    return path, wait_for('the backend address', address), output, backend
 
 
 CONNECTIONS = '/api/connections'
