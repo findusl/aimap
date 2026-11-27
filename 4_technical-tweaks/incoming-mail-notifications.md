@@ -26,3 +26,5 @@ For [resumed sorting](../1_features/uc-150-start-or-stop-imap-connection.md#mail
 ## Recovering from a history write failure
 
 While a saved connection is watching its inbox, a temporary write failure can interrupt recording the outcome for a [message that matches no rules](../1_features/uc-009-sort-incoming-email.md#no-rule-matches). Once storage accepts writes again, automatically record that message as processed if it is still in the inbox. Retain earlier outcomes and continue processing later arrivals.
+
+If recording history interrupts the watcher, schedule the next session attempt 500 milliseconds after the interrupted attempt ends. An explicit **Stop** can cancel that pause. This storage retry uses a short delay so persisting the same outcome can resume without spinning on a write refusal.

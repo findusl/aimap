@@ -25,11 +25,15 @@ impl StartedAttempt {
 	}
 
 	async fn lose_contact_after(self, duration: Duration) -> Instant {
+		self.interrupt_after(duration, Interruption::ContactLost).await
+	}
+
+	async fn interrupt_after(self, duration: Duration, reason: Interruption) -> Instant {
 		sleep(duration).await;
 		let interrupted_at = Instant::now();
 		self.finish
 			.send(Attempt::Interrupted {
-				reason: Interruption::ContactLost,
+				reason,
 				opened_at: self.started_at,
 				interrupted_at,
 			})
@@ -155,5 +159,23 @@ async fn stop_cancels_wait_and_a_failed_explicit_start_stays_inactive() {
 	let mut connection = RetryLoop::start();
 	let first = connection.expect_attempt(Instant::now(), false).await;
 	first.fail_after(Duration::from_secs(3)).await;
+	connection.verify_no_retry().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn history_write_failure_waits_before_retrying_and_allows_stop() {
+	let mut connection = RetryLoop::start();
+	let first = connection.expect_attempt(Instant::now(), false).await;
+	let ended_at = first
+		.interrupt_after(Duration::from_secs(3), Interruption::HistoryWriteFailed)
+		.await;
+	let second = connection
+		.expect_attempt(ended_at + Duration::from_millis(500), true)
+		.await;
+	second
+		.interrupt_after(Duration::ZERO, Interruption::HistoryWriteFailed)
+		.await;
+	sleep(Duration::from_millis(499)).await;
+	connection.stop();
 	connection.verify_no_retry().await;
 }
