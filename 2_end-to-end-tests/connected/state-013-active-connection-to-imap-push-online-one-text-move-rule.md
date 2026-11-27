@@ -95,3 +95,14 @@ One connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 
 1. Open **Filtering rules**. Verify the view identifies the connection by name and lists only **File receipts**. [UC 210](../../1_features/uc-210-view-filtering-rules.md)
 2. Verify that **Move up** and **Move down** are both disabled for that rule. The destination is [State 013](state-013-active-connection-to-imap-push-online-one-text-move-rule.md).
+
+## TC 013-12 — A failed Stop leaves the connection active
+
+**Use case** — [UC 150](../../1_features/uc-150-start-or-stop-imap-connection.md#an-active-connection-cannot-be-stopped).
+
+**Fixture** — [STORAGE_FAULTS](../../8_tooling/e2e/fixtures/storage/spec.md#storage_faults).
+
+**Required next case**: TC 013-01
+
+1. Arrange for the fixture to reject saving a Stop for the active connection. Choose **Stop** and verify the overview reports that Stop failed while the fault is in place.
+2. Remove the fault and reopen the overview. The original connection still shows **Connected** with its switch on and its saved rule intact, in [State 013](state-013-active-connection-to-imap-push-online-one-text-move-rule.md).

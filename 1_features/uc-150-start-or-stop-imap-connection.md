@@ -28,6 +28,10 @@ While the connection is reconnecting, the service starts the next automatic atte
 
 If the saved settings or server fail to meet the [connection requirements](uc-140-test-imap-connection.md#business-rules), the service shows **Not connected** and explains the failure when the reason is known. The connection stays inactive until the user retries or [changes the server settings](uc-130-edit-imap-connection.md#business-rules).
 
+### An active connection cannot be stopped
+
+If the service cannot save the requested Stop, it reports that Stop failed. The connection remains active with its saved settings and rules, and the service continues [sorting incoming email](uc-009-sort-incoming-email.md) without another Start.
+
 ### An active connection loses contact with its server
 
 If an active connection loses contact with the mailbox it was watching, the service tells the user it is reconnecting. It automatically retries the same settings until it reconnects or the user chooses **Stop**.

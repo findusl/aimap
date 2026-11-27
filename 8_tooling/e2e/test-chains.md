@@ -43,6 +43,8 @@ A bounded worker pool can run independent chains concurrently. Default to one wo
 
 Run against a single existing deployment only with one worker. A fixed decision fixture port or a custom decision URL also requires one worker. For managed parallel deployments, bind each decision fixture to an OS-assigned port and direct only its chain's application to that port.
 
+Cases using [STORAGE_FAULTS](fixtures/storage/spec.md#storage_faults) require a runner-managed deployment. Existing-deployment runs omit these cases from default selection and route planning. An explicit selection or replay requiring such a case is rejected before opening the browser.
+
 ## Failure and replay
 
 On the first unmet expectation, stop that chain. Its resulting state is uncertain. Let the independent chains finish their planned work. Record the seed, planned chain and ordered executed trace, including case IDs, variants, fixture inputs and events needed for replay, the first failing step, and the remaining unexecuted steps and cases. Replay a recorded chain on a clean deployment to reproduce the history that exposed the failure.

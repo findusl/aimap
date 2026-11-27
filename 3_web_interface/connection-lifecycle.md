@@ -16,6 +16,8 @@ The following test identifiers distinguish visible feedback with flexible wordin
 
 The connection editor shows the current test result in a status region. A TLS verification failure identifies that the test could not establish a trusted TLS connection. [UC 140](../1_features/uc-140-test-imap-connection.md#the-test-fails)
 
+When an explicit Stop fails, the overview shows its operation notice (`role="status"` and `data-overview-notice`) with the `error` class. [UC 150](../1_features/uc-150-start-or-stop-imap-connection.md#an-active-connection-cannot-be-stopped)
+
 | Location | Result | Test identifier |
 | --- | --- | --- |
 | Overview | Saving a new connection, saving an edit, or deleting a connection succeeded | `connection-added`, `connection-updated`, `connection-deleted` |
