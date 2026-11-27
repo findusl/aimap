@@ -71,7 +71,8 @@ It stages a private Cargo workspace from the current backend, migrations, fronte
 and browser suite. The mutation target is the AIMAP Rust binary. Its sole Cargo
 test target exposes the registered ordinary browser variants. Every `--case`
 argument is one exact variant key, including its history. With no case arguments
-the catalog contains every ordinary variant. The three scale cases are excluded.
+the native catalog contains every ordinary variant. Scale variants are available
+through the optional follow-up below.
 
 Use Python 3.10+, the browser prerequisites above, a populated Cargo cache and
 the Rust `llvm-tools-preview` component matching the active compiler. The launcher
@@ -132,3 +133,33 @@ failed when an assertion fails at the same numbered step of the same successor
 variant in its exact isolated ordered run and clean controls pass. An ambiguous
 successor failure makes the run inconclusive. A required suffix does not extend
 the target's LLVM counter window.
+
+### Scale follow-up
+
+Supply repeatable `--scale-case` arguments to run exact scale variants once the
+ordinary native report is available. The ordinary coverage map, test selection
+and `result.json` still describe the ordinary suite.
+
+```sh
+python3 8_tooling/e2e/mutation/fallow.py run --file 5_backend/src/imap/protocol.rs \
+  --scale-case 017-08/default --out .local/fallow-imap-size
+```
+
+A follow-up runs each requested variant with its normal browser prerequisites
+and the ordinary seed. It dispatches only native survivors and schema candidates
+whose native report says no ordinary test executed the changed line. A rebuild
+without ordinary coverage has no captured active executable. The launcher
+retains the native clean and inactive-schema builds and records successful
+rebuild executables before Cargo reuses the scratch path. An ordinary survivor's
+schema activation comes from its captured native record. A schema candidate
+without line coverage uses the recorded native ID in the same activation format.
+
+`scale-result.json` records the ordinary status and the scale outcome for each
+candidate tested. Each variant has its own clean control and, for schema
+candidates, an inactive-schema control. The follow-up credits `detected` when
+the selected scale case fails the same numbered assertion twice with matching
+prerequisites and fixture inputs. It stops testing that candidate after detection.
+A missing binary, a failed control, a prerequisite failure, or an unconfirmed
+assertion yields `inconclusive`. The trace directories contain the executable
+hash, activation record when applicable, and browser result. Scale outcomes
+remain in the sidecar, independent of the native ordinary totals.

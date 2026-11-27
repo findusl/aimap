@@ -35,7 +35,18 @@ def copy(source, target):
         shutil.copy2(source, target)
 
 
-def stage(out, cases, env, build_fixtures):
+def variant_keys(suite, env, group):
+    result = subprocess.check_output(
+        ["node", "node_modules/playwright/cli.js", "test", "--config", "fallow.config.ts",
+         "--list", "--reporter=json", "catalog.spec.ts"], cwd=suite,
+        env=dict(env, AIMAP_FALLOW_CATALOG_GROUP=group), text=True)
+    keys = [spec["title"] for file in json.loads(result)["suites"] for spec in file["specs"]]
+    if not keys or len(set(keys)) != len(keys):
+        raise ValueError(f"Expected unique {group} variant keys from Playwright")
+    return keys
+
+
+def stage(out, cases, scale_cases, env, build_fixtures):
     workspace = out / "source"
     backend = workspace / "5_backend"
     suite = workspace / "8_tooling/e2e"
@@ -54,21 +65,22 @@ def stage(out, cases, env, build_fixtures):
     (workspace / "Cargo.toml").write_text('[workspace]\nmembers = ["5_backend"]\nresolver = "3"\n')
     with (backend / "Cargo.toml").open("a") as manifest:
         manifest.write('\n[[bin]]\nname = "aimap"\npath = "src/main.rs"\ntest = false\n')
-    result = subprocess.check_output(
-        ["node", "node_modules/playwright/cli.js", "test", "--config", "fallow.config.ts",
-         "--list", "--reporter=json", "catalog.spec.ts"], cwd=suite, env=env, text=True)
-    catalog = [spec["title"] for group in json.loads(result)["suites"] for spec in group["specs"]]
-    if not catalog or len(set(catalog)) != len(catalog):
-        raise ValueError("Expected unique ordinary variant keys from Playwright")
+    catalog = variant_keys(suite, env, "ordinary")
     selected = cases or catalog
     if len(set(selected)) != len(selected) or set(selected) - set(catalog):
         raise ValueError(f"Duplicate or unknown ordinary case in {selected}")
+    if scale_cases:
+        available = variant_keys(suite, env, "scale")
+        if len(set(scale_cases)) != len(scale_cases) or set(scale_cases) - set(available):
+            raise ValueError(f"Duplicate or unknown scale variant in {scale_cases}")
     # The fixed numeric ID stays readable. Hex preserves spaces, slashes and any UTF-8 variant.
     names = {}
     for key in catalog:
         case, variant = key.split("/", 1)
         names[key] = "tc_" + case.replace("-", "_") + "_" + variant.encode().hex()
-    (out / "catalog.json").write_text(json.dumps({"names": names, "selected": selected}, indent=2))
+    (out / "catalog.json").write_text(json.dumps({
+        "names": names, "selected": selected, "scale": scale_cases,
+    }, indent=2))
     tests = backend / "tests"
     tests.mkdir()
     with (tests / "browser_cases.rs").open("w") as rust:
@@ -113,6 +125,8 @@ def run():
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--id", help="native candidate for inspect")
     parser.add_argument("--case", dest="cases", action="append", help="exact ordinary variant key")
+    parser.add_argument("--scale-case", action="append", default=[],
+                        help="exact scale variant key to run after ordinary survivors are known")
     parser.add_argument("--file", action="append", default=[], help="backend source path relative to workspace")
     parser.add_argument("--max-mutants", type=int)
     parser.add_argument("--no-schema", action="store_true")
@@ -122,7 +136,8 @@ def run():
     opt = parser.parse_args()
     if (opt.command == "inspect") != bool(opt.id):
         parser.error("--id is required only for inspect")
-    if opt.command != "run" and any([opt.max_mutants is not None, opt.no_schema, opt.no_selection, opt.timeout]):
+    if opt.command != "run" and any([opt.max_mutants is not None, opt.no_schema, opt.no_selection,
+                                     opt.timeout, opt.scale_case]):
         parser.error("mutation execution options require run")
     if any(n is not None and n <= 0 for n in [opt.timeout, opt.max_mutants]):
         parser.error("limits must be positive")
@@ -153,7 +168,7 @@ def run():
     env.update(AIMAP_FALLOW_OUT=str(out), AIMAP_FALLOW_BRIDGE=str(shim / "cargo-nextest"),
                AIMAP_FALLOW_CARGO=os.path.abspath(cargo), AIMAP_FALLOW_NEXTEST=nextest, AIMAP_E2E_SEED=opt.seed, CARGO_NET_OFFLINE="true")
     env["PATH"] = str(shim) + os.pathsep + env["PATH"]
-    workspace, selected = stage(out, opt.cases, env, opt.command != "inventory")
+    workspace, selected = stage(out, opt.cases, opt.scale_case, env, opt.command != "inventory")
     # A run-specific Cargo workspace wrapper would otherwise change the fixture binary hash
     # on every launch and invalidate all reusable maps. Only AIMAP needs instrumentation.
     env["RUSTC_WORKSPACE_WRAPPER"] = str(shim / "rustc-wrapper")
@@ -189,6 +204,7 @@ def run():
             shutil.copyfile(path, local / path.name)
     (out / "invocation.json").write_text(json.dumps({
         "args": args, "seed": opt.seed, "ordinary_cases": len(selected), "reduced_registry": bool(opt.cases),
+        "scale_cases": opt.scale_case,
         "fallow": fallow, "nextest": nextest,
     }, indent=2) + "\n")
     print(f"{opt.command}: {len(selected)} ordinary variants; evidence at {out}", flush=True)
@@ -220,6 +236,11 @@ def run():
                 temp.write(path.read_bytes())
             os.replace(temp.name, cache / path.name)
     print(out / "result.json")
+    if opt.scale_case:
+        with tempfile.TemporaryDirectory(prefix="aimap-fallow-scale-", dir="/tmp") as tmp:
+            subprocess.run([str(shim / "cargo-nextest"), "scale-follow-up"],
+                           cwd=workspace, env=dict(env, TMPDIR=tmp + "/"), check=True)
+        print(out / "scale-result.json")
 
 
 if __name__ == "__main__":

@@ -17,8 +17,9 @@ import {
 const cases = registeredCases();
 const byKey = new Map(cases.map(testCase => [testCase.key, testCase]));
 
-function selection(group: RunReport['group'], available: readonly ChainCase[]) {
-  const selectors = process.env.AIMAP_E2E_CASE?.split(',').map(value => value.trim());
+function selection(group: RunReport['group'], available: readonly ChainCase[], exactScaleKey?: string) {
+  const selectors = exactScaleKey === undefined
+    ? process.env.AIMAP_E2E_CASE?.split(',').map(value => value.trim()) : [exactScaleKey];
   const groupCases = cases.filter(testCase => group === 'all' || testCase.scale === (group === 'scale'));
   if (!selectors) return groupCases.filter(testCase => available.includes(testCase));
   const matches = (testCase: ChainCase, selector: string) => testCase.id === selector || testCase.key === selector;
@@ -87,9 +88,11 @@ export function prepareChains() {
   const priority = process.env.AIMAP_E2E_PRIORITY;
   const profile = process.env.AIMAP_FALLOW_PROFILE;
   const activation = process.env.AIMAP_FALLOW_ACTIVE_FILE;
-  if ((profile !== undefined || activation !== undefined) && (config.workers !== 1 || replay
+  const scaleKey = process.env.AIMAP_FALLOW_SCALE_CASE;
+  const scaleCheck = scaleKey !== undefined;
+  if ((profile !== undefined || activation !== undefined || scaleCheck) && (config.workers !== 1 || replay
     || process.env.AIMAP_BASE_URL || !process.env.AIMAP_E2E_BACKEND_BIN)) {
-    throw new Error('Native coverage or schema activation requires one managed worker and a prebuilt backend');
+    throw new Error('Mutation tests require one managed worker and a prebuilt backend');
   }
   if (profile !== undefined && (priority !== undefined || activation !== undefined || !isAbsolute(profile)
     || !profile.endsWith('.profraw') || existsSync(profile))) {
@@ -104,7 +107,7 @@ export function prepareChains() {
     if (input.path === path) throw new Error('A replay report must have a different path from its source');
     return {
       path, config: { ...config, workers: 1 }, input, group: 'all' as const,
-      seed: input.seed, targets: [...new Set(input.ordered)], ordinary, available,
+      seed: input.seed, targets: [...new Set(input.ordered)], ordinary, available, scaleCheck: false,
     };
   }
 
@@ -112,13 +115,17 @@ export function prepareChains() {
   if (group !== 'all' && group !== 'ordinary' && group !== 'scale') throw new Error(`Unknown case group: ${group}`);
   const seed = process.env.AIMAP_E2E_SEED ?? randomUUID();
   const prioritized = priority !== undefined;
-  const targets = prioritized ? prioritySelection(priority) : selection(group, available);
+  const targets = prioritized ? prioritySelection(priority) : selection(group, available, scaleKey);
   requireAvailable(targets, available);
+  if (scaleCheck && (group !== 'scale' || prioritized || profile !== undefined
+    || targets.length !== 1 || targets[0].key !== scaleKey)) {
+    throw new Error('AIMAP_FALLOW_SCALE_CASE requires one exact variant key in the scale group');
+  }
   if (profile !== undefined && (targets.length !== 1 || targets[0].scale || targets[0].key !== process.env.AIMAP_E2E_CASE)) {
     throw new Error('AIMAP_FALLOW_PROFILE requires one exact ordinary AIMAP_E2E_CASE variant key');
   }
   const plan = planChains(targets, ordinary, seed, 1, prioritized, { successors: available });
-  return { path, config, group, seed, targets, ordinary, available, plan, failFast: prioritized || profile !== undefined } as const;
+  return { path, config, group, seed, targets, ordinary, available, plan, scaleCheck, failFast: prioritized || profile !== undefined } as const;
 }
 
 type PreparedRun = ReturnType<typeof prepareChains>;
@@ -210,7 +217,9 @@ class Runner {
     } finally {
       if (continuation) await this.closeChain(continuation);
     }
-    await this.recover('scale', this.prepared.targets.filter(target => target.scale), scaleJobs, 'batch');
+    if (!this.prepared.scaleCheck) {
+      await this.recover('scale', this.prepared.targets.filter(target => target.scale), scaleJobs, 'batch');
+    }
   }
 
   private async recover(phase: Phase, targets: readonly ChainCase[], interrupted: readonly ChainJob[], batch: string) {

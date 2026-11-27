@@ -136,6 +136,30 @@ class SuccessorAttributionTests(unittest.TestCase):
                 self.verify([ordinary_failure], [self.keys[0]], isolated=True)
         control.assert_called_once()
 
+    def test_scale_is_dispatched_only_for_survivors_and_schema_candidates_without_line_coverage(self):
+        rows = [
+            {"id": status, "status": status, "tier": "schema"}
+            for status in ("killed", "survived", "flaky", "timeout", "runtime_error", "compile_error", "pending")
+        ]
+        uncovered = {"id": "uncovered", "status": "no_coverage", "tier": "schema",
+                     "reason": "no test executes this line"}
+        rows += [uncovered, dict(uncovered, id="rebuild", tier="rebuild"),
+                 dict(uncovered, id="unread", reason="no build reads this code with the default features")]
+        self.assertEqual([row["id"] for row in self.bridge.scale_candidates(rows)], ["survived", "uncovered"])
+
+    def test_ordinary_kills_do_not_dispatch_even_a_scale_control(self):
+        native = self.run_path / "result.json"
+        original = json.dumps({"mutants": [{"id": "killed", "status": "killed", "tier": "schema"}]})
+        native.write_text(original)
+        with (patch.dict(self.bridge.CATALOG, {"scale": ["017-08/default"]}),
+              patch.object(self.bridge, "scale_attempt") as attempt):
+            self.bridge.scale_follow_up()
+        attempt.assert_not_called()
+        self.assertEqual(native.read_text(), original)
+        self.assertEqual(json.loads((self.run_path / "scale-result.json").read_text()), {
+            "cases": ["017-08/default"], "controls": [], "mutants": [],
+        })
+
 
 if __name__ == "__main__":
     unittest.main()

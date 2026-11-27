@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """The scoped cargo-nextest entry point used by fallow.py, pinned to v0.5.0."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -33,10 +34,10 @@ def save(path, value):
     path.write_text(json.dumps(value, indent=2) + "\n")
 
 
-def browser(run, binary, keys, overrides):
+def browser(run, binary, keys, overrides, group="ordinary"):
     suite = OUT / "source/8_tooling/e2e"
     trace = run / "chain.json"
-    env = dict(os.environ, AIMAP_E2E_BACKEND_BIN=str(binary), AIMAP_E2E_GROUP="ordinary",
+    env = dict(os.environ, AIMAP_E2E_BACKEND_BIN=str(binary), AIMAP_E2E_GROUP=group,
                AIMAP_E2E_WORKERS="1", AIMAP_E2E_TRACE=str(trace), **overrides)
     with (run / "browser.log").open("wb") as log:
         process = subprocess.run(
@@ -46,15 +47,15 @@ def browser(run, binary, keys, overrides):
     report = json.loads(trace.read_text())
     replay = "AIMAP_E2E_REPLAY" in overrides
     try:
-        entries, failed = outcomes(report, process.returncode, keys, env["AIMAP_E2E_SEED"], replay)
+        entries, failed = outcomes(report, process.returncode, keys, env["AIMAP_E2E_SEED"], "all" if replay else group)
     except ValueError as error:
         detail = next(iter(report.get("errors", [])), str(error)).splitlines()[0]
         raise ValueError(f"{error}: {detail} (see {trace})") from error
     return report, entries, failed
 
 
-def outcomes(report, code, keys, seed, replay=False):
-    require(report["version"] == 1 and report["group"] == ("all" if replay else "ordinary") and report["workers"] == 1 and
+def outcomes(report, code, keys, seed, group):
+    require(report["version"] == 1 and report["group"] == group and report["workers"] == 1 and
             report["seed"] == seed, "unexpected browser report identity")
     statuses = {case_key(e): e["status"] for e in report["coverage"]}
     require(len(statuses) == len(report["coverage"]) and set(statuses) == set(keys), "wrong coverage registry")
@@ -93,6 +94,8 @@ def reference(phase, run, key, binary):
     if phase == "clean" and not (OUT / "clean-aimap").exists():
         # A native rebuild replaces its scratch executable before confirmation.
         shutil.copy2(binary, OUT / "clean-aimap")
+    if CATALOG.get("scale") and phase == "inactive-schema" and not (OUT / "inactive-aimap").exists():
+        shutil.copy2(binary, OUT / "inactive-aimap")
     _, _, failed = browser(run, binary, [key], opts)
     require(not failed, f"reference case failed: {key}")
     if snapshot:
@@ -142,6 +145,125 @@ def successor_origin(report, failure):
 
 def failure_site(case):
     return (case_key(case), case.get("failingStep"), case.get("failureKind"))
+
+
+def rebuild_snapshot(mutant):
+    return OUT / "scale-rebuilds" / mutant
+
+
+def matching_scale_history(control, attempt):
+    # Exact selection uses a single clean deployment. Ignore OS-assigned listener
+    # ports and compare only the commands the failing attempt reached.
+    require(len(control["chains"]) == len(attempt["chains"]) == 1, "ambiguous scale history")
+    before, after = control["chains"][0], attempt["chains"][0]
+    require(before["number"] == after["number"] and before["plan"] == after["plan"],
+            "scale route differs from its reference")
+    require(len(after["cases"]) <= len(before["cases"]), "scale run went beyond its reference route")
+    for expected, observed in zip(before["cases"], after["cases"]):
+        expected_inputs = [x for x in expected["fixtures"] if x["input"]["command"] != "listening"]
+        observed_inputs = [x for x in observed["fixtures"] if x["input"]["command"] != "listening"]
+        require(case_key(expected) == case_key(observed) and expected["start"] == observed["start"]
+                and (expected_inputs == observed_inputs if expected["status"] == observed["status"]
+                     else expected_inputs[:len(observed_inputs)] == observed_inputs),
+                "scale fixture inputs differ from the reference")
+
+
+def scale_attempt(run, binary, key, active=None):
+    opts = {"AIMAP_FALLOW_SCALE_CASE": key}
+    if active:
+        opts["AIMAP_FALLOW_ACTIVE_FILE"] = str(active)
+    binary_digest = hashlib.sha256()
+    with binary.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            binary_digest.update(chunk)
+    save(run / "request.json", {
+        "case": key, "binary": str(binary), "sha256": binary_digest.hexdigest(),
+        "active": str(active) if active else None,
+    })
+    report, _, failed = browser(run, binary, [key], opts, group="scale")
+    return report, failed[0] if failed else None
+
+
+def scale_candidates(rows):
+    return [row for row in rows if row["status"] == "survived" or
+            (row["status"] == "no_coverage" and row["tier"] == "schema"
+             and row.get("reason") == "no test executes this line")]
+
+
+def scale_control(binary, key, controls, evidence):
+    if (binary, key) not in controls:
+        run = directory("scale-" + binary.stem)
+        row = {"case": key, "binary": binary.name, "trace": str(run)}
+        try:
+            report, failure = scale_attempt(run, binary, key)
+            require(failure is None, "scale control failed")
+            controls[binary, key] = report
+            row["status"] = "passed"
+        except (OSError, ValueError) as error:
+            controls[binary, key] = None
+            row.update(status="inconclusive", detail=str(error))
+        evidence.append(row)
+    report = controls[binary, key]
+    require(report is not None, f"{binary.name} scale control failed")
+    return report
+
+
+def scale_activation(run, mutant, ordinary_status):
+    record = ("fallow-mutant:" + mutant).encode()
+    if ordinary_status == "survived":
+        records = sorted((OUT / "calls").glob("mutant-" + mutant + "-*/active"))
+        require(records and all(path.read_bytes() == record for path in records),
+                "no matching ordinary activation record")
+        record = records[0].read_bytes()
+    active = run / "active"
+    active.write_bytes(record)
+    return active
+
+
+def scale_follow_up():
+    native = json.loads((OUT / "result.json").read_text())
+    candidates = scale_candidates(native["mutants"])
+    clean = OUT / "clean-aimap"
+    inactive = OUT / "inactive-aimap"
+    controls = {}
+    results = {"cases": CATALOG["scale"], "controls": [], "mutants": []}
+    output = OUT / "scale-result.json"
+    save(output, results)
+    for row in candidates:
+        mutant, tier = row["id"], row["tier"]
+        binary = inactive if tier == "schema" else rebuild_snapshot(mutant)
+        result = {"id": mutant, "tier": tier, "ordinary_status": row["status"], "cases": []}
+        results["mutants"].append(result)
+        for key in CATALOG["scale"]:
+            item = {"case": key, "status": "inconclusive", "traces": []}
+            result["cases"].append(item)
+            try:
+                binaries = [clean, inactive] if tier == "schema" else [clean]
+                references = [scale_control(b, key, controls, results["controls"]) for b in binaries]
+                run = directory("scale-mutant-" + mutant)
+                item["traces"].append(str(run))
+                active = scale_activation(run, mutant, row["status"]) if tier == "schema" else None
+                report, failure = scale_attempt(run, binary, key, active)
+                for reference in references:
+                    matching_scale_history(reference, report)
+                if failure is None:
+                    item["status"] = "passed"
+                else:
+                    require(case_key(failure) == key and failure["role"] == "target"
+                            and failure["failureKind"] == "assertion" and failure.get("failingStep"),
+                            "no numbered assertion failed in the selected scale case")
+                    repeat = directory("scale-confirm-" + mutant)
+                    item["traces"].append(str(repeat))
+                    confirm, repeated = scale_attempt(repeat, binary, key, active)
+                    require(repeated is not None and failure_site(repeated) == failure_site(failure),
+                            "scale assertion did not reproduce")
+                    matching_scale_history(report, confirm)
+                    item.update(status="detected", step=failure["failingStep"])
+            except (OSError, ValueError) as error:
+                item["detail"] = str(error)
+            save(output, results)
+            if item["status"] == "detected":
+                break
 
 
 def verify_failure(run, binary, options, report, failure, keys, isolated):
@@ -234,6 +356,12 @@ def batch(args, meta):
         solo_filter = "package(=aimap) & binary(=browser_cases) & test(=" + CATALOG["names"][keys[0]] + ")"
         isolated = "--tool-config-file" not in args and solo_filter in args
         failed_key = verify_failure(run, binary, opts, report, failed[0], keys, isolated)
+    elif CATALOG.get("scale") and not opts:
+        # A later rebuild can replace the native scratch executable.
+        snapshot = rebuild_snapshot(mutant)
+        if not snapshot.exists():
+            snapshot.parent.mkdir(exist_ok=True)
+            shutil.copy2(binary, snapshot)
     for event in result_events(entries, keys, failed_key):
         print(json.dumps(event), flush=True)
     return 100 if failed else 0
@@ -241,6 +369,9 @@ def batch(args, meta):
 
 def main(args):
     require(not (OUT / "invalid").exists(), "prior reference failure")
+    if args == ["scale-follow-up"]:
+        scale_follow_up()
+        return 0
     if args == ["nextest", "--aimap-fallow-bridge"]:
         print(Path(__file__).resolve())
         return 0
