@@ -39,3 +39,7 @@ Use a matching single-UID COPYUID mapping to locate the moved message for subseq
 ## Rust style
 
 The [rustfmt configuration](../.rustfmt.toml) and [Cargo lint defaults](../.cargo/config.toml) apply throughout the repository. Clippy warns when a function exceeds the [configured length threshold](../clippy.toml).
+
+## IMAP SASL PLAIN fields
+
+When using SASL PLAIN, encode the username and password as UTF-8 fields delimited by NUL. Reject either field containing NUL before transmitting the credentials and report login failure. [RFC 4616 section 2](https://www.rfc-editor.org/rfc/rfc4616.html#section-2)

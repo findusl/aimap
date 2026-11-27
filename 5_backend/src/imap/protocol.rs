@@ -300,3 +300,26 @@ fn finish_auth(status: Status<'_>, credentials_sent: bool) -> Result<(), Failure
 		_ => Err(Failure::LoginFailed),
 	}
 }
+
+#[cfg(test)]
+mod plain_sasl_tests {
+	//! Verifies BT 034 in 2_backend-tests/bt-034-sasl-plain-delimiters.md.
+
+	use super::{AuthenticateData, Credentials, Failure, plain_sasl_response};
+
+	#[test]
+	fn requires_unambiguous_plain_credential_fields() {
+		for (username, password) in [("first\0second", "password"), ("username", "first\0second")] {
+			let credentials = Credentials { username, password };
+			assert!(matches!(plain_sasl_response(&credentials), Err(Failure::LoginFailed)));
+		}
+		let credentials = Credentials {
+			username: "jörn",
+			password: "päss",
+		};
+		let AuthenticateData::Continue(payload) = plain_sasl_response(&credentials).unwrap() else {
+			panic!("expected the SASL PLAIN payload");
+		};
+		assert_eq!(payload.declassify().as_ref(), "\0jörn\0päss".as_bytes());
+	}
+}
