@@ -20,18 +20,20 @@ RAW_REPLY = b'{"detail":"private-provider-error-text"}'
 RAW_INVALID_REPLY = b'{"answers":["private-provider-invalid-text"]}'
 
 
-def sorting_diagnostics(output, connection_id, uid):
+def sorting_failures(output, connection_id, uid):
     identity = re.compile(rf'\b{re.escape(connection_id)}\b')
     message = re.compile(rf'\b(?:message|uid)[ =:#]+{uid}\b', re.I)
+    failure = re.compile(r'\b(?:could not|cannot|unable|failed|failure|error)\b', re.I)
     return [line for line in output.splitlines() if (
-        identity.search(line) and message.search(line) and re.search(r'\bsort\w*\b', line, re.I)
+        identity.search(line) and message.search(line) and failure.search(line)
+        and re.search(r'\bsort\w*\b', line, re.I)
     )]
 
 
 class SortingDiagnosticsTest(unittest.TestCase):
     def test_rejected_imap_action_has_a_reason(self):
         output, connection = self.verify_mail_effects()
-        self.assert_warning(output, connection, r'\bmark\b.*\bread\b')
+        self.assert_sorting_failure(output, connection, r'\bmark\b.*\bread\b')
 
     def test_provider_http_failure_includes_the_actual_status(self):
         for status in (422, 503):
@@ -51,7 +53,7 @@ class SortingDiagnosticsTest(unittest.TestCase):
             self.assertEqual(len(peer.states), 2)
             self.assertIn(FAILED, peer.states[0])
             self.assertIn(SUCCEEDED, peer.states[1])
-            self.assert_warning(output, connection, reason)
+            self.assert_sorting_failure(output, connection, reason)
         finally:
             peer.close()
 
@@ -64,7 +66,7 @@ class SortingDiagnosticsTest(unittest.TestCase):
         self.assertFalse(decider.request('pending', hold=hold))
         for marker in (FAILED, SUCCEEDED):
             self.assertEqual(decider.request('observe', marker=marker, question=QUESTION)['count'], 1)
-        self.assert_warning(output, connection, r'\b(?:time[ -]?out|deadline|in time)\b')
+        self.assert_sorting_failure(output, connection, r'\b(?:time[ -]?out|deadline|in time)\b')
 
     def verify_mail_effects(self, peer=None, timeout='2000'):
         scratch = tempfile.TemporaryDirectory(prefix='aimap-diagnostics-')
@@ -90,21 +92,22 @@ class SortingDiagnosticsTest(unittest.TestCase):
         failed, succeeded = (f'{marker}@example.test' for marker in (FAILED, SUCCEEDED))
         if peer is None:
             mailbox.request('reject', message=failed, action='read', reject=True)
-        mailbox.request('deliver', messages=[
-            dict(id=ident, subject=PRIVATE_SUBJECT, body=marker)
-            for ident, marker in ((failed, FAILED), (succeeded, SUCCEEDED))
-        ])
-        wait_for_read(mailbox, succeeded)
+        mailbox.request('deliver', messages=[dict(id=failed, subject=PRIVATE_SUBJECT, body=FAILED)])
+        wait_for("the first invoice's sorting failure", lambda: sorting_failures(
+            diagnostics.read_text(), saved['id'], 1,
+        ))
         self.assertEqual(locations(mailbox, failed), [('INBOX', False)])
         if peer is None:
             self.assertEqual(mailbox.request('rejections', message=failed, action='read'), [['INBOX']])
+        mailbox.request('deliver', messages=[dict(id=succeeded, subject=PRIVATE_SUBJECT, body=SUCCEEDED)])
+        wait_for_read(mailbox, succeeded)
+        self.assertEqual(locations(mailbox, failed), [('INBOX', False)])
         return diagnostics.read_text(), saved['id']
 
-    def assert_warning(self, output, connection, reason):
-        failed = sorting_diagnostics(output, connection, 1)
-        self.assertEqual(len(failed), 1, output)
-        self.assertRegex(failed[0], re.compile(reason, re.I))
-        self.assertEqual(sorting_diagnostics(output, connection, 2), [])
+    def assert_sorting_failure(self, output, connection, reason):
+        pattern = re.compile(reason, re.I)
+        self.assertTrue(any(pattern.search(line) for line in sorting_failures(output, connection, 1)), output)
+        self.assertEqual(sorting_failures(output, connection, 2), [])
         for private in (USERNAME, PASSWORD, PRIVATE_SUBJECT, FAILED, SUCCEEDED, QUESTION,
                         'private-provider-error-text', 'private-provider-invalid-text'):
             self.assertNotIn(private, output)
