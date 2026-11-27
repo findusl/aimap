@@ -60,6 +60,8 @@ For a `LOGIN` transcript, the peer greets the client unauthenticated and adverti
 
 The scripted peer is compiled with the Rust backend tests because they drive the IMAP adapter directly over TCP. Its transcripts live alongside the [folder adapter tests](../../../../5_backend/src/imap/folders.rs) and the [mailbox adapter tests](../../../../5_backend/src/imap/mailbox/tests.rs). The browser fixtures use their own server implementations and endpoints.
 
+The peer can send repeated selectable LIST rows and invalid rev1 name shifts. The mailbox transcripts can send an extra FETCH section, selected UIDVALIDITY updates and different COPYUID mappings or MOVE completion statuses. The notification transcript can omit rev1 IDLE support or acknowledge a scan followed by a new IDLE command. The peer uses an ephemeral loopback port and records unexpected commands for cases that require the client to stop.
+
 ## IMAP_COMMAND_RELAY
 
 Backend tests for timing-sensitive IMAP interactions can route an unencrypted session through a relay in front of IMAP_PUSH. It forwards the exchange and can interrupt the first header-fetch connection while leaving the IDLE session in place. The relay reports when it made the interruption.

@@ -2,6 +2,8 @@
 
 For [UC 009 — Sort incoming email](../1_features/uc-009-sort-incoming-email.md#timing), select the standard IMAP mailbox `INBOX`. Use IMAP IDLE on the open connection to receive new-mail notifications. [Mailbox naming](https://www.rfc-editor.org/rfc/rfc9051.html#section-5.1) · [IDLE](https://www.rfc-editor.org/rfc/rfc9051.html#section-6.3.13)
 
+Check notification support before selecting INBOX for the notification session. A rev1 peer must advertise `IDLE` to use that extension. A rev2-only peer can use its base IDLE command. [IMAP4rev1 IDLE extension](https://www.rfc-editor.org/rfc/rfc2177.html#section-3)
+
 ## Scheduling automatic reconnects
 
 For [UC 150 — An active connection loses contact with its server](../1_features/uc-150-start-or-stop-imap-connection.md#an-active-connection-loses-contact-with-its-server), track the retry sequence per connection. Begin with the first range below after the initial loss of contact. Advance one range each time an automatic attempt fails or a re-established session loses contact before it has been healthy for one continuous minute.

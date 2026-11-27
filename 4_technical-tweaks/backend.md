@@ -20,11 +20,21 @@ Use Rust’s default `Regex::new` configuration to check draft patterns, validat
 
 Decode and address mailbox names using the active IMAP revision. Use modified UTF-7 in rev1 compatibility mode and UTF-8 in an active rev2 session. [IMAP4rev2 mailbox naming compatibility](https://www.rfc-editor.org/rfc/rfc9051.html#appendix-A.1)
 
+Report repeated identical selectable LIST names once. A displayed path must identify a single wire mailbox before it can be offered as a destination. When a rev1 name is valid UTF-8 but contains an invalid modified UTF-7 shift, preserve the original wire spelling. [LIST responses](https://www.rfc-editor.org/rfc/rfc9051.html#section-6.3.9.3) · [Modified UTF-7](https://www.rfc-editor.org/rfc/rfc3501.html#section-5.1.3)
+
+### IMAP message reads
+
+Read message data for the requested UID and BODY section. A text rule requests a header subset and an AI rule requests the complete message. An extra BODY section cannot replace the requested value. [IMAP FETCH attributes](https://www.rfc-editor.org/rfc/rfc9051.html#section-6.4.5.1)
+
+If the server reports a different UIDVALIDITY while a mailbox selection is already established, end the current operation with an identity failure. Abandon that command session so a flag recheck cannot use the old UID on it. [IMAP message identifiers](https://www.rfc-editor.org/rfc/rfc9051.html#section-2.3.1.1)
+
 ### IMAP move actions
 
 Use native `UID MOVE` to move a message between folders. It is available through the advertised `MOVE` extension or in an active IMAP4rev2 session. A server that advertises both revisions operates in IMAP4rev1 compatibility mode until IMAP4rev2 is explicitly enabled. If native move is unavailable, report an action failure before changing the mailbox. IDLE, folder lookup and read actions can still use the connection. [IMAP MOVE](https://www.rfc-editor.org/rfc/rfc6851.html#section-3.3) · [IMAP4rev2 compatibility](https://www.rfc-editor.org/rfc/rfc9051.html#appendix-A)
 
 UIDPLUS restricts `UID EXPUNGE` to specific UIDs. The separate `UID COPY`, flag update and expunge commands still expose intermediate changes. Another client can move or remove the source after the copy, or a later command can fail, leaving a copy in AIMAP's destination. Use a single native move to preserve the [concurrent-client behavior](../1_features/uc-009-sort-incoming-email.md#another-client-moves-the-email-out-of-the-inbox-during-evaluation). [UIDPLUS](https://www.rfc-editor.org/rfc/rfc4315.html#section-2.1)
+
+Use a matching single-UID COPYUID mapping to locate the moved message for subsequent actions. A UID range with equal endpoints identifies one UID. If there is no usable mapping and the source is absent, a successful move has an unknown destination UID and a refused move has a missing source. [UIDPLUS mappings](https://www.rfc-editor.org/rfc/rfc4315.html#section-3)
 
 ## Rust style
 

@@ -1,14 +1,20 @@
+use std::time::Duration;
+
 use tokio::{
 	io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
 	net::{TcpListener, TcpStream},
 	task::JoinHandle,
+	time::timeout,
 };
 
 use super::{Failure, Mailbox, MessageLocation, MoveResult, Settings};
-use crate::imap::{Credentials, Security};
+use crate::imap::{Credentials, Security, Session};
 
 const FLAGS: (&str, &str) = ("UID FETCH 9 (UID FLAGS)", "* 1 FETCH (UID 9 FLAGS ())\r\n");
+const READ_FLAGS: &str = "* 1 FETCH (UID 9 FLAGS (\\Seen))\r\n";
 const MOVED: &str = "* OK [COPYUID 17 9 22] Moved\r\n* 1 EXPUNGE\r\n";
+const BASIC_CAPABILITIES: &str = "* CAPABILITY IMAP4rev1 IDLE UIDPLUS MOVE\r\n";
+const PEER_TIMEOUT: Duration = Duration::from_secs(5);
 const SELECT_INBOX: (&str, &str) = (
 	"SELECT INBOX",
 	concat!(
@@ -70,6 +76,153 @@ async fn moves_to_a_legacy_folder_in_a_dual_revision_session() {
 			uid: 22,
 		})
 	);
+}
+
+// BT 026 — 2_backend-tests/bt-026-imap-fetch-body-selection.md
+#[tokio::test]
+async fn retains_the_full_message_when_fetch_also_returns_selected_headers() {
+	const HEADERS: &str = "From: sender@example.test\r\nSubject: Receipt\r\n\r\n";
+	let full = format!("{HEADERS}Payment received.\r\n");
+	let response = format!(
+		"* 1 FETCH (UID 9 FLAGS () BODY[] {{{}}}\r\n{full})\r\n* 1 FETCH (UID 9 BODY[HEADER.FIELDS (FROM SUBJECT)] {{{}}}\r\n{HEADERS})\r\n",
+		full.len(),
+		HEADERS.len()
+	);
+	let (listener, settings) = listen_loopback(None).await;
+	let peer = tokio::spawn(serve_full_fetch(listener, response));
+	let mut mailbox = Mailbox::connect(&settings).await.unwrap();
+	let source = MessageLocation::inbox(7, 9);
+	let result = timeout(PEER_TIMEOUT, mailbox.fetch_message(&source)).await.unwrap();
+	timeout(PEER_TIMEOUT, peer).await.unwrap().unwrap();
+	assert_eq!(result, Ok(Some(full.into_bytes())));
+}
+
+async fn serve_full_fetch(listener: TcpListener, response: String) {
+	let mut stream = selected_peer(listener).await;
+	reply_to(&mut stream, "UID FETCH 9 (UID FLAGS BODY.PEEK[])", &response).await;
+}
+
+// BT 027 — 2_backend-tests/bt-027-imap-move-result-mapping.md
+#[tokio::test]
+async fn move_result_uses_only_a_single_uid_mapping_and_preserves_completion() {
+	let location = MessageLocation {
+		folder: "Archive".to_owned(),
+		uid_validity: 17,
+		uid: 22,
+	};
+	for (mapping, status, expected, recheck) in [
+		(Some("9 22"), "OK", MoveResult::Moved(location.clone()), false),
+		(Some("9:9 22:22"), "OK", MoveResult::Moved(location), false),
+		(Some("9:10 22:23"), "OK", MoveResult::Unlocated, true),
+		(None, "OK", MoveResult::Unlocated, true),
+		(None, "NO", MoveResult::Missing, true),
+	] {
+		let actual = move_with_reply(mapping, status).await;
+		assert_eq!(actual, (Ok(expected), recheck), "{mapping:?} {status}");
+	}
+}
+
+async fn move_with_reply(mapping: Option<&str>, status: &'static str) -> (Result<MoveResult, Failure>, bool) {
+	let response = mapping.map_or_else(String::new, |mapping| format!("* OK [COPYUID 17 {mapping}] Moved\r\n"));
+	let (listener, settings) = listen_loopback(None).await;
+	let peer = tokio::spawn(serve_move_reply(listener, response, status));
+	let mut mailbox = Mailbox::connect(&settings).await.unwrap();
+	let source = MessageLocation::inbox(7, 9);
+	let result = timeout(PEER_TIMEOUT, mailbox.move_message(&source, "Archive"))
+		.await
+		.unwrap();
+	drop(mailbox);
+	let rechecked = timeout(PEER_TIMEOUT, peer).await.unwrap().unwrap();
+	(result, rechecked)
+}
+
+async fn serve_move_reply(listener: TcpListener, response: String, status: &str) -> bool {
+	let mut stream = selected_peer(listener).await;
+	reply_to(&mut stream, FLAGS.0, FLAGS.1).await;
+	reply_with_status(&mut stream, "UID MOVE 9 Archive", &response, status).await;
+	answer_optional_flag_recheck(&mut stream, "").await
+}
+
+// BT 028 — 2_backend-tests/bt-028-imap-selected-identity-during-read.md
+#[tokio::test]
+async fn selected_validity_change_stops_mark_read_without_rechecking_flags() {
+	for (validity, flags, expected) in [(7, READ_FLAGS, Ok(true)), (17, "", Err(Failure::InboxIdentity))] {
+		let response = format!("* OK [UIDVALIDITY {validity}] Selected identity\r\n{flags}");
+		let (listener, settings) = listen_loopback(None).await;
+		let peer = tokio::spawn(serve_read_reply(listener, response));
+		let mut mailbox = Mailbox::connect(&settings).await.unwrap();
+		let source = MessageLocation::inbox(7, 9);
+		let result = timeout(PEER_TIMEOUT, mailbox.mark_read(&source)).await.unwrap();
+		drop(mailbox);
+		let rechecked = timeout(PEER_TIMEOUT, peer).await.unwrap().unwrap();
+		assert_eq!((result, rechecked), (expected, false), "UIDVALIDITY {validity}");
+	}
+}
+
+async fn serve_read_reply(listener: TcpListener, response: String) -> bool {
+	let mut stream = selected_peer(listener).await;
+	reply_to(&mut stream, FLAGS.0, FLAGS.1).await;
+	reply_to(&mut stream, "UID STORE 9 +FLAGS (\\Seen)", &response).await;
+	answer_optional_flag_recheck(&mut stream, READ_FLAGS).await
+}
+
+// BT 029 — 2_backend-tests/bt-029-imap-idle-capability.md
+#[tokio::test]
+async fn rev1_peer_without_idle_gets_no_notification_commands() {
+	let (listener, settings) = listen_loopback(None).await;
+	let peer = tokio::spawn(serve_without_idle(listener));
+	let failure = timeout(PEER_TIMEOUT, Session::connect(&settings)).await.unwrap().err();
+	let commands = timeout(PEER_TIMEOUT, peer).await.unwrap().unwrap();
+	assert_eq!(failure, Some(Failure::NoNotifications));
+	assert_eq!(commands, Vec::<String>::new());
+}
+
+async fn serve_without_idle(listener: TcpListener) -> Vec<String> {
+	let mut stream = preauthenticated_peer(listener, "* CAPABILITY IMAP4rev1 UIDPLUS X-SCRIPTED\r\n").await;
+	let mut commands = Vec::new();
+	while let Some((tag, command)) = next_command(&mut stream).await {
+		let reply = if command == SELECT_INBOX.0 {
+			format!("{}{tag} OK Selected\r\n", SELECT_INBOX.1)
+		} else {
+			format!("{tag} BAD Unsupported command\r\n")
+		};
+		commands.push(command);
+		stream.write_all(reply.as_bytes()).await.unwrap();
+	}
+	commands
+}
+
+// BT 029 — 2_backend-tests/bt-029-imap-idle-capability.md
+#[tokio::test]
+async fn supported_peers_acknowledge_idle_again_after_an_inbox_scan() {
+	for capabilities in ["* CAPABILITY IMAP4rev1 IDLE\r\n", "* CAPABILITY IMAP4rev2\r\n"] {
+		let (listener, settings) = listen_loopback(None).await;
+		let peer = tokio::spawn(serve_idle_scan(listener, capabilities));
+		let mut session = timeout(PEER_TIMEOUT, Session::connect(&settings))
+			.await
+			.unwrap()
+			.unwrap();
+		let snapshot = timeout(PEER_TIMEOUT, session.scan_inbox()).await.unwrap().unwrap();
+		timeout(PEER_TIMEOUT, peer).await.unwrap().unwrap();
+		assert_eq!(snapshot.uid_validity, 7);
+		assert_eq!(snapshot.uids, [9]);
+	}
+}
+
+async fn serve_idle_scan(listener: TcpListener, capabilities: &str) {
+	let mut stream = preauthenticated_peer(listener, capabilities).await;
+	reply_to(&mut stream, SELECT_INBOX.0, SELECT_INBOX.1).await;
+	let first = read_command(&mut stream, "IDLE").await;
+	stream.write_all(b"+ Idling\r\n").await.unwrap();
+	let mut done = String::new();
+	stream.read_line(&mut done).await.unwrap();
+	assert_eq!(done, "DONE\r\n");
+	let completed = format!("{first} OK Idle finished\r\n");
+	stream.write_all(completed.as_bytes()).await.unwrap();
+	reply_to(&mut stream, "UID FETCH 1:* UID", "* 1 FETCH (UID 9)\r\n").await;
+	let second = read_command(&mut stream, "IDLE").await;
+	assert_ne!(first, second);
+	stream.write_all(b"+ Idling again\r\n").await.unwrap();
 }
 
 enum LiteralReply {
@@ -172,25 +325,59 @@ async fn connect_peer(capabilities: &str, actions: &[(&'static str, &'static str
 }
 
 async fn serve_peer(listener: TcpListener, capabilities: String, actions: Vec<(&str, &str)>) {
-	let (stream, _) = listener.accept().await.unwrap();
-	let mut stream = BufReader::new(stream);
-	stream.write_all(b"* PREAUTH Test IMAP peer ready\r\n").await.unwrap();
-	let opening = [("CAPABILITY", capabilities.as_str()), SELECT_INBOX, FLAGS];
-	for (command, response) in opening.into_iter().chain(actions) {
+	let mut stream = preauthenticated_peer(listener, &capabilities).await;
+	for (command, response) in [SELECT_INBOX, FLAGS].into_iter().chain(actions) {
 		reply_to(&mut stream, command, response).await;
 	}
 }
 
+async fn preauthenticated_peer(listener: TcpListener, capabilities: &str) -> BufReader<TcpStream> {
+	let (stream, _) = listener.accept().await.unwrap();
+	let mut stream = BufReader::new(stream);
+	stream.write_all(b"* PREAUTH Test IMAP peer ready\r\n").await.unwrap();
+	reply_to(&mut stream, "CAPABILITY", capabilities).await;
+	stream
+}
+
+async fn selected_peer(listener: TcpListener) -> BufReader<TcpStream> {
+	let mut stream = preauthenticated_peer(listener, BASIC_CAPABILITIES).await;
+	reply_to(&mut stream, SELECT_INBOX.0, SELECT_INBOX.1).await;
+	stream
+}
+
 async fn reply_to(stream: &mut BufReader<TcpStream>, expected: &str, responses: &str) {
+	reply_with_status(stream, expected, responses, "OK").await;
+}
+
+async fn reply_with_status(stream: &mut BufReader<TcpStream>, expected: &str, responses: &str, status: &str) {
 	let tag = read_command(stream, expected).await;
-	let reply = format!("{responses}{tag} OK Completed\r\n");
+	let reply = format!("{responses}{tag} {status} Completed\r\n");
 	stream.write_all(reply.as_bytes()).await.unwrap();
 }
 
 async fn read_command(stream: &mut BufReader<TcpStream>, expected: &str) -> String {
-	let mut request = String::new();
-	stream.read_line(&mut request).await.unwrap();
-	let (tag, command) = request.strip_suffix("\r\n").unwrap().split_once(' ').unwrap();
+	let (tag, command) = next_command(stream).await.expect("peer should receive a command");
 	assert_eq!(command, expected);
-	tag.to_owned()
+	tag
+}
+
+async fn next_command(stream: &mut BufReader<TcpStream>) -> Option<(String, String)> {
+	let mut request = String::new();
+	if stream.read_line(&mut request).await.unwrap() == 0 {
+		return None;
+	}
+	let (tag, command) = request.strip_suffix("\r\n").unwrap().split_once(' ').unwrap();
+	Some((tag.to_owned(), command.to_owned()))
+}
+
+async fn answer_optional_flag_recheck(stream: &mut BufReader<TcpStream>, flags: &str) -> bool {
+	let Some((tag, command)) = next_command(stream).await else {
+		return false;
+	};
+	assert_eq!(command, FLAGS.0);
+	stream
+		.write_all(format!("{flags}{tag} OK Completed\r\n").as_bytes())
+		.await
+		.unwrap();
+	true
 }

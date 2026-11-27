@@ -119,9 +119,12 @@ fn decode_utf16(encoded: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+	use std::time::Duration;
+
 	use tokio::{
 		io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
 		net::{TcpListener, TcpStream},
+		time::timeout,
 	};
 
 	use super::{Failure, Settings, decode_modified_utf7, list_folders};
@@ -169,6 +172,34 @@ mod tests {
 			list_from_peer(capabilities, responses).await.unwrap(),
 			["Work/R&D/日本語"]
 		);
+	}
+
+	// BT 024 — 2_backend-tests/bt-024-imap-repeated-folder-list-row.md
+	#[tokio::test]
+	async fn lists_a_repeated_wire_mailbox_once() {
+		let rows = b"* LIST () \"/\" Archive\r\n* LIST () \"/\" Archive\r\n* LIST () \"/\" Receipts\r\n";
+		assert_eq!(
+			list_from_peer("IMAP4rev1", rows).await,
+			Ok(vec!["Archive".into(), "Receipts".into()])
+		);
+	}
+
+	// BT 025 — 2_backend-tests/bt-025-imap-modified-utf7-invalid-shifts.md
+	#[tokio::test]
+	async fn preserves_wire_spelling_for_invalid_modified_utf7_shifts() {
+		for (wire, display) in [
+			("Work/&ZeVnLIqe-", "Work/日本語"),
+			("Work/&U,B-", "Work/&U,B-"),
+			("Work/&ZeVnLIqeA-", "Work/&ZeVnLIqeA-"),
+			("Work/&AEE-", "Work/&AEE-"),
+		] {
+			let row = format!("* LIST () \"/\" {wire}\r\n");
+			assert_eq!(
+				list_from_peer("IMAP4rev1", row.as_bytes()).await,
+				Ok(vec![display.into()]),
+				"{wire}"
+			);
+		}
 	}
 
 	// BT 007 — 2_backend-tests/bt-007-imap-command-completion-tag.md
@@ -219,7 +250,7 @@ mod tests {
 		let capability_data = format!("* CAPABILITY {capabilities}\r\n");
 		let peer = tokio::spawn(serve_peer(listener, capability_data, responses.to_vec(), completion));
 		let result = list_folders(&settings).await;
-		peer.await.unwrap();
+		timeout(Duration::from_secs(5), peer).await.unwrap().unwrap();
 		result
 	}
 
