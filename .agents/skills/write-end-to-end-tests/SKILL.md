@@ -5,7 +5,7 @@ description: Write or revise state-based, black-box end-to-end test specificatio
 
 # Write end-to-end test cases
 
-Start with the [use case](../../../1_features/) that owns the behavior and the existing [state files](../../../2_end-to-end-tests/). Exercise AIMAP through its web frontend. The external IMAP fixture can arrange mail, trigger arrivals or outages, and expose mailbox facts directly. Check effects a user could observe, such as the folder and read status of an identified message. Keep AIMAP backend calls, database access, and internal processing records outside these cases. Selectors, fixture commands, execution order across cases, and runner configuration belong in test tooling.
+Start with the [use case](../../../1_features/) that owns the behavior and the existing [state files](../../../2_end-to-end-tests/). Exercise AIMAP through its web frontend. The external IMAP fixture can arrange mail, trigger arrivals or outages, and expose mailbox facts directly. Check effects a user could observe, such as the folder and read status of an identified message. Keep AIMAP backend calls, database access, and internal processing records outside these cases. Selectors, fixture commands, chain planning, and runner configuration belong in test tooling.
 
 Consult the [backend test specifications](../../../2_backend-tests/AGENTS.md) when the browser and external fixtures cannot reliably induce a fault or observe an outcome.
 
@@ -24,6 +24,8 @@ Give each case its own Markdown section with a short heading. Name the observabl
 1. Directly under the heading, link the **Use case** being verified. Add any fixture or starting condition specific to the case.
 2. Write numbered steps in execution order. Pair each user action or external event with its expected observation. When a step verifies another use case, link it there.
 3. Verify the outcome through the frontend or fixture in the case that exercises it. A later case may rely on a verified outcome when its history matters. Link the destination, including when the case returns to its starting state. Update incoming links when renaming a state file.
+
+When the specification requires two complete cases to run consecutively at least once, declare `**Required next case**: TC SSS-CC` in the source case using the successor's ID. See [required next case](../../../8_tooling/e2e/test-chains.md#required-next-case) for scheduling and variant behavior.
 
 For a timed assertion, link to the owning use case’s timing requirement. For an absence assertion over that interval, identify the forbidden event and an observation that would catch it anywhere in the window.
 

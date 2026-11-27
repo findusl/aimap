@@ -20,7 +20,7 @@ type CaseStep = SpecStep & { status: StepOutcome };
 export type CaseTrace = {
   id: string;
   variant: string;
-  role: 'target' | 'prerequisite' | 'replay';
+  role: PlannedCase['role'] | 'replay';
   start: RouteState;
   intendedDestination: RouteState;
   destination?: RouteState;

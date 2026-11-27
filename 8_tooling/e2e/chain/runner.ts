@@ -9,6 +9,7 @@ import { chainConfig } from './config';
 import { LiveChain } from './live-chain';
 import { planChains, routeLimit, type Phase, type PlannedChain } from './planner';
 import { runPool } from './pool';
+import type { CaseId } from './specifications';
 import {
   errorDetails, replayFixtureInputsMatch, writeReport, type CaseTrace, type ChainTrace, type Coverage, type RunReport,
 } from './report';
@@ -108,7 +109,7 @@ export function prepareChains() {
   if (profile !== undefined && (targets.length !== 1 || targets[0].scale || targets[0].key !== process.env.AIMAP_E2E_CASE)) {
     throw new Error('AIMAP_FALLOW_PROFILE requires one exact ordinary AIMAP_E2E_CASE variant key');
   }
-  const plan = planChains(targets, ordinary, seed, 1, prioritized);
+  const plan = planChains(targets, ordinary, seed, 1, prioritized, { successors: cases });
   return { path, config, group, seed, targets, plan, failFast: prioritized || profile !== undefined } as const;
 }
 
@@ -208,11 +209,17 @@ class Runner {
     if (!hasDisruption(interrupted)) return;
     const passed = new Set<string>();
     const failed = new Set<string>();
+    const satisfied = new Set<CaseId>();
     for (const { cases } of this.report.chains) {
+      let previous: ChainCase | undefined;
       for (const entry of cases) {
         const key = `${entry.id}/${entry.variant}`;
-        if (entry.status === 'passed') passed.add(key);
+        if (entry.status === 'passed') {
+          passed.add(key);
+          if (previous?.requiredNext === entry.id) satisfied.add(previous.id);
+        }
         if (entry.status === 'failed') failed.add(key);
+        previous = entry.status === 'passed' ? byKey.get(key) : undefined;
       }
     }
     const remaining = targets.filter(target => !passed.has(target.key));
@@ -220,7 +227,9 @@ class Runner {
 
     const seed = JSON.stringify([this.report.seed, 'recovery', phase, batch]);
     const plan = planChains(remaining, ordinary.filter(testCase => !failed.has(testCase.key)),
-      seed, this.report.chains.length + 1);
+      seed, this.report.chains.length + 1, false, {
+        successors: cases.filter(testCase => !failed.has(testCase.key)), satisfied,
+      });
     for (const target of plan.unreachable) {
       this.reasons.set(target.key, `No compatible recovery route from State 001 within ${routeLimit} cases`);
     }

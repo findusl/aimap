@@ -129,6 +129,71 @@ def verify_control(run, report, failure):
     require(not failed, "mutant failure also failed clean replay")
 
 
+def successor_origin(report, failure):
+    if failure.get("role") != "successor":
+        return None
+    chain = next(chain["cases"] for chain in report["chains"] if failure in chain["cases"])
+    index = chain.index(failure)
+    while index > 0 and chain[index].get("role") == "successor":
+        index -= 1
+    origin = chain[index]
+    return origin if origin.get("role") == "target" and origin["status"] == "passed" else None
+
+
+def failure_site(case):
+    return (case_key(case), case.get("failingStep"), case.get("failureKind"))
+
+
+def verify_failure(run, binary, options, report, failure, keys, isolated):
+    key = case_key(failure)
+    require(failure.get("failureKind") in ("assertion", "timeout") and failure.get("failingStep"),
+            f"unattributed case failure: {key}")
+    if failure.get("role") != "successor":
+        # A different prerequisite must not confirm the original killer.
+        require(not isolated or key == keys[0], "single-case plain run failed in a different prerequisite")
+        if failure["failureKind"] == "assertion":
+            verify_control(run, report, failure)
+        return key
+
+    label = f"inconclusive required successor {key} at step {failure['failingStep']}"
+    origin = successor_origin(report, failure)
+    owner = case_key(origin) if origin is not None else None
+    require(owner in keys and failure["failureKind"] == "assertion",
+            f"{label}: no selected target with a completed body and an attributable successor assertion")
+    try:
+        if keys != [owner]:
+            solo = run / "isolated-target"
+            solo.mkdir()
+            solo_report, _, failures = browser(solo, binary, [owner], {**options, "AIMAP_E2E_PRIORITY": json.dumps([owner])})
+            solo_origin = successor_origin(solo_report, failures[0]) if failures else None
+            require(failures and failure_site(failures[0]) == failure_site(failure)
+                    and solo_origin is not None and case_key(solo_origin) == owner,
+                    f"exact selected target {owner} did not reproduce the failure")
+            verify_control(solo, solo_report, failures[0])
+        verify_control(run, report, failure)
+    except (OSError, ValueError) as error:
+        raise ValueError(f"{label}: {error}") from error
+    save(run / "successor-failure.json", {"target": owner, "successor": key, "step": failure["failingStep"]})
+    return owner
+
+
+def result_events(entries, keys, failed_key):
+    seen = set()
+    for entry in entries:
+        key = case_key(entry)
+        if entry["status"] == "passed":
+            if key not in keys or key in seen or key == failed_key:
+                continue
+            event = "ok"
+        else:
+            key = failed_key
+            event = "timeout" if entry["failureKind"] == "timeout" else "failed"
+        name = native_name(key)
+        yield {"type": "test", "event": "started", "name": name}
+        yield {"type": "test", "event": event, "name": name}
+        seen.add(key)
+
+
 def batch(args, meta):
     # The rebuild's prepared binary path is reused across mutants. Fallow directs
     # stdout into one file per active candidate, including its confirmation.
@@ -164,31 +229,13 @@ def batch(args, meta):
     require(all(Path(b).resolve(strict=True) == binary for _, b in records), "wrong backend for native build")
     save(run / "request.json", {"mutant": mutant, "args": args, "keys": keys, "binary": str(binary)})
     report, entries, failed = browser(run, binary, keys, {**opts, "AIMAP_E2E_PRIORITY": json.dumps(keys)})
+    failed_key = None
     if failed:
-        case = failed[0]
-        require(case.get("failureKind") in ("assertion", "timeout") and case.get("failingStep"),
-                f"unattributed case failure: {case_key(case)}")
-        # Fallow's isolated confirmation accepts any new failure. A different prerequisite
-        # must not confirm the original killer. A runtime error asks it for its serial replay.
         solo_filter = "package(=aimap) & binary(=browser_cases) & test(=" + CATALOG["names"][keys[0]] + ")"
-        if "--tool-config-file" not in args and solo_filter in args and case_key(case) != keys[0]:
-            raise ValueError("single-case plain run failed in a different prerequisite")
-        if case["failureKind"] == "assertion":
-            verify_control(run, report, case)
-    seen = set()
-    for entry in entries:
-        key = case_key(entry)
-        if entry["status"] == "passed" and (key not in keys or key in seen):
-            continue
-        name = native_name(key)
-        print(json.dumps({"type": "test", "event": "started", "name": name}), flush=True)
-        event = {"type": "test", "name": name}
-        if entry["status"] == "passed":
-            event["event"] = "ok"
-        else:
-            event["event"] = "timeout" if entry["failureKind"] == "timeout" else "failed"
+        isolated = "--tool-config-file" not in args and solo_filter in args
+        failed_key = verify_failure(run, binary, opts, report, failed[0], keys, isolated)
+    for event in result_events(entries, keys, failed_key):
         print(json.dumps(event), flush=True)
-        seen.add(key)
     return 100 if failed else 0
 
 

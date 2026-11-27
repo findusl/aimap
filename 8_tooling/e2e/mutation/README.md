@@ -125,3 +125,10 @@ executable provenance, logs and per-invocation browser traces. Native timeouts,
 runtime errors, flaky results and exclusions require investigation. A targeted
 survivor or `no_coverage` is a coverage-selected finding. To establish a
 full-suite survivor, run the full ordinary control with `--no-selection`.
+
+When a required successor fails after the route's selected target, the trace keeps
+the successor's identity and step. The adapter can report the selected target as
+failed when an assertion fails at the same numbered step of the same successor
+variant in its exact isolated ordered run and clean controls pass. An ambiguous
+successor failure makes the run inconclusive. A required suffix does not extend
+the target's LLVM counter window.

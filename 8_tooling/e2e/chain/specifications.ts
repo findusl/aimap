@@ -10,7 +10,17 @@ export const stateIds = [
 export type StateId = typeof stateIds[number];
 export type CaseId = `${StateId}-${string}`;
 export type SpecStep = { number: number; text: string; optional: boolean };
-type Specification = { id: CaseId; title: string; steps: SpecStep[] };
+type Specification = { id: CaseId; title: string; steps: SpecStep[]; requiredNext?: CaseId };
+
+export function requiredNextCase(body: string, id: CaseId, file: string): CaseId | undefined {
+  const declarations = body.match(/^\*\*Required next case\*\*.*$/gm);
+  if (!declarations) return undefined;
+  const successor = /^\*\*Required next case\*\*: TC (\d{3}-\d{2})\s*$/.exec(declarations[0])?.[1];
+  if (declarations.length !== 1 || !successor) {
+    throw new Error(`Invalid required next case for TC ${id} in ${file}`);
+  }
+  return successor as CaseId;
+}
 
 const directory = resolve(__dirname, '../../../2_end-to-end-tests');
 export const specifications = new Map<CaseId, Specification>();
@@ -37,11 +47,18 @@ for (const group of readdirSync(directory, { withFileTypes: true }).filter(entry
       if (steps.length === 0 || steps.some((step, index) => step.number !== index + 1)) {
         throw new Error(`Invalid steps for TC ${id} in ${file}`);
       }
-      specifications.set(id, { id, title, steps });
+      const requiredNext = requiredNextCase(body, id, file);
+      specifications.set(id, { id, title, steps, ...(requiredNext && { requiredNext }) });
     }
   }
 }
 
 if (foundStates.size !== stateIds.length || stateIds.some(id => !foundStates.has(id))) {
   throw new Error('The end-to-end state IDs differ from the Markdown specifications');
+}
+
+for (const { id, requiredNext } of specifications.values()) {
+  if (requiredNext && !specifications.has(requiredNext)) {
+    throw new Error(`TC ${id} requires unknown next case TC ${requiredNext}`);
+  }
 }

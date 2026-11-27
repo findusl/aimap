@@ -42,6 +42,7 @@ export type ChainCase = Required<Pick<CaseDefinition, 'variant' | 'timeout'>> & 
   start: StateId;
   destination: StateId;
   steps: SpecStep[];
+  requiredNext?: CaseId;
   scale: boolean;
   run(context: CaseContext): Promise<void>;
 };
@@ -67,6 +68,15 @@ export function registeredCases() {
   if (missing.length) throw new Error(`Unimplemented cases: ${missing.join(', ')}`);
   if (new Set(registered.map(testCase => testCase.key)).size !== registered.length) {
     throw new Error('Duplicate chain case variant');
+  }
+  for (const { id, requiredNext } of specifications.values()) {
+    if (!requiredNext) continue;
+    if (!scaleIds.has(id) && scaleIds.has(requiredNext)) {
+      throw new Error(`Ordinary TC ${id} requires scale TC ${requiredNext} as its next case`);
+    }
+    if (!registered.some(entry => entry.id === id && requiredNext.startsWith(`${entry.destination}-`))) {
+      throw new Error(`No variant of TC ${id} reaches the starting state of required next case TC ${requiredNext}`);
+    }
   }
   return registered;
 }
