@@ -162,6 +162,7 @@ AIMAP has exactly one saved connection to [IMAP_PUSH](../../8_tooling/e2e/fixtur
 | IMAP revision | Folders | Search text | Selected path |
 | --- | --- | --- | --- |
 | IMAP4rev1, Unicode | `Home/台北`, `Work/台北` | `台北` | `Work/台北` |
+| IMAP4rev1, three-character Unicode name | `Home/東京駅`, `Work/東京駅` | `東京駅` | `Work/東京駅` |
 | IMAP4rev1, literal ampersand | `Home/R&D`, `Work/R&D` | `R&D` | `Work/R&D` |
 | IMAP4rev2 | `Home/R&-D/台北`, `Work/R&-D/台北` | `R&-D` | `Work/R&-D/台北` |
 
