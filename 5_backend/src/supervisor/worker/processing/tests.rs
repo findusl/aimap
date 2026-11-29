@@ -25,6 +25,7 @@ const PEER_TIMEOUT: Duration = Duration::from_secs(5);
 fn settings(port: u16) -> ConnectionSettings {
 	ConnectionSettings {
 		display_name: "Invoices".to_owned(),
+		dry_run: false,
 		mailbox: MailboxSettings {
 			server_address: "localhost".to_owned(),
 			port,
@@ -58,7 +59,7 @@ async fn connected_store() -> (ConnectionStore, MailboxSettings) {
 	let store = ConnectionStore::open(Path::new(":memory:")).unwrap();
 	let connection = store.insert(ACCOUNT.to_owned(), settings(143)).await.unwrap();
 	store.set_state(ACCOUNT, State::Connected, None).await.unwrap();
-	store.record_processed(ACCOUNT, inbox()).await.unwrap();
+	store.record_processed(ACCOUNT, inbox(), false).await.unwrap();
 	(store, connection.mailbox)
 }
 
@@ -88,6 +89,8 @@ async fn replay_watcher() -> Watcher {
 		id,
 		ready,
 		mailbox,
+		dry_run: false,
+		reprocess: std::sync::Arc::new(tokio::sync::Notify::new()),
 	}
 }
 
@@ -239,7 +242,7 @@ async fn a_replaced_mailbox_cannot_inherit_an_older_capture_with_the_same_uid() 
 	let old = store.replay_basis(ACCOUNT).await.unwrap().mailbox_revision;
 	store.update(ACCOUNT.to_owned(), settings(1143), true).await.unwrap();
 	store.set_state(ACCOUNT, State::Connected, None).await.unwrap();
-	store.record_processed(ACCOUNT, inbox()).await.unwrap();
+	store.record_processed(ACCOUNT, inbox(), false).await.unwrap();
 	let current = store.replay_basis(ACCOUNT).await.unwrap().mailbox_revision;
 
 	store

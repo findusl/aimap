@@ -5,6 +5,7 @@ use crate::imap::{self, Security};
 pub(crate) struct ConnectionSettings {
 	pub(crate) display_name: String,
 	pub(crate) mailbox: MailboxSettings,
+	pub(crate) dry_run: bool,
 }
 
 #[derive(PartialEq, Eq)]
@@ -44,6 +45,7 @@ impl ConnectionDraft {
 			.transpose()?;
 		Ok(ConnectionSettings {
 			display_name: self.display_name,
+			dry_run: false,
 			mailbox: MailboxSettings {
 				server_address: self.server_address,
 				port: self.port,
@@ -139,6 +141,7 @@ pub(crate) struct SavedConnection {
 	pub(crate) security: Security,
 	pub(crate) username: Option<String>,
 	pub(crate) state: State,
+	pub(crate) dry_run: bool,
 	pub(crate) start_failure: Option<StartFailure>,
 }
 
@@ -146,6 +149,7 @@ impl SavedConnection {
 	pub(crate) fn into_settings(self, password: Option<String>) -> ConnectionSettings {
 		ConnectionSettings {
 			display_name: self.display_name,
+			dry_run: self.dry_run,
 			mailbox: MailboxSettings {
 				server_address: self.server_address,
 				port: self.port,

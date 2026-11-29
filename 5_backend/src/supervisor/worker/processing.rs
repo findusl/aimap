@@ -1,3 +1,5 @@
+mod dry_run;
+
 #[cfg(test)]
 mod tests;
 
@@ -90,9 +92,17 @@ impl Watcher {
 		// Scan again after catch-up. Arrivals beyond its boundary use the newly saved rules.
 		loop {
 			let snapshot = Halt::imap(until_stopped(stopped, session.scan_inbox()).await)?;
+			self.process_reprocessing(&snapshot, &mut session, &mut mailbox, stopped)
+				.await?;
 			self.process_arrivals(snapshot, &mut session, &mut mailbox, stopped)
 				.await?;
-			Halt::imap(until_stopped(stopped, session.wait_for_change()).await)?;
+			let changed = async {
+				tokio::select! {
+					result = session.wait_for_change() => result,
+					() = self.reprocess.notified() => Ok(()),
+				}
+			};
+			Halt::imap(until_stopped(stopped, changed).await)?;
 		}
 	}
 
@@ -123,7 +133,7 @@ impl Watcher {
 				let uids = waiting.into_iter().filter(|uid| !session.is_marked(*uid)).collect();
 				return Halt::storage(
 					self.store
-						.record_processed(&self.id, InboxSnapshot { uid_validity, uids })
+						.record_processed(&self.id, InboxSnapshot { uid_validity, uids }, self.dry_run)
 						.await,
 				);
 			}
@@ -209,6 +219,9 @@ impl Watcher {
 		replay: &RuleReplay,
 		stopped: &mut oneshot::Receiver<()>,
 	) -> Result<(), Halt> {
+		if self.dry_run {
+			return self.preview_rule_replay(mailbox, replay, stopped).await;
+		}
 		let mut progress = SortingProgress::default();
 		let evaluation = evaluate_message(
 			mailbox,
@@ -289,6 +302,8 @@ impl Watcher {
 				aliases: Vec::new(),
 				outcome,
 				actions: progress.recorded,
+				dry_run: false,
+				reprocessed_pass: None,
 			},
 			interruption,
 		};
@@ -363,7 +378,7 @@ impl Watcher {
 	) -> Result<Option<SortedMessage>, Halt> {
 		let command_session = self.command_session(mailbox, stopped).await?;
 		let mut aliases = Vec::new();
-		let mut progress = SortingProgress::default();
+		let mut progress = SortingProgress::new(self.dry_run);
 		let actions_started = AtomicBool::new(false);
 		let deletion_observed = AtomicBool::new(false);
 		let inbox_uid = AtomicU32::new(location.uid);
@@ -426,7 +441,7 @@ impl Watcher {
 			interruption = Some(Halt::interrupted(Interruption::ContactLost));
 		}
 		let (outcome, interruption) = if matches!(result, Ok(false)) {
-			if progress.recorded.is_empty() {
+			if progress.recorded.is_empty() && !self.dry_run {
 				return interruption.map_or(Ok(None), Err);
 			}
 			(None, interruption)
@@ -440,6 +455,8 @@ impl Watcher {
 				aliases,
 				outcome,
 				actions: progress.recorded,
+				dry_run: self.dry_run,
+				reprocessed_pass: None,
 			},
 			interruption,
 		}))

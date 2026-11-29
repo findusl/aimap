@@ -10,10 +10,11 @@ use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
 
 use crate::{
 	Error,
+	action_history::RecordedAction,
 	imap::{INBOX, InboxSnapshot, MessageLocation},
 	model::MailboxSettings,
 	rules::{Filter, ReplayCapture},
-	store::{Outcome, history::write_sorting_outcome},
+	store::{Outcome, action_history::write_actions, dry_run::write_preview_outcome, history::write_sorting_outcome},
 };
 
 use super::{ConnectionStore, decode, encode};
@@ -25,7 +26,9 @@ const ELIGIBLE_INBOX: &str = "
 	SELECT a.uid_validity, a.uid FROM processing_history_aliases a
 	JOIN processing_history h ON h.connection_id = a.connection_id AND h.mailbox = a.mailbox
 	AND h.uid_validity = a.original_uid_validity AND h.uid = a.original_uid
-	WHERE a.connection_id = ?1 AND a.mailbox = ?2 AND h.outcome = 'processed'";
+	WHERE a.connection_id = ?1 AND a.mailbox = ?2 AND h.outcome = 'processed'
+	UNION
+	SELECT uid_validity, uid FROM dry_run_messages WHERE connection_id = ?1 AND outcome = 'processed'";
 
 pub(crate) struct RuleReplay {
 	sequence: i64,
@@ -67,6 +70,44 @@ impl ConnectionStore {
 		let location = replay.location.clone();
 		self.run(move |database| {
 			retire_candidate(database, &id, sequence, &location, outcome, stop_requested.as_deref())
+		})
+		.await
+	}
+
+	pub(crate) async fn begin_rule_preview(&self, id: &str, replay: &RuleReplay) -> Result<(), Error> {
+		let id = id.to_owned();
+		let sequence = replay.sequence;
+		let location = replay.location.clone();
+		self.run(move |database| {
+			let transaction = database.transaction()?;
+			transaction.execute(
+				"UPDATE rule_replay_messages SET preview_started = 1 WHERE replay_sequence = ?1 AND uid = ?2",
+				params![sequence, location.uid],
+			)?;
+			write_preview_outcome(&transaction, &id, &location, None)?;
+			transaction.commit()
+		})
+		.await
+	}
+
+	pub(crate) async fn finish_rule_preview(
+		&self,
+		id: &str,
+		replay: &RuleReplay,
+		outcome: Option<Outcome>,
+		actions: &[RecordedAction],
+	) -> Result<(), Error> {
+		let id = id.to_owned();
+		let sequence = replay.sequence;
+		let location = replay.location.clone();
+		let actions = actions.to_vec();
+		self.run(move |database| {
+			let transaction = database.transaction()?;
+			if delete_candidate(&transaction, &id, sequence, &location)? {
+				write_preview_outcome(&transaction, &id, &location, outcome)?;
+				write_actions(&transaction, &id, &actions)?;
+			}
+			transaction.commit()
 		})
 		.await
 	}
@@ -135,10 +176,6 @@ fn write_candidates(
 	Ok(())
 }
 
-#[expect(
-	clippy::too_many_lines,
-	reason = "Retire a replay and persist a settled evaluation failure in one transaction"
-)]
 fn retire_candidate(
 	database: &mut Connection,
 	id: &str,
@@ -151,24 +188,31 @@ fn retire_candidate(
 	if stop_requested.is_some_and(|stopped| stopped.load(Ordering::Acquire)) {
 		return Ok(false);
 	}
-	let retired = transaction.execute(
+	let retired = delete_candidate(&transaction, id, sequence, location)?;
+	if retired && outcome == Outcome::Failed {
+		write_sorting_outcome(&transaction, id, location, &[], outcome)?;
+	}
+	transaction.commit()?;
+	Ok(retired)
+}
+
+fn delete_candidate(
+	database: &Connection,
+	id: &str,
+	sequence: i64,
+	location: &MessageLocation,
+) -> rusqlite::Result<bool> {
+	let retired = database.execute(
 		"DELETE FROM rule_replay_messages WHERE replay_sequence = ?1 AND uid = ?2 AND EXISTS
 		 (SELECT 1 FROM rule_replays WHERE sequence = ?1 AND connection_id = ?3 AND uid_validity = ?4)",
 		params![sequence, location.uid, id, location.uid_validity],
 	)? == 1;
-	if !retired {
-		return Ok(false);
-	}
-	if outcome == Outcome::Failed {
-		write_sorting_outcome(&transaction, id, location, &[], outcome)?;
-	}
-	transaction.execute(
+	database.execute(
 		"DELETE FROM rule_replays WHERE sequence = ?1
 		 AND NOT EXISTS (SELECT 1 FROM rule_replay_messages WHERE replay_sequence = ?1)",
 		[sequence],
 	)?;
-	transaction.commit()?;
-	Ok(true)
+	Ok(retired)
 }
 
 fn next_candidate(database: &Connection, id: &str) -> rusqlite::Result<Option<RuleReplay>> {

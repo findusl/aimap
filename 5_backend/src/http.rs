@@ -26,6 +26,11 @@ pub(crate) fn router(connections: Connections, store: ConnectionStore) -> Router
 		.route("/connections", get(list_connections).post(create_connection))
 		.route("/connections/{id}", put(update_connection).delete(delete_connection))
 		.route("/connections/{id}/activity", put(set_connection_activity))
+		.route("/connections/{id}/dry-run", put(set_connection_dry_run))
+		.route(
+			"/connections/{id}/dry-run/reprocess",
+			post(reprocess_connection_dry_run),
+		)
 		.route("/connections/{id}/test", post(test_edited_connection))
 		.route("/connection-tests", post(test_new_connection))
 		.with_state(connections)
@@ -100,6 +105,41 @@ async fn delete_connection(
 	Ok(StatusCode::NO_CONTENT)
 }
 
+async fn set_connection_dry_run(
+	State(connections): State<Connections>,
+	Path(id): Path<String>,
+	payload: Payload,
+) -> Result<Json<ConnectionResponse>, ApiError> {
+	let enabled = input::dry_run_setting(payload)?;
+	let saved = complete_mutation(async move { connections.set_dry_run(&id, enabled).await })
+		.await
+		.map_err(dry_run_error)?;
+	Ok(Json(saved.into()))
+}
+
+async fn reprocess_connection_dry_run(
+	State(connections): State<Connections>,
+	Path(id): Path<String>,
+) -> Result<StatusCode, ApiError> {
+	complete_mutation(async move { connections.reprocess_dry_run(&id).await })
+		.await
+		.map_err(dry_run_error)?;
+	Ok(StatusCode::ACCEPTED)
+}
+
+fn dry_run_error(error: ActionError) -> ApiError {
+	match error {
+		ActionError::Internal => {
+			eprintln!("Could not save the IMAP connection's dry-run request.");
+			ApiError::message(
+				StatusCode::SERVICE_UNAVAILABLE,
+				"Could not save the dry-run request. Try again.",
+			)
+		}
+		_ => error.into(),
+	}
+}
+
 async fn test_new_connection(payload: Payload) -> Result<Json<TestResponse>, ApiError> {
 	let draft = input::connection_draft(payload)?;
 	let settings = draft.resolve(None).map_err(ActionError::from)?;
@@ -128,6 +168,7 @@ struct ConnectionResponse {
 	username: Option<String>,
 	has_stored_password: bool,
 	status: &'static str,
+	dry_run: bool,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	start_failure: Option<FailureResponse>,
 }
@@ -145,6 +186,7 @@ impl From<SavedConnection> for ConnectionResponse {
 			username: connection.username,
 			has_stored_password: use_login,
 			status: connection.state.status(),
+			dry_run: connection.dry_run,
 			start_failure: connection.start_failure.map(FailureResponse::from),
 		}
 	}
@@ -222,6 +264,7 @@ impl From<ActionError> for ApiError {
 	fn from(error: ActionError) -> Self {
 		match error {
 			ActionError::NotFound => Self::message(StatusCode::NOT_FOUND, "Connection not found."),
+			ActionError::DryRunDisabled => Self::message(StatusCode::CONFLICT, "Turn on dry run before reprocessing."),
 			ActionError::MissingPassword => Issue::new("/password", "Enter a password.").into(),
 			ActionError::Internal => {
 				eprintln!("Could not complete a saved connection operation.");

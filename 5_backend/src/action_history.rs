@@ -11,6 +11,8 @@ pub(crate) struct RecordedAction {
 	#[serde(flatten)]
 	pub(crate) action: Action,
 	pub(crate) outcome: ActionOutcome,
+	#[serde(default)]
+	pub(crate) dry_run: bool,
 	pub(crate) determined_at: i64,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub(crate) reason: Option<String>,
@@ -39,4 +41,5 @@ pub(crate) enum ActionOutcome {
 	AlreadyDone,
 	Failed,
 	Skipped,
+	WouldPerform,
 }

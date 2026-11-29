@@ -19,7 +19,7 @@ export function errorMessage(error, fallback) {
   return error instanceof ApiError ? error.message : fallback;
 }
 
-export async function request(path, { method = 'GET', body, signal } = {}) {
+export async function request(path, { method = 'GET', body, signal, emptyAccepted = false } = {}) {
   const headers = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
@@ -30,7 +30,7 @@ export async function request(path, { method = 'GET', body, signal } = {}) {
     signal,
     cache: 'no-store',
   });
-  if (response.status === 204) return;
+  if (response.status === 204 || (response.status === 202 && emptyAccepted)) return;
   if (response.status === 202) {
     const location = response.headers.get('Location');
     const url = location && new URL(location, response.url);

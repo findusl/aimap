@@ -9,7 +9,7 @@ use std::{
 };
 
 use tokio::{
-	sync::{oneshot, watch},
+	sync::{Notify, oneshot, watch},
 	task::JoinHandle,
 	time::{Instant, sleep},
 };
@@ -28,6 +28,7 @@ pub(super) struct Worker {
 	cancel: oneshot::Sender<()>,
 	stop_requested: Arc<AtomicBool>,
 	task: JoinHandle<()>,
+	reprocess: Arc<Notify>,
 	pub(super) readiness: watch::Receiver<Readiness>,
 }
 
@@ -43,17 +44,21 @@ impl Worker {
 		store: ConnectionStore,
 		id: String,
 		mailbox: MailboxSettings,
+		dry_run: bool,
 		enabled: bool,
 		retries: Option<RetryClock>,
 	) -> Self {
 		let (cancel, stopped) = oneshot::channel();
 		let stop_requested = Arc::new(AtomicBool::new(false));
+		let reprocess = Arc::new(Notify::new());
 		let (ready, readiness) = watch::channel(Readiness::Pending);
 		let watcher = Watcher {
 			store,
 			id,
 			ready,
 			mailbox,
+			dry_run,
+			reprocess: Arc::clone(&reprocess),
 			stop_requested: Arc::clone(&stop_requested),
 			contact_lost: AtomicBool::new(false),
 		};
@@ -62,12 +67,17 @@ impl Worker {
 			cancel,
 			stop_requested,
 			task,
+			reprocess,
 			readiness,
 		}
 	}
 
 	pub(super) fn running(&self) -> bool {
 		!self.task.is_finished()
+	}
+
+	pub(super) fn reprocess(&self) {
+		self.reprocess.notify_one();
 	}
 
 	pub(super) async fn stop(self) -> Result<(), Error> {
@@ -83,6 +93,8 @@ struct Watcher {
 	id: String,
 	ready: watch::Sender<Readiness>,
 	mailbox: MailboxSettings,
+	dry_run: bool,
+	reprocess: Arc<Notify>,
 	stop_requested: Arc<AtomicBool>,
 	contact_lost: AtomicBool,
 }

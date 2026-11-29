@@ -5,6 +5,7 @@ const outcomes = {
   alreadyDone: 'Already done',
   failed: 'Failed',
   skipped: 'Skipped',
+  wouldPerform: 'Would perform',
 };
 
 const outcomeTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
@@ -22,6 +23,7 @@ function actionRecord(entry) {
   const outcome = item.querySelector('[data-outcome]');
   outcome.dataset.outcome = entry.outcome;
   outcome.textContent = outcomes[entry.outcome];
+  item.querySelector('[data-preview]').hidden = !entry.dryRun;
 
   const time = item.querySelector('time');
   const determinedAt = new Date(entry.determinedAt);

@@ -1,4 +1,5 @@
 mod action_history;
+mod dry_run;
 mod history;
 mod rule_repository;
 
@@ -23,14 +24,14 @@ use crate::{
 	model::{ConnectionSettings, SavedConnection, StartFailure, State},
 };
 
-const SUMMARY_FIELDS: &str =
-	"id, display_name, server_address, port, security, username, state, start_failure_code, start_failure_message";
+const SUMMARY_FIELDS: &str = "id, display_name, server_address, port, security, username, state, start_failure_code, start_failure_message, dry_run";
 const MIGRATIONS: &[&str] = &[
 	include_str!("../migrations/001_connections.sql"),
 	include_str!("../migrations/002_activity_and_history.sql"),
 	include_str!("../migrations/003_rules.sql"),
 	include_str!("../migrations/004_catchup_boundary.sql"),
 	include_str!("../migrations/005_action_history.sql"),
+	include_str!("../migrations/006_dry_run.sql"),
 ];
 
 #[derive(Clone)]
@@ -177,6 +178,7 @@ fn read_summary(row: &Row<'_>) -> rusqlite::Result<SavedConnection> {
 		security: Security::from_code(&row.get::<_, String>("security")?).ok_or(rusqlite::Error::InvalidQuery)?,
 		username: row.get("username")?,
 		state: State::from_code(&row.get::<_, String>("state")?).ok_or(rusqlite::Error::InvalidQuery)?,
+		dry_run: row.get("dry_run")?,
 		start_failure: read_failure(row)?,
 	})
 }
@@ -236,6 +238,7 @@ fn replace_replay_mailbox(database: &Connection, id: &str) -> rusqlite::Result<(
 		[id],
 	)?;
 	database.execute("DELETE FROM rule_replays WHERE connection_id = ?1", [id])?;
+	dry_run::clear_mailbox(database, id)?;
 	Ok(())
 }
 

@@ -54,6 +54,14 @@ pub(super) fn connection_activity(payload: Payload) -> Result<bool, Issue> {
 	))
 }
 
+pub(super) fn dry_run_setting(payload: Payload) -> Result<bool, Issue> {
+	let object = allowed_object(payload, &["enabled"])?;
+	object
+		.get("enabled")
+		.and_then(Value::as_bool)
+		.ok_or(Issue::new("/enabled", "Specify whether dry run should be enabled."))
+}
+
 fn allowed_object(payload: Payload, fields: &[&str]) -> Result<Object, Issue> {
 	let Ok(Json(Value::Object(object))) = payload else {
 		return Err(Issue::new("", "Send a JSON object."));

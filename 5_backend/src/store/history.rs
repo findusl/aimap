@@ -12,6 +12,7 @@ use crate::{
 use super::{
 	ConnectionStore,
 	action_history::write_actions,
+	dry_run,
 	rule_repository::{decode, encode},
 };
 
@@ -27,10 +28,14 @@ pub(crate) struct SortingOutcome {
 	pub(crate) aliases: Vec<MessageLocation>,
 	pub(crate) outcome: Option<Outcome>,
 	pub(crate) actions: Vec<RecordedAction>,
+	#[serde(default)]
+	pub(crate) dry_run: bool,
+	#[serde(default)]
+	pub(crate) reprocessed_pass: Option<i64>,
 }
 
 impl Outcome {
-	fn code(self) -> &'static str {
+	pub(super) fn code(self) -> &'static str {
 		match self {
 			Self::Processed => "processed",
 			Self::Failed => "failed",
@@ -55,11 +60,18 @@ impl ConnectionStore {
 		.await
 	}
 
-	pub(crate) async fn record_processed(&self, id: &str, snapshot: InboxSnapshot) -> Result<(), Error> {
+	pub(crate) async fn record_processed(&self, id: &str, snapshot: InboxSnapshot, dry_run: bool) -> Result<(), Error> {
 		let id = id.to_owned();
 		self.run(move |database| {
 			let transaction = database.transaction()?;
-			write_processed(&transaction, &id, snapshot)?;
+			if dry_run {
+				for uid in snapshot.uids {
+					let message = MessageLocation::inbox(snapshot.uid_validity, uid);
+					dry_run::write_preview_outcome(&transaction, &id, &message, Some(Outcome::Processed))?;
+				}
+			} else {
+				write_processed(&transaction, &id, snapshot)?;
+			}
 			transaction.commit()
 		})
 		.await
@@ -114,10 +126,15 @@ fn settle_outcomes(
 ) -> rusqlite::Result<()> {
 	let transaction = database.transaction()?;
 	for sorted in durable.iter().chain(buffered) {
-		if let Some(outcome) = sorted.outcome {
+		if sorted.dry_run {
+			dry_run::write_preview_outcome(&transaction, id, &sorted.message, sorted.outcome)?;
+		} else if let Some(outcome) = sorted.outcome {
 			write_sorting_outcome(&transaction, id, &sorted.message, &sorted.aliases, outcome)?;
 		}
 		write_actions(&transaction, id, &sorted.actions)?;
+		if let Some(pass) = sorted.reprocessed_pass {
+			dry_run::retire_candidate(&transaction, pass, &sorted.message)?;
+		}
 	}
 	if !durable.is_empty() {
 		transaction.execute("DELETE FROM pending_sorting_outcomes WHERE connection_id = ?1", [id])?;
@@ -169,7 +186,13 @@ fn known_inbox_uids(
 		 AND uid_validity = ?3 AND uid BETWEEN ?4 AND ?5
 		 UNION ALL
 		 SELECT uid FROM processing_history_aliases WHERE connection_id = ?1 AND mailbox = ?2
-		 AND uid_validity = ?3 AND uid BETWEEN ?4 AND ?5",
+		 AND uid_validity = ?3 AND uid BETWEEN ?4 AND ?5
+		 UNION ALL
+		 SELECT uid FROM dry_run_messages WHERE connection_id = ?1 AND outcome IS NOT NULL
+		 AND uid_validity = ?3 AND uid BETWEEN ?4 AND ?5
+		 UNION ALL
+		 SELECT m.uid FROM dry_run_passes p JOIN dry_run_pass_messages m ON m.pass = p.sequence
+		 WHERE p.connection_id = ?1 AND m.uid_validity = ?3 AND m.uid BETWEEN ?4 AND ?5",
 	)?;
 	query
 		.query_map(params![id, INBOX, validity, first, last], |row| row.get(0))?
