@@ -6,6 +6,8 @@ One connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 
 **Use case** — [UC 009](../../1_features/uc-009-sort-incoming-email.md#the-ai-cannot-answer-a-required-question).
 
+**Required next case**: TC 028-05
+
 **Input variants**
 
 - The provider explicitly cannot answer.
@@ -18,6 +20,8 @@ One connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 ## TC 023-02 — Skip later actions after the mail server rejects a move
 
 **Use case** — [UC 009](../../1_features/uc-009-sort-incoming-email.md#an-action-fails).
+
+**Required next case**: TC 028-04
 
 1. Set the AI answer to true. Have the IMAP fixture refuse the move for an unread message with a fresh subject containing `invoice`. Deliver it to the inbox and observe the fixture reject its move.
 2. The invoice stays unread in the inbox. Clear the move refusal and verify [State 028 — Failed invoice in the inbox](state-028-active-connection-to-imap-push-online-failed-invoice-in-inbox.md).
