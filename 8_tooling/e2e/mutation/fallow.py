@@ -119,6 +119,26 @@ def complete_map(path, expected):
         return False
 
 
+def stage_comparison_base(workspace, ref):
+    """Let cargo-fallow compare its private source tree with a real feature base."""
+    revision = subprocess.check_output(
+        ["git", "rev-parse", "--verify", "--end-of-options", ref + "^{commit}"], cwd=ROOT, text=True
+    ).strip()
+    subprocess.run(["git", "init", "--quiet"], cwd=workspace, check=True)
+    subprocess.run(["git", "fetch", "--quiet", "--no-tags", "--depth=1", str(ROOT), revision],
+                   cwd=workspace, check=True)
+    subprocess.run(["git", "reset", "--quiet", "--mixed", "FETCH_HEAD"], cwd=workspace, check=True)
+    return revision
+
+
+def inventory_text(rows):
+    """Stable Git representation; source-line moves alone do not change identity."""
+    by_id = sorted(rows, key=lambda row: row["id"])
+    if len({row["id"] for row in by_id}) != len(by_id):
+        raise ValueError("Duplicate native IDs in mutation inventory")
+    return "".join(f'{row["id"]}\t{row["file"]}\t{row["operator"]}\n' for row in by_id)
+
+
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["inventory", "inspect", "run"])
@@ -128,6 +148,7 @@ def run():
     parser.add_argument("--scale-case", action="append", default=[],
                         help="exact scale variant key to run after ordinary survivors are known")
     parser.add_argument("--file", action="append", default=[], help="backend source path relative to workspace")
+    parser.add_argument("--since", metavar="GIT_REV", help="select mutants on lines changed since this revision")
     parser.add_argument("--max-mutants", type=int)
     parser.add_argument("--no-schema", action="store_true")
     parser.add_argument("--no-selection", action="store_true")
@@ -136,6 +157,8 @@ def run():
     opt = parser.parse_args()
     if (opt.command == "inspect") != bool(opt.id):
         parser.error("--id is required only for inspect")
+    if opt.since and opt.command == "inspect":
+        parser.error("--since applies to inventory and run")
     if opt.command != "run" and any([opt.max_mutants is not None, opt.no_schema, opt.no_selection,
                                      opt.timeout, opt.scale_case]):
         parser.error("mutation execution options require run")
@@ -177,6 +200,8 @@ def run():
         raise ValueError("private nextest bridge was bypassed")
     args = [fallow, "mutants", "--frozen", "--format", "json",
             "--work-dir", str(out / "work")]
+    if opt.since:
+        args += ["--in-diff", stage_comparison_base(workspace, opt.since)]
     if opt.command == "inventory":
         args += ["--list"]
     else:
@@ -217,6 +242,8 @@ def run():
     if native.returncode:
         raise ValueError(f"cargo-fallow exited {native.returncode}; see {out / 'result.json'}")
     result = json.loads((out / "result.json").read_text())
+    if opt.command == "inventory":
+        (out / "inventory.tsv").write_text(inventory_text(result["mutants"]))
     if result.get("baseline", {}).get("failures") or result.get("baseline", {}).get("regressions"):
         raise ValueError("Baseline failures or regressions; see result.json")
     if result.get("selection", {}).get("tests_fail_alone"):

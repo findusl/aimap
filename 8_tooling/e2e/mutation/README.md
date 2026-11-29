@@ -167,3 +167,30 @@ remain in the sidecar, independent of the native ordinary totals.
 ## Campaign reports
 
 - [November 26–27, 2026 backend mutation campaign](reports/2026-11-26-campaign.md) and its [826-candidate index](reports/2026-11-26-candidates.tsv).
+
+## Verifying a feature
+
+[inventory.tsv](inventory.tsv) tracks the complete backend candidate list in Git. Each line records the native ID, source file and operator, sorted by ID. It was initialized from the backend at `68e244f`. An inventory records which candidates exist. Campaign verdicts and the revision that produced them belong in the [reports](reports/).
+
+From the feature checkout, set `base` to the revision before its first change and `run` to a fresh output directory under `.local`. Use the pinned tools and browser prerequisites above. Generate the complete catalog and the native changed-line selection:
+
+```sh
+python3 8_tooling/e2e/mutation/fallow.py inventory --out "$run/all"
+python3 8_tooling/e2e/mutation/fallow.py inventory --since "$base" --out "$run/changed"
+git show "${base}:8_tooling/e2e/mutation/inventory.tsv" > "$run/previous.tsv"
+LC_ALL=C comm -13 "$run/previous.tsv" "$run/all/inventory.tsv" > "$run/added.tsv"
+LC_ALL=C comm -23 "$run/previous.tsv" "$run/all/inventory.tsv" > "$run/removed.tsv"
+LC_ALL=C comm -23 "$run/added.tsv" "$run/changed/inventory.tsv" > "$run/outside-diff.tsv"
+```
+
+For the first feature verified after inventory initialization, read `previous.tsv` from the commit introducing the inventory if the feature base predates that file. Keep the feature base for `--since`.
+
+If the changed-line inventory has entries, use the same scope for execution:
+
+```sh
+python3 8_tooling/e2e/mutation/fallow.py run --since "$base" --out "$run/tested"
+```
+
+The launcher makes the comparison commit available in the staged checkout. Cargo-fallow includes tracked changes and new source files there. The native filter also exercises existing IDs on touched lines. If `outside-diff.tsv` contains new IDs, run their source files using repeated `--file` arguments and reconcile the exact IDs from the results. Use the full ordinary browser registry for both selections. The native coverage map prioritizes cases per mutant. Follow the [scale follow-up](#scale-follow-up) for relevant remaining candidates.
+
+Match every selected ID to its actual status in `result.json`. Investigate survivors and candidates with no coverage using the [mutation skill](../../../.agents/skills/run-mutation-tests/SKILL.md#investigate-survivors). Record the feature and base revision, tested scope, outcome totals, remaining IDs and their dispositions in a tracked report. Keep detailed execution traces local. After final reconciliation, copy the complete `all/inventory.tsv` to the tracked inventory. Removed IDs retain their historical verdicts in the original reports.
