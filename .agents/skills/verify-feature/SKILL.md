@@ -1,0 +1,16 @@
+---
+name: verify-feature
+description: Verify an implemented AIMAP feature from fast checks through browser, visual and incremental backend mutation testing, and investigate gaps against its specification.
+---
+
+# Verify a feature
+
+Identify the feature's base revision, use cases and expected acceptance cases. Start with the cheapest checks likely to expose a defect. Resolve failures before spending time on the next stage.
+
+1. **Fast checks.** Run every unit, fixture or tooling test added or changed for the feature, along with existing fast checks for the affected component. Run any required build and lint checks. A test already included in the next suite needs only one execution on the same inputs.
+2. **Backend.** Run both the Rust and process-level suites using the [backend test commands](../../../5_backend/README.md#backend-tests). The latter require fresh backend and fixture binaries.
+3. **Browser.** Run the specified cases against the real application, then the complete ordinary and scale suites. The [chain runner](../../../8_tooling/e2e/README.md#select-cases-and-record-a-run) accepts ordinary and scale as separate groups or runs both in that order in one invocation. A full pass that includes the feature cases covers them. Check the case report for failures and unexecuted variants in both groups. Keep the seed and trace for replay.
+4. **Screenshots.** Run the [visual suite](../../../8_tooling/e2e/visual-tests.md). Inspect differences at each affected size. Correct unintended changes. Update only references whose changes are explained by the feature and rerun the comparison without update flags. Identify newly established references in the result.
+5. **Mutation testing.** Follow [incremental backend verification](../../../8_tooling/e2e/mutation/README.md#verifying-a-feature). Compare the generated inventory with the Git baseline, run the new and changed candidates through the browser suite, and reconcile the selected IDs. For each survivor or uncovered candidate, identify the observable consequence, what the current tests miss, and whether the specification calls for a check. Add straightforward specified coverage and confirm it against the exact mutant. Record justified equivalence, technical test coverage, open decisions and inconclusive runs with their evidence. When the selection is empty, record that result.
+
+After a fix or review change, return to the earliest stage its inputs or behavior could affect. Reuse passing evidence for unchanged inputs. Regenerate the inventory after backend source changes and repeat affected mutant checks after test changes. Report the verified revision, suite results, screenshot decisions, mutation evidence and outstanding gaps.
