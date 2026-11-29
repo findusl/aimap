@@ -1,0 +1,287 @@
+id	scope	batch	file	line	operator	native_status	follow_up	oracle	observation
+004fcb1068367f5a	required	1	5_backend/src/imap/mailbox.rs	322	return-value	killed	native-only	TC 008-02 / default	-
+00544981cf110541	required	1	5_backend/src/imap/mailbox.rs	243	return-value	killed	native-only	TC 013-14 / default	-
+0250dde8f6a3adcb	required	2	5_backend/src/sorting.rs	140	arithmetic-operator	killed	native-only	TC 008-02 / default	-
+029226f6a7cb415d	required	4	5_backend/src/sorting/progress.rs	33	return-value	killed	native-only	TC 003-05 / default	-
+02dfffb57cac2a1d	supplemental	1	5_backend/src/imap/mailbox.rs	309	return-value	killed	native-only	TC 008-02 / default	-
+037fdc8e0994b5ec	required	4	5_backend/src/sorting/progress.rs	126	return-value	killed	native-only	TC 003-05 / default	-
+061dfe6039b5d122	required	3	5_backend/src/store/history.rs	94	logical-operator	killed	native-only	TC 037-09 / default	-
+06b0ffadc6c74589	required	1	5_backend/src/imap/mailbox.rs	392	logical-operator	survived	detected	BT 044, exact source rebuild	The mutant sends UID MOVE when preflight reports the source deleted or absent and there was no separate watcher notification.
+0785914b1d7bb387	required	1	5_backend/src/imap/mailbox.rs	177	return-value	killed	native-only	TC 008-02 / default	-
+07e6823e44917abd	required	4	5_backend/src/sorting/progress.rs	76	negate-condition	killed	native-only	TC 008-04 / default	-
+0827952e188a2d79	required	5	5_backend/src/store/action_history.rs	85	deleted-match-arm	killed	native-only	TC 013-14 / default	-
+08d41e909f700062	required	4	5_backend/src/store/rule_repository.rs	202	return-value	killed	native-only	TC 002-10 / default	-
+08db6073f77459ea	required	2	5_backend/src/sorting.rs	55	return-value	killed	native-only	TC 008-02 / default	-
+0a969b595de67a0b	required	4	5_backend/src/sorting/progress.rs	294	return-value	killed	native-only	TC 013-14 / default	-
+0b9a7e723e703ace	required	5	5_backend/src/supervisor/worker/processing.rs	428	negate-condition	killed	native-only	TC 037-07 / default	-
+0c75816ffe2b3e45	required	4	5_backend/src/sorting/progress.rs	218	logical-operator	survived	detected	BT 047	The only action shows Already done, but the sorting summary is failed and the operator sees a false failure.
+0cde5bf49e33991c	required	5	5_backend/src/supervisor/worker/processing.rs	318	negate-condition	killed	native-only	TC 008-02 / default	-
+0db55b35454756d6	required	2	5_backend/src/sorting.rs	163	return-value	killed	native-only	TC 018-01 / default	-
+0e74332051e86fba	required	4	5_backend/src/sorting/progress.rs	218	negate-condition	survived	detected	BT 047	The only action shows Already done, but the sorting summary is failed and the operator sees a false failure.
+0ec55a7b627728ae	required	5	5_backend/src/supervisor/worker/processing.rs	500	return-value	killed	native-only	TC 037-07 / default	-
+0ee5c7824e4caa5c	required	5	5_backend/src/supervisor/worker/processing.rs	302	return-value	killed	native-only	TC 008-03 / default	-
+0f730ab05aff64fe	required	5	5_backend/src/store/rule_repository/replays.rs	64	return-value	killed	native-only	TC 001-14 / default	-
+10ce40eb47ce0889	supplemental	1	5_backend/src/imap/mailbox.rs	533	relational-operator	no_coverage	detected	BT 027, exact source rebuild	The inverted range-equality guard rejects a usable equal-endpoint UID mapping.
+11b74bf216cf2aa1	required	1	5_backend/src/imap/mailbox.rs	178	relational-operator	killed	native-only	TC 008-02 / default	-
+140c812ebbc74214	required	1	5_backend/src/imap/mailbox.rs	278	match-guard	survived	detected	BT 049, exact source rebuild	Ignoring the requested header section confirms the intended destination from an unrelated complete BODY response.
+1423875f46784138	required	5	5_backend/src/supervisor/worker/processing.rs	396	unary-operator	killed	native-only	TC 024-05 / default	-
+144741b0cc6efccd	required	3	5_backend/src/store/history.rs	68	return-value	killed	native-only	TC 017-01 / default	-
+14b9d08dedc49d34	required	1	5_backend/src/imap/mailbox.rs	177	return-value	killed	native-only	TC 008-02 / default	-
+16288f25731bde5f	supplemental	1	5_backend/src/imap/mailbox.rs	449	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+18bbe2cd465df782	required	5	5_backend/src/supervisor/worker/processing.rs	363	return-value	killed	native-only	TC 008-02 / default	-
+1add75de0b3d16bc	required	3	5_backend/src/store/history.rs	103	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+1bd5e67e73174db7	required	4	5_backend/src/sorting/progress.rs	269	deleted-match-arm	killed	native-only	TC 023-06 / default	-
+1c7a6ddfbdcaea05	required	1	5_backend/src/imap/mailbox.rs	482	logical-operator	survived	detected	BT 049, exact source rebuild	A larger header section with the sought Message-ID incorrectly overrides the requested section when the field-count comparison is optional.
+1cae377e76e142fd	supplemental	1	5_backend/src/imap/mailbox.rs	310	negate-condition	killed	native-only	TC 008-02 / default	-
+1e3d42b295230dd1	supplemental	1	5_backend/src/imap/mailbox.rs	530	return-value	killed	native-only	TC 017-01 / default	-
+2038538d785822a9	required	4	5_backend/src/sorting/progress.rs	214	negate-condition	killed	native-only	TC 013-14 / default	-
+208a980d21b3c3ab	required	3	5_backend/src/store/history.rs	89	negate-condition	killed	native-only	TC 017-01 / default	-
+248cbffd984e33c2	required	1	5_backend/src/imap/mailbox.rs	370	negate-condition	killed	native-only	TC 020-06 / default	-
+251dffb5fcf06187	required	3	5_backend/src/store/history.rs	212	return-value	killed	native-only	TC 020-05 / default	-
+2723a068c8331545	supplemental	1	5_backend/src/imap/mailbox.rs	403	negate-condition	killed	native-only	TC 008-02 / default	-
+2a171e4e6f081e47	required	1	5_backend/src/imap/mailbox.rs	141	return-value	killed	native-only	TC 013-14 / default	-
+2ad1fa8cca1b2860	required	4	5_backend/src/sorting/progress.rs	273	match-guard	no_coverage	detected	BT 048	After an unattempted move is collected, dropping the command session during verification leaves the connection incorrectly connected.
+2ebba6cd1f76a015	supplemental	1	5_backend/src/imap/mailbox.rs	199	negate-condition	killed	native-only	TC 008-02 / default	-
+2ebd180db55d6d6e	supplemental	1	5_backend/src/imap/mailbox.rs	515	return-value	killed	native-only	TC 017-01 / default	-
+2f3fc5610f714868	required	4	5_backend/src/action_history.rs	27	return-value	killed	native-only	TC 037-09 / default	-
+2fe58acd3e20ea5f	required	2	5_backend/src/sorting.rs	31	return-value	killed	native-only	TC 008-02 / default	-
+3028b3f4da3f6b23	supplemental	1	5_backend/src/imap/mailbox.rs	309	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+30af7d4db162f9e1	supplemental	1	5_backend/src/imap/mailbox.rs	113	return-value	runtime_error	detected	BT 041	The external decision fixture rejects an unreadable replacement body. The original frozen browser failure was marked runtime_error after fixture cleanup reported the unscripted decision input.
+315f1ba19954d2c9	required	5	5_backend/src/store/action_history.rs	86	deleted-match-arm	killed	native-only	TC 013-13 / default	-
+31fccf6e80fbb896	required	2	5_backend/src/sorting.rs	183	negate-condition	survived	detected	TC 023-01 / cannot-answer → TC 028-05 / cannot-answer, step 1	The skipped move omits the question that could not be evaluated.
+32ac6f521e3d7f16	required	3	5_backend/src/store/history.rs	82	return-value	killed	native-only	TC 017-01 / default	-
+37a3f5048cbb811b	required	5	5_backend/src/supervisor/worker/processing.rs	317	return-value	survived	detected	BT 023	Incoming and opted-in replay each record a read performed during reconnection, when both should be skipped.
+399027837ae9a204	required	1	5_backend/src/imap/mailbox.rs	119	return-value	killed	native-only	TC 017-02 / default	-
+399fe39054855bd7	required	1	5_backend/src/imap/mailbox.rs	198	return-value	killed	native-only	TC 008-02 / default	-
+3a0f5ba2b628b914	required	1	5_backend/src/imap/mailbox.rs	278	match-guard	killed	native-only	TC 013-14 / default	-
+3a7233ce1f172228	required	5	5_backend/src/store/action_history.rs	104	return-value	killed	native-only	TC 018-01 / default	-
+3b32228fcfd91734	required	1	5_backend/src/imap/mailbox.rs	141	return-value	killed	native-only	TC 013-14 / default	-
+3b36c9006b83e7c9	required	1	5_backend/src/imap/mailbox.rs	284	relational-operator	killed	native-only	TC 013-14 / default	-
+3b4800185c7bf218	required	1	5_backend/src/imap/mailbox.rs	365	match-guard	survived	detected	BT 050, exact source rebuild	The exact false guard loses the confirmed read and later reports it failed.
+3be951baed7ec44d	required	2	5_backend/src/sorting.rs	92	relational-operator	killed	native-only	TC 018-01 / default	-
+3c20658252e3bebd	required	5	5_backend/src/supervisor/worker/processing.rs	211	return-value	killed	native-only	TC 008-03 / default	-
+3d07eb70e6b97f69	required	1	5_backend/src/imap/mailbox.rs	391	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+3e7138d1bb642ac2	required	5	5_backend/src/supervisor/worker/processing.rs	302	return-value	runtime_error	detected	TC 037-09 / default, step 3	The stub never retires the same replay. During both exact isolated runs the browser fails to show the two expected history entries. The native route's earliest failure was step 2 and its verdict remains runtime_error.
+3f35f582db375533	required	2	5_backend/src/sorting.rs	143	return-value	killed	native-only	TC 008-02 / default	-
+3f7a8ef6b17146c5	supplemental	3	5_backend/src/store/history.rs	191	return-value	killed	native-only	TC 018-01 / default	-
+40ab66efb2296591	required	5	5_backend/src/store/rule_repository/replays.rs	149	return-value	killed	native-only	TC 008-03 / default	-
+41cdcd21e6275cac	required	4	5_backend/src/sorting/progress.rs	126	return-value	killed	native-only	TC 003-05 / default	-
+43f9ac43e756286e	required	4	5_backend/src/store.rs	44	return-value	no_coverage	non-viable	exact source rebuild	The compiler rejects the default-return stub with E0277 because ConnectionStore does not implement Default.
+4531496027507d49	required	4	5_backend/src/sorting/progress.rs	269	match-guard	killed	native-only	TC 023-06 / default	-
+4547eb00c381857f	required	1	5_backend/src/imap/mailbox.rs	104	return-value	killed	native-only	TC 008-02 / default	-
+4701ae31ca4fdc2a	required	4	5_backend/src/sorting/progress.rs	108	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+48204a53bdfa6f37	required	1	5_backend/src/imap/mailbox.rs	273	deleted-match-arm	killed	native-only	TC 013-14 / default	-
+4893d2426cd43aff	required	2	5_backend/src/sorting.rs	31	return-value	killed	native-only	TC 008-02 / default	-
+48952ecf5625b9b3	required	5	5_backend/src/supervisor/worker/processing.rs	221	match-guard	killed	native-only	TC 008-03 / default	-
+498bed11509c9311	required	1	5_backend/src/imap/mailbox.rs	322	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+499aa24e6f24a966	required	1	5_backend/src/imap/mailbox.rs	302	negate-condition	killed	native-only	TC 013-14 / default	-
+4a4cb629903cd6b0	required	1	5_backend/src/imap/mailbox.rs	475	return-value	killed	native-only	TC 008-02 / default	-
+4a5d749179eff795	required	4	5_backend/src/sorting/progress.rs	98	negate-condition	survived	detected	TC 023-02 / default → TC 028-04 / default, step 1	The skipped read falsely says an earlier Mark as read failed.
+4c641b224312f945	required	5	5_backend/src/store/action_history.rs	81	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+4ed9fd76df679dfe	required	5	5_backend/src/sorting/message.rs	42	return-value	runtime_error	detected	TC 037-08 / default, step 1	Action history displays the sender without its email address.
+50c32d96aebd04c6	required	1	5_backend/src/imap/mailbox.rs	133	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+51a197f65f6c3d8b	required	2	5_backend/src/sorting.rs	163	return-value	killed	native-only	TC 018-01 / default	-
+51d4357502e1ab62	required	3	5_backend/src/store/history.rs	94	unary-operator	survived	detected	BT 046	The completed second move is missing after a process restart during scoped write failure.
+51f8bb3145a4121b	required	5	5_backend/src/supervisor/worker.rs	164	return-value	killed	native-only	TC 001-01 / without Test connection	-
+53fbc6f8e5ea06db	required	5	5_backend/src/store/action_history.rs	58	negate-condition	killed	native-only	TC 037-09 / default	-
+54ce26ae81739ca0	required	5	5_backend/src/supervisor/worker.rs	204	return-value	killed	native-only	TC 001-01 / without Test connection	-
+55359220d7b4e440	required	1	5_backend/src/imap/mailbox.rs	345	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+555589802a16cfb6	supplemental	1	5_backend/src/imap/mailbox.rs	530	return-value	killed	native-only	TC 017-01 / default	-
+555cd449f9212cdc	required	4	5_backend/src/sorting/progress.rs	75	return-value	killed	native-only	TC 013-13 / default	-
+5b49230bb72b8d68	supplemental	2	5_backend/src/sorting.rs	190	return-value	killed	native-only	TC 018-01 / default	-
+5d96021a3a101cf9	required	5	5_backend/src/supervisor/worker/processing.rs	285	return-value	runtime_error	detected	TC 037-09 / default, step 3	The opted-in rule does its work but its second history entry is missing.
+5fc17147cbd1bbbc	supplemental	3	5_backend/src/store/history.rs	33	return-value	killed	native-only	TC 018-01 / default	-
+60f21b98407ce1e7	required	5	5_backend/src/supervisor/worker/processing.rs	253	return-value	killed	native-only	TC 008-03 / default	-
+622f78c50e6adab6	required	1	5_backend/src/imap/mailbox.rs	198	return-value	killed	native-only	TC 008-02 / default	-
+62e19efaf1c99381	supplemental	1	5_backend/src/imap/mailbox.rs	234	deleted-match-arm	killed	native-only	TC 008-02 / default	-
+639dec3641b4c9d4	required	4	5_backend/src/sorting/progress.rs	54	return-value	killed	native-only	TC 003-05 / default	-
+63df76813784f26c	required	4	5_backend/src/sorting/progress.rs	58	return-value	killed	native-only	TC 001-14 / default	-
+643ec7becbcdee6e	required	2	5_backend/src/sorting.rs	96	unary-operator	killed	native-only	TC 008-02 / default	-
+6503679ed66a449b	required	2	5_backend/src/sorting.rs	80	negate-condition	killed	native-only	TC 020-02 / default	-
+650664f713fd49e1	required	5	5_backend/src/supervisor/worker.rs	48	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+6568e26809c7f0d4	required	5	5_backend/src/sorting/message.rs	38	unary-operator	killed	native-only	TC 013-14 / default	-
+659c088399ab1b63	required	2	5_backend/src/sorting.rs	163	return-value	killed	native-only	TC 018-01 / default	-
+65a507f5f350adcb	required	2	5_backend/src/sorting.rs	55	return-value	killed	native-only	TC 008-02 / default	-
+662350a39df54b2b	supplemental	1	5_backend/src/imap/mailbox.rs	349	negate-condition	killed	native-only	TC 016-01 / default	-
+669e59f726c2f6b6	required	5	5_backend/src/supervisor/worker.rs	73	return-value	survived	detected	BT 023	Stop acknowledges disconnection while the relay confirms the held IMAP command session is still open.
+66fdd7c8f696d11f	supplemental	1	5_backend/src/imap/mailbox.rs	113	return-value	killed	native-only	TC 017-02 / default	-
+693162edf7fa648c	required	4	5_backend/src/sorting/progress.rs	154	return-value	killed	native-only	TC 003-05 / default	-
+6a2213abe910f9c8	required	5	5_backend/src/supervisor/worker/processing.rs	109	return-value	killed	native-only	TC 008-03 / default	-
+6a2868649a0adb17	required	5	5_backend/src/supervisor/worker/processing.rs	399	negate-condition	killed	native-only	TC 024-05 / default	-
+6c280c925a5f8fd2	supplemental	1	5_backend/src/imap/mailbox.rs	113	return-value	runtime_error	detected	BT 041	The external decision fixture rejects an unreadable replacement body. The original frozen browser failure was marked runtime_error after fixture cleanup reported the unscripted decision input.
+6e43626855797634	required	4	5_backend/src/store.rs	104	return-value	killed	native-only	TC 005-03 / default	-
+6ec9825f7f677724	supplemental	1	5_backend/src/imap/mailbox.rs	515	return-value	killed	native-only	TC 017-01 / default	-
+6eedfc500e660d1d	required	1	5_backend/src/imap/mailbox.rs	198	return-value	killed	native-only	TC 008-02 / default	-
+6f36b9532dacc15c	required	3	5_backend/src/store/history.rs	89	logical-operator	killed	native-only	TC 017-01 / default	-
+6fdb4e554f165765	required	2	5_backend/src/sorting.rs	92	negate-condition	killed	native-only	TC 018-01 / default	-
+70635a0f0f7e6f20	required	5	5_backend/src/supervisor/worker/processing.rs	363	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+70e7487ec1f665cf	supplemental	1	5_backend/src/imap/mailbox.rs	366	deleted-match-arm	survived	detected	BT 028, exact source rebuild	The worker sends another flag request on the invalid selected identity and returns AlreadyRead from its reply.
+71fc87e44e94fb7f	required	5	5_backend/src/imap/mod.rs	91	return-value	killed	native-only	TC 001-13 / default	-
+7222484d929cffc9	required	4	5_backend/src/sorting/progress.rs	226	deleted-match-arm	no_coverage	detected	BT 048	After a submitted move, dropping the command session during confirmation leaves the connection incorrectly connected.
+7435c731a676ada9	required	1	5_backend/src/imap/mailbox.rs	123	return-value	killed	native-only	TC 017-02 / default	-
+74fa3ed19708a1db	required	4	5_backend/src/action_history.rs	27	return-value	killed	native-only	TC 013-13 / default	-
+75b0a447dda34ec6	supplemental	1	5_backend/src/imap/mailbox.rs	395	negate-condition	killed	native-only	TC 008-02 / default	-
+75e0ced551078675	supplemental	1	5_backend/src/imap/mailbox.rs	533	match-guard	no_coverage	detected	BT 027, exact source rebuild	The false range guard rejects a usable equal-endpoint UID mapping.
+761ac9b535123f54	required	4	5_backend/src/sorting/progress.rs	269	match-guard	survived	detected	BT 048	The held destination lookup produces Already done after watcher loss, when the unattempted move should be skipped.
+76ada424834d3998	required	5	5_backend/src/store/action_history.rs	26	negate-condition	killed	native-only	TC 008-05 / default	-
+771c5d26d171aa69	required	5	5_backend/src/supervisor/worker/processing.rs	271	relational-operator	killed	native-only	TC 031-04 / mailbox refuses read	-
+7786e035e178f1e2	required	1	5_backend/src/imap/mailbox.rs	434	unary-operator	survived	detected	BT 027, exact source rebuild	The mutant reports an unlocated destination after the readback confirmed that the source remained unmarked in INBOX.
+78610c500252d597	required	4	5_backend/src/sorting/progress.rs	245	return-value	killed	native-only	TC 023-06 / default	-
+7891d8ea76179ea6	required	3	5_backend/src/store/history.rs	94	logical-operator	survived	detected	BT 046	The completed second move is missing after a process restart during scoped write failure.
+78dfd8a116f6be48	required	2	5_backend/src/sorting.rs	144	negate-condition	killed	native-only	TC 008-02 / default	-
+79d8d866e211bad8	required	2	5_backend/src/sorting.rs	73	return-value	killed	native-only	TC 008-02 / default	-
+7a60f2398a9ab11e	required	4	5_backend/src/store/rule_repository.rs	202	return-value	killed	native-only	TC 002-10 / default	-
+7d29c5f0b99d3cfe	supplemental	1	5_backend/src/imap/mailbox.rs	96	logical-operator	killed	native-only	TC 008-02 / default	-
+7d7e5f2bce403a8d	required	5	5_backend/src/supervisor/worker/processing.rs	232	return-value	killed	native-only	TC 031-04 / AI cannot answer	-
+7e299e675b1d78f9	required	4	5_backend/src/sorting/progress.rs	50	return-value	killed	native-only	TC 003-05 / default	-
+7e921e0fa790e701	required	2	5_backend/src/sorting.rs	180	negate-condition	killed	native-only	TC 018-01 / default	-
+7ea18979f2f94515	supplemental	2	5_backend/src/sorting.rs	190	return-value	killed	native-only	TC 018-01 / default	-
+7f90645d5db33f15	supplemental	3	5_backend/src/store/history.rs	179	return-value	killed	native-only	TC 008-03 / default	-
+7f9f4863622e390b	required	4	5_backend/src/sorting/progress.rs	273	deleted-match-arm	no_coverage	detected	BT 048	After an unattempted move is collected, dropping the command session during verification leaves the connection incorrectly connected.
+7ff6f26f0397da7e	required	1	5_backend/src/imap/mailbox.rs	224	match-guard	survived	detected	BT 026, exact source rebuild	The body retrieval returns unsolicited headers instead of the requested message body.
+809abb9ff7cb24e6	required	4	5_backend/src/sorting/progress.rs	50	return-value	killed	native-only	TC 008-04 / default	-
+81eed37e81e404ec	required	4	5_backend/src/sorting/progress.rs	187	relational-operator	killed	native-only	TC 013-14 / default	-
+824c37ff1bb8a3b3	required	4	5_backend/src/sorting/progress.rs	97	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+82e60ade7a798283	supplemental	1	5_backend/src/imap/mailbox.rs	113	return-value	killed	native-only	TC 017-02 / default	-
+838e2084da003fa5	required	4	5_backend/src/sorting/progress.rs	216	deleted-match-arm	killed	native-only	TC 013-14 / default	-
+839d6f475f2a3d4b	required	5	5_backend/src/sorting/message.rs	42	return-value	runtime_error	detected	TC 037-08 / default, step 1	Action history displays a substituted email address.
+85e5bedb93d5df73	required	2	5_backend/src/sorting.rs	87	return-value	killed	native-only	TC 008-02 / default	-
+87a3055983f9ea2d	required	4	5_backend/src/sorting/progress.rs	258	negate-condition	killed	native-only	TC 023-06 / default	-
+8878c3a2c2256b77	supplemental	1	5_backend/src/imap/mailbox.rs	234	match-guard	survived	detected	BT 026, exact source rebuild	The FETCH result exposes body bytes despite the current deletion flag. The existing BT 043 also checks deletion before model dispatch, but uses an earlier response with stale flags and still passes.
+8a7f969317f937f0	required	4	5_backend/src/sorting/progress.rs	301	relational-operator	killed	native-only	TC 013-14 / default	-
+8ac64127fff38709	supplemental	3	5_backend/src/store/history.rs	51	unary-operator	killed	native-only	TC 008-02 / default	-
+8b5bd3bbeee7bf08	required	5	5_backend/src/store/action_history.rs	57	return-value	killed	native-only	TC 037-09 / default	-
+8c286b0666010dbd	required	1	5_backend/src/imap/mailbox.rs	120	unary-operator	killed	native-only	TC 017-02 / default	-
+8ca160e241840adc	supplemental	1	5_backend/src/imap/mailbox.rs	530	return-value	killed	native-only	TC 017-01 / default	-
+8d31c33102529c05	required	4	5_backend/src/sorting/progress.rs	216	unary-operator	killed	native-only	TC 013-14 / default	-
+8d4e5ca31cee5f4f	required	2	5_backend/src/sorting.rs	87	return-value	killed	native-only	TC 018-01 / default	-
+8eacc283ddb3b4f2	required	4	5_backend/src/sorting/progress.rs	309	return-value	killed	native-only	TC 023-06 / default	-
+8ff083a4ad28347b	required	3	5_backend/src/store/history.rs	114	return-value	killed	native-only	TC 017-01 / default	-
+90b126a7aa0a7467	supplemental	1	5_backend/src/imap/mailbox.rs	533	match-guard	no_coverage	detected	BT 027, exact source rebuild	The multi-UID mapping is wrongly accepted as destination UID 22.
+90ef28b79bb47c72	required	1	5_backend/src/imap/mailbox.rs	478	deleted-match-arm	killed	native-only	TC 008-02 / default	-
+913212258308f20c	required	4	5_backend/src/sorting/progress.rs	273	match-guard	no_coverage	detected	BT 048	A recoverable selection refusal incorrectly logs a sorting failure for an unattempted move.
+92316f6c51f65f85	required	1	5_backend/src/imap/mailbox.rs	346	unary-operator	killed	native-only	TC 016-01 / default	-
+9910f3afc00ef3ed	required	4	5_backend/src/action_history.rs	27	return-value	killed	native-only	TC 037-09 / default	-
+9a4dc5c874b2ae74	required	3	5_backend/src/store/history.rs	145	return-value	killed	native-only	TC 017-01 / default	-
+9da15d24675a5110	required	3	5_backend/src/store/history.rs	128	return-value	no_coverage	detected	BT 046	The completed second move is missing after a process restart during scoped write failure.
+9fb1ce4b14738272	supplemental	1	5_backend/src/imap/mailbox.rs	532	deleted-match-arm	killed	native-only	TC 017-01 / default	-
+a0f52b1b55642e58	required	1	5_backend/src/imap/mailbox.rs	224	match-guard	killed	native-only	TC 008-02 / default	-
+a1437e97f74d8403	required	4	5_backend/src/sorting/progress.rs	226	match-guard	no_coverage	detected	BT 048	A tagged refusal during confirmation produces the wrong operator reason for the unconfirmed submitted move.
+a1b5aca0b7342dcb	required	4	5_backend/src/sorting/progress.rs	209	negate-condition	killed	native-only	TC 013-14 / default	-
+a4390989befc0527	supplemental	3	5_backend/src/store/history.rs	154	negate-condition	killed	native-only	TC 020-05 / default	-
+a599c6ad02eaf38c	required	4	5_backend/src/sorting/progress.rs	294	return-value	killed	native-only	TC 013-14 / default	-
+a7917bebe59b199d	required	3	5_backend/src/store/history.rs	103	return-value	survived	detected	BT 046	The completed second move is missing after a process restart during scoped write failure.
+a7def8fb7bc9afe3	required	4	5_backend/src/sorting/progress.rs	109	negate-condition	killed	native-only	TC 013-13 / default	-
+a8d84d042f60db31	required	1	5_backend/src/imap/mailbox.rs	274	deleted-match-arm	killed	native-only	TC 013-14 / default	-
+a9248550c8451b7c	required	5	5_backend/src/store/action_history.rs	17	return-value	killed	native-only	TC 025-02 / default	-
+a9b05b33d7d1b064	supplemental	1	5_backend/src/imap/mailbox.rs	164	logical-operator	killed	native-only	TC 002-20 / IMAP4rev1 / Unicode	-
+aa107a35a4df81ee	supplemental	3	5_backend/src/store/history.rs	166	return-value	killed	native-only	TC 008-02 / default	-
+aa6d6a4577e778ca	required	2	5_backend/src/sorting.rs	186	relational-operator	killed	native-only	TC 018-01 / default	-
+aaca07c7ae9f1a60	required	4	5_backend/src/sorting/progress.rs	154	return-value	killed	native-only	TC 003-05 / default	-
+abd3d940817b7481	required	1	5_backend/src/imap/mailbox.rs	434	negate-condition	killed	native-only	TC 013-14 / default	-
+ac4f01856b65b4c1	required	4	5_backend/src/sorting/progress.rs	89	return-value	survived	detected	TC 023-01 / cannot-answer → TC 028-05 / cannot-answer, step 1	The collected move that should be skipped does not appear in Action history.
+acafcd940718f6eb	required	2	5_backend/src/sorting.rs	143	return-value	killed	native-only	TC 014-01 / default	-
+ad121af5bf35669f	supplemental	3	5_backend/src/store/history.rs	46	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+ae47e30ea10615a3	required	5	5_backend/src/store/rule_repository/replays.rs	151	negate-condition	killed	native-only	TC 008-03 / default	-
+aefff7ff0b1a0f3e	required	2	5_backend/src/sorting.rs	186	relational-operator	killed	native-only	TC 018-01 / default	-
+af1f6c12a2de7cc4	supplemental	1	5_backend/src/imap/mailbox.rs	366	match-guard	killed	native-only	TC 023-07 / default	-
+b17121366ff64b56	required	1	5_backend/src/imap/mailbox.rs	435	negate-condition	survived	detected	BT 027, exact source rebuild	The mutant falsely reports server refusal when a tagged OK was a no-op and the message stayed in the source folder.
+b3204812f8c9e75a	required	4	5_backend/src/store/rule_repository.rs	206	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+b39e086f46218c17	required	1	5_backend/src/imap/mailbox.rs	220	deleted-match-arm	killed	native-only	TC 008-02 / default	-
+b43a74775754402f	required	5	5_backend/src/supervisor/worker/processing.rs	221	match-guard	survived	detected	BT 033, exact source rebuild	A complete nonmatching replay remains pending at Stop and would be evaluated again on the next Start.
+b4e57f2c36c83774	required	5	5_backend/src/store/action_history.rs	83	deleted-match-arm	killed	native-only	TC 025-02 / default	-
+b4e59cd227ab2dee	required	4	5_backend/src/sorting/progress.rs	208	relational-operator	killed	native-only	TC 013-14 / default	-
+b5e245119a379cb0	required	5	5_backend/src/supervisor/worker.rs	204	return-value	killed	native-only	TC 001-01 / without Test connection	-
+b642fd040db644f4	supplemental	1	5_backend/src/imap/mailbox.rs	352	negate-condition	killed	native-only	TC 016-01 / default	-
+b64d84aef4244caa	supplemental	1	5_backend/src/imap/mailbox.rs	515	return-value	killed	native-only	TC 017-01 / default	-
+b67b490611b456d7	required	1	5_backend/src/imap/mailbox.rs	365	deleted-match-arm	survived	detected	BT 050, exact source rebuild	Even after the successful read command returned the read flag set, the mutant reported a failed read because another mail client later cleared the flag.
+b80677c82711b66d	required	4	5_backend/src/sorting/progress.rs	54	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+b8e35c2d13a40b64	supplemental	2	5_backend/src/sorting.rs	190	return-value	killed	native-only	TC 018-01 / default	-
+b94cf41fcf0ed5c2	required	1	5_backend/src/imap/mailbox.rs	119	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+bb2ba03473f090ff	required	5	5_backend/src/store/action_history.rs	84	deleted-match-arm	killed	native-only	TC 025-02 / default	-
+bd75e1384b41e341	required	2	5_backend/src/sorting.rs	143	return-value	killed	native-only	TC 008-02 / default	-
+bed361e28f845e3d	required	5	5_backend/src/store/action_history.rs	17	return-value	killed	native-only	TC 008-05 / default	-
+c01cc4bcebb148c2	supplemental	1	5_backend/src/imap/mailbox.rs	164	unary-operator	killed	native-only	TC 002-20 / IMAP4rev1 / Unicode	-
+c1054ca015aea252	required	5	5_backend/src/http.rs	23	return-value	no_coverage	detected	BT 010	A valid draft test returns HTTP 404 because all application routes are absent. The target-only map omits app startup.
+c1586354e7c2c5a1	required	4	5_backend/src/sorting/progress.rs	245	return-value	killed	native-only	TC 023-06 / default	-
+c1ea60b037a05bb4	required	4	5_backend/src/sorting/progress.rs	309	return-value	killed	native-only	TC 023-06 / default	-
+c20a0f25703bcb57	supplemental	1	5_backend/src/imap/mailbox.rs	39	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+c2adab3d185a9de1	required	1	5_backend/src/imap/mailbox.rs	173	return-value	killed	native-only	TC 008-02 / default	-
+c3d508046f754a2d	required	2	5_backend/src/sorting.rs	73	return-value	killed	native-only	TC 008-02 / default	-
+c58b33ce1658d301	required	5	5_backend/src/imap/protocol.rs	195	negate-condition	killed	native-only	TC 001-01 / without Test connection	-
+c5abf3b24b83a23b	supplemental	1	5_backend/src/imap/mailbox.rs	234	unary-operator	killed	native-only	TC 008-02 / default	-
+c5ea6d7e0f836bf6	required	1	5_backend/src/imap/mailbox.rs	174	relational-operator	killed	native-only	TC 008-02 / default	-
+c61694942156c0db	required	2	5_backend/src/sorting.rs	103	return-value	killed	native-only	TC 018-01 / default	-
+c70f35ab8b513105	required	1	5_backend/src/imap/mailbox.rs	369	unary-operator	killed	native-only	TC 023-03 / default	-
+c71d4e86b083a519	required	5	5_backend/src/supervisor/worker/processing.rs	408	negate-condition	killed	native-only	TC 023-08 / default	-
+c85a177ee2bbdc6a	supplemental	1	5_backend/src/imap/mailbox.rs	515	return-value	killed	native-only	TC 017-01 / default	-
+c9fd5dfdf8fbc28f	required	1	5_backend/src/imap/mailbox.rs	481	relational-operator	killed	native-only	TC 008-02 / default	-
+ca255c0bc6c526ee	supplemental	1	5_backend/src/imap/mailbox.rs	507	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+ca7857dfa066ac25	required	5	5_backend/src/store/rule_repository/replays.rs	64	return-value	killed	native-only	TC 008-03 / default	-
+ca7adbea43918932	supplemental	1	5_backend/src/imap/mailbox.rs	409	negate-condition	killed	native-only	TC 008-02 / default	-
+cb19d45fe294b977	supplemental	1	5_backend/src/imap/mailbox.rs	515	return-value	killed	native-only	TC 017-01 / default	-
+cc3e9cc7be3fa4e9	supplemental	1	5_backend/src/imap/mailbox.rs	527	relational-operator	killed	native-only	TC 017-01 / default	-
+cc556521ea334e4f	required	4	5_backend/src/sorting/progress.rs	207	return-value	killed	native-only	TC 013-14 / default	-
+cc971f8ce8ad798d	required	4	5_backend/src/sorting/progress.rs	175	return-value	killed	native-only	TC 008-04 / default	-
+cdc5fc3b539dba94	required	1	5_backend/src/imap/mailbox.rs	243	return-value	killed	native-only	TC 013-14 / default	-
+cdd8b850528c2d3c	required	5	5_backend/src/sorting/message.rs	42	return-value	runtime_error	detected	TC 037-08 / default, step 1	Action history displays an empty sender address.
+d3262f1131ceeeba	supplemental	1	5_backend/src/imap/mailbox.rs	164	negate-condition	killed	native-only	TC 002-20 / IMAP4rev2	-
+d3943b696c0dfb5f	required	2	5_backend/src/sorting.rs	103	return-value	killed	native-only	TC 008-02 / default	-
+d3a32917fb33b636	required	2	5_backend/src/sorting.rs	172	negate-condition	killed	native-only	TC 018-01 / default	-
+d3a8d4c88d4baa2f	supplemental	3	5_backend/src/store/history.rs	33	return-value	killed	native-only	TC 018-01 / default	-
+d48f9ec0b43fd3d6	supplemental	1	5_backend/src/imap/mailbox.rs	164	unary-operator	killed	native-only	TC 002-20 / IMAP4rev2	-
+d51b7a187b920871	required	2	5_backend/src/sorting.rs	164	negate-condition	killed	native-only	TC 018-01 / default	-
+d61181e5af6413dd	required	1	5_backend/src/imap/mailbox.rs	392	negate-condition	killed	native-only	TC 008-02 / default	-
+d721554acf5abd02	required	1	5_backend/src/imap/mailbox.rs	302	unary-operator	killed	native-only	TC 013-14 / default	-
+d72963fcc2ac9623	required	1	5_backend/src/imap/mailbox.rs	123	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+d73b9d0c06ceb075	required	4	5_backend/src/sorting/progress.rs	81	return-value	killed	native-only	TC 023-08 / default	-
+d9a036871239e27b	required	5	5_backend/src/supervisor/worker.rs	164	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+da4cb7c3c3e1b85e	required	1	5_backend/src/imap/mailbox.rs	104	return-value	killed	native-only	TC 008-02 / default	-
+db4ceae96d76e193	required	4	5_backend/src/sorting/progress.rs	207	return-value	killed	native-only	TC 013-14 / default	-
+db5dccd7dd3081fc	required	4	5_backend/src/sorting/progress.rs	175	return-value	killed	native-only	TC 008-04 / default	-
+dce672940a522514	required	2	5_backend/src/sorting.rs	103	return-value	killed	native-only	TC 008-02 / default	-
+ddf4802b9ddd69ef	supplemental	3	5_backend/src/store/history.rs	191	return-value	killed	native-only	TC 018-01 / default	-
+df205c967ef6015b	required	4	5_backend/src/sorting/progress.rs	295	negate-condition	killed	native-only	TC 013-14 / default	-
+dfc3fe8a35ba7ab6	supplemental	1	5_backend/src/imap/mailbox.rs	533	deleted-match-arm	no_coverage	detected	BT 027, exact source rebuild	An equal-endpoint source and destination range loses its usable mapping and reports Unlocated.
+e02d2227bba63d6a	required	1	5_backend/src/imap/mailbox.rs	477	deleted-match-arm	killed	native-only	TC 017-02 / default	-
+e03827c86c869b1d	required	5	5_backend/src/store/action_history.rs	104	return-value	killed	native-only	TC 018-01 / default	-
+e0f3751bd9c91f3c	required	1	5_backend/src/imap/mailbox.rs	441	negate-condition	killed	native-only	TC 013-14 / default	-
+e1c83ef1d7fed8a4	required	1	5_backend/src/imap/mailbox.rs	104	return-value	killed	native-only	TC 008-02 / default	-
+e22ddc397099dc9a	required	5	5_backend/src/imap/mod.rs	91	return-value	killed	native-only	TC 001-13 / default	-
+e2327911c3aae644	supplemental	1	5_backend/src/imap/mailbox.rs	492	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+e26e46f077ecd746	required	4	5_backend/src/sorting/progress.rs	216	match-guard	killed	native-only	TC 013-14 / default	-
+e28ec2abb11e73ff	required	5	5_backend/src/store/rule_repository/replays.rs	149	return-value	killed	native-only	TC 001-14 / default	-
+e3156766137ac4e6	required	4	5_backend/src/sorting/progress.rs	216	match-guard	survived	open	UC 160 action attribution	Removing the final deletion check could label a move Already done after the watcher observes deletion during a successful destination lookup. Existing tests cover deletion before a write and watcher loss during lookup. A deterministic check needs a matching destination copy, a submitted move with no usable mapping, and a controlled source deletion notification during confirmation. The use cases do not explicitly settle attribution when the source deletion and matching destination evidence compete.
+e33d20a43f77375c	required	1	5_backend/src/imap/mailbox.rs	104	return-value	killed	native-only	TC 008-02 / default	-
+e3943fa8bc5b73c6	required	4	5_backend/src/sorting/progress.rs	310	relational-operator	killed	native-only	TC 023-06 / default	-
+e440c806af8ade58	supplemental	3	5_backend/src/store/history.rs	191	return-value	killed	native-only	TC 017-01 / default	-
+e4b11e9124241fb8	required	5	5_backend/src/sorting/message.rs	30	return-value	killed	native-only	TC 008-02 / default	-
+e6714f993fbd86a2	supplemental	1	5_backend/src/imap/mailbox.rs	463	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+e6f0085e3a026540	required	5	5_backend/src/supervisor/worker/processing.rs	429	negate-condition	killed	native-only	TC 023-06 / default	-
+e7a442ff9d40dcd5	supplemental	3	5_backend/src/store/history.rs	58	return-value	killed	native-only	TC 008-03 / default	-
+e7a935626c6a68fb	required	3	5_backend/src/store/history.rs	122	negate-condition	survived	detected	BT 046	The recovered move is duplicated when the pending record is left in the fallback table.
+e896e98205ceaba4	required	5	5_backend/src/supervisor/worker/processing.rs	317	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+e9526da854d3cfc2	required	5	5_backend/src/supervisor/worker/processing.rs	221	deleted-match-arm	killed	native-only	TC 008-03 / default	-
+e99e4a4e09f6453f	required	5	5_backend/src/supervisor/worker/processing.rs	256	unary-operator	no_coverage	detected	BT 033, exact source rebuild	The Stop flag blocks the matching replay claim while the notification is pending. The mutant preserves the candidate but omits the skipped action from history.
+e9b2d09fe9ef24be	required	1	5_backend/src/imap/mailbox.rs	365	match-guard	killed	native-only	TC 020-07 / default	-
+ea2ea060e4fb3b4d	supplemental	1	5_backend/src/imap/mailbox.rs	88	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+ea939072c4be4a65	required	3	5_backend/src/store/history.rs	94	negate-condition	killed	native-only	TC 037-09 / default	-
+ecaf68df4e195963	required	1	5_backend/src/imap/mailbox.rs	173	return-value	killed	native-only	TC 008-02 / default	-
+ed4010ec1145eb1b	required	5	5_backend/src/imap/protocol.rs	192	return-value	killed	native-only	TC 001-01 / without Test connection	-
+ee7383249e4fa658	required	1	5_backend/src/imap/mailbox.rs	475	return-value	survived	detected	BT 049, exact source rebuild	Reporting all pairs of FETCH sections as matching can confirm a move based on an unrelated message body.
+eebad2cfa3f27b3f	required	1	5_backend/src/imap/mailbox.rs	152	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+ef26ae9772d38bbf	required	2	5_backend/src/sorting.rs	87	return-value	killed	native-only	TC 008-02 / default	-
+f28866b9cd3a7b84	supplemental	1	5_backend/src/imap/mailbox.rs	400	relational-operator	killed	native-only	TC 008-02 / default	-
+f2a8d4d6ff2c2956	supplemental	1	5_backend/src/imap/mailbox.rs	163	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+f43e0bc827c2f778	supplemental	1	5_backend/src/imap/mailbox.rs	234	match-guard	killed	native-only	TC 008-02 / default	-
+f5c17630053c4c5f	supplemental	3	5_backend/src/store/history.rs	191	return-value	killed	native-only	TC 018-01 / default	-
+f64037e426df2941	required	1	5_backend/src/imap/mailbox.rs	467	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+f64bd4e7a6d05722	required	1	5_backend/src/imap/mailbox.rs	198	return-value	killed	native-only	TC 008-02 / default	-
+f6f33eb17440ad11	required	5	5_backend/src/store/action_history.rs	17	return-value	compile_error	native-only	cargo-fallow	The generated mutant did not compile.
+f77c086aaee66122	required	5	5_backend/src/supervisor/worker/processing.rs	393	negate-condition	killed	native-only	TC 008-02 / default	-
+f7a0e74b8f273ac8	supplemental	1	5_backend/src/imap/mailbox.rs	227	deleted-match-arm	killed	native-only	TC 008-02 / default	-
+f7abbbda7c027b6c	supplemental	1	5_backend/src/imap/mailbox.rs	492	return-value	killed	native-only	TC 008-02 / default	-
+f880f2560ed1f8cd	required	5	5_backend/src/supervisor/worker/processing.rs	396	logical-operator	killed	native-only	TC 008-02 / default	-
+f9add20cd15d2ee3	supplemental	1	5_backend/src/imap/mailbox.rs	164	logical-operator	killed	native-only	TC 002-20 / IMAP4rev2	-
+fe31be8b456ddc02	required	4	5_backend/src/sorting/progress.rs	226	match-guard	no_coverage	detected	BT 048	After a submitted move, dropping the command session during confirmation leaves the connection incorrectly connected.
+ffdceb6763d00fcd	supplemental	1	5_backend/src/imap/mailbox.rs	366	match-guard	survived	detected	BT 028, exact source rebuild	The disabled identity guard rechecks flags on the old socket and returns AlreadyRead instead of the identity failure.
