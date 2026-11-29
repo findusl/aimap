@@ -111,3 +111,15 @@ The connection and its **Read invoices** rule meet [State 014 — Active connect
 2. Add **File approved invoices** after the existing stop-after-match rule. Give it a true-or-false approval question with an 80% minimum confidence and a move to Work/Receipts. Opt in to running it on existing inbox mail when saving. Hold the first invoice's approval reply and arrange yes for the second. Verify the first reply is pending and the second question has yet to arrive.
 3. Turn off **Dry run** with the reply held. Verify both invoices become read in the inbox. Each history contains its original read preview and a read performed by AIMAP.
 4. Edit **File approved invoices** to ask a different question and apply the edit to existing inbox mail, answering no for both invoices. Once the provider answers the new question for the second invoice, verify it received only that question for the second invoice and both invoices are still read in the inbox. Delete the added rule, deliver a fresh unread invoice, and verify it becomes read under the original rule in [State 037](state-037-active-connection-to-imap-push-online-invoice-marked-read-by-rule.md).
+
+## TC 037-13 — Reevaluate a rule run saved before dry run once its preview has started
+
+**Use case** — [UC 170 — Turning off dry run while a saved rule preview is pending](../../1_features/uc-170-preview-connection-sorting.md#turning-off-dry-run-while-a-saved-rule-preview-is-pending).
+
+**Fixture** — [AI_DECIDER](../../8_tooling/e2e/fixtures/ai/spec.md#ai_decider).
+
+1. Note the title of the only saved rule and the action history for the identified invoice. Stop the connection with dry run off and mark the invoice unread as another client.
+2. Save a second rule to move approved mail to Work/Receipts, after the rule that marks invoices read and stops after a match. Opt in to sorting the existing inbox. Arrange a yes answer for the identified invoice and hold its first reply. Verify the connection stays stopped and the provider receives no new question for the invoice.
+3. Enable **Dry run** and start the connection. Verify the approval question is now pending and the invoice is still unread in the inbox.
+4. Turn off **Dry run** while the approval reply is held. Verify the invoice is read in the inbox by the first rule. The history keeps the earlier entries and gains exactly one performed read under the first rule. The provider has received only the held approval question for this run.
+5. Delete the added rule and verify the original rule stays in place. Deliver a fresh unread invoice and verify it becomes read in the inbox in [State 037](state-037-active-connection-to-imap-push-online-invoice-marked-read-by-rule.md).

@@ -15,6 +15,8 @@ The connection, rule and fixtures meet [State 017](state-017-active-connection-t
 
 **Use case** — [UC 170 — Sorting is stopped or interrupted](../../1_features/uc-170-preview-connection-sorting.md#sorting-is-stopped-or-interrupted).
 
+**Required next case**: TC 017-01
+
 1. Stop the connection and verify **Not connected**. As another client, move the second message to Personal/Keep. Arrange a yes answer for each message if asked.
 2. Turn off **Dry run** and reload the overview. Verify **Dry run** is still off, **Reprocess** is unavailable, and the connection remains **Not connected**. Both messages remain unread in their respective folders.
 3. Start the connection. Verify **Connected**. The provider answers a fresh question for the first message only. The first message moves to Work/Receipts and becomes read. The second still has only one unread copy in Personal/Keep and retains its original preview entries. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).
