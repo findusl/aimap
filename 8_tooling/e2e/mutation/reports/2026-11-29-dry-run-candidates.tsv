@@ -1,0 +1,108 @@
+id	scope	batch	file	line	operator	native_status	follow_up	oracle	observation
+02227a5421e13838	required	2	5_backend/src/store/rule_repository/replays.rs	164	return-value	killed	native-only	TC 003-05 / default	-
+0282043eaca072bc	required	3	5_backend/src/supervisor.rs	237	return-value	killed	native-only	TC 013-12 / default	-
+03ddcab9ace94e26	required	1	5_backend/src/supervisor/worker/processing/dry_run.rs	21	return-value	killed	native-only	TC 002-21 / default	-
+065c7e68cc4a5514	required	3	5_backend/src/supervisor.rs	101	return-value	compile_error	native-only	-	the trait bound `SavedConnection: Default` is not satisfied
+077de6d6c440ddba	required	5	5_backend/src/sorting/progress.rs	119	negate-condition	killed	native-only	TC 017-11 / default	-
+097c1df540cf11ca	required	3	5_backend/src/http/input.rs	57	return-value	killed	native-only	TC 017-11 / default	-
+09c5256e7e5a4ddd	required	4	5_backend/src/store/action_history.rs	17	return-value	compile_error	native-only	-	the trait bound `RecordedAction: Default` is not satisfied
+0eebe8a31af45962	required	5	5_backend/src/sorting/progress.rs	122	negate-condition	killed	native-only	TC 017-11 / default	-
+11717a5dede1904e	required	1	5_backend/src/store/dry_run.rs	18	return-value	compile_error	native-only	-	the trait bound `SavedConnection: Default` is not satisfied
+13c4e835ddef2724	required	3	5_backend/src/supervisor/worker/processing.rs	447	logical-operator	killed	native-only	TC 023-06 / default	-
+15fa4e3034216303	required	1	5_backend/src/store/dry_run.rs	110	return-value	killed	native-only	TC 023-09 / default	-
+17853de4480a8c7c	required	5	5_backend/src/sorting.rs	40	negate-condition	survived	detected	BT 056	The active mutant leaves Stop waiting for a held SELECT reply during read-only preview confirmation. Clean and inactive Stop and record the skipped preview.
+186f33cc649c9858	required	2	5_backend/src/store/rule_repository/replays.rs	115	return-value	killed	native-only	TC 003-05 / default	-
+19875e9858af8129	required	4	5_backend/src/store/action_history.rs	88	deleted-match-arm	killed	native-only	TC 017-11 / default	-
+1a71d7c60bd3f0df	required	3	5_backend/src/supervisor.rs	242	return-value	compile_error	native-only	-	the trait bound `Worker: Default` is not satisfied
+1cd4a08fe0d6d7a8	required	5	5_backend/src/store/history.rs	132	return-value	killed	native-only	TC 037-09 / default	-
+1d44606040418b65	required	4	5_backend/src/store.rs	215	return-value	killed	native-only	TC 005-02 / default	-
+1dc4660e2763a4e1	required	4	5_backend/src/store/action_history.rs	17	return-value	killed	native-only	TC 008-05 / default	-
+1e11a2566f9f472b	required	1	5_backend/src/store/dry_run.rs	33	negate-condition	killed	native-only	TC 002-21 / default	-
+1f68eeafcfd6b8fe	required	4	5_backend/src/supervisor/worker.rs	47	return-value	compile_error	native-only	-	the trait bound `Worker: Default` is not satisfied
+2102696e93beb814	required	3	5_backend/src/supervisor.rs	127	return-value	killed	native-only	TC 044-01 / default	-
+2251089b99098822	required	3	5_backend/src/supervisor.rs	237	return-value	compile_error	native-only	-	the trait bound `Worker: Default` is not satisfied
+27f852a2b67031ee	required	2	5_backend/src/store/rule_repository/replays.rs	170	relational-operator	killed	native-only	TC 031-04 / AI cannot answer	-
+27fea82a8860e215	required	1	5_backend/src/supervisor/worker/processing/dry_run.rs	26	logical-operator	survived	detected	BT 059, exact source rebuild	The earlier inbox scan included the invoice, but the notification session has since reported it marked for deletion. The mutant tries to open an unavailable command session and interrupts the pass. The clean replay retires the ineligible candidate.
+29593ee11ca0d0ba	required	5	5_backend/src/sorting/progress.rs	66	return-value	killed	native-only	TC 001-14 / default	-
+2f22dd0fc9cb4cba	required	2	5_backend/src/http.rs	177	return-value	compile_error	native-only	-	the trait bound `ConnectionResponse: Default` is not satisfied
+2fd1311399baf6a9	required	4	5_backend/src/store/action_history.rs	107	return-value	killed	native-only	TC 008-04 / default	-
+357e24a2cbb5bf7e	required	5	5_backend/src/store/history.rs	140	negate-condition	runtime_error	detected	TC 037-09 / default, step 2	The inverted target check drops ordinary eligibility. After the opted-in edit, the invoice stays unread. The exact browser controls observe the performed read and both active attempts fail step 2.
+35bdc785a4678e04	required	4	5_backend/src/supervisor/worker.rs	76	return-value	killed	native-only	TC 044-01 / default	-
+363070892417c388	required	1	5_backend/src/supervisor/worker/processing/dry_run.rs	39	logical-operator	survived	detected	TC 023-10 / default, step 3	A message leaves during reevaluation. The unsettled queue entry blocks later arrivals even after the skip appears in history. Both active runs miss the later AI request. Both browser controls preview it and later enforce the current plan.
+36e40a7e44acb9d3	required	2	5_backend/src/store/rule_repository/replays.rs	130	return-value	survived	detected	BT 054	Accepting the stale revision lets the original mailbox's settled UID suppress the unrelated replacement invoice's preview. Both controls preview the replacement invoice.
+38e40b6d7ed631a1	required	2	5_backend/src/http.rs	264	return-value	compile_error	native-only	-	the trait bound `ApiError: Default` is not satisfied
+3e4676b5bb6808d1	required	3	5_backend/src/supervisor.rs	105	relational-operator	killed	native-only	TC 017-11 / default	-
+4057344e620b37f5	required	2	5_backend/src/store/rule_repository/replays.rs	170	logical-operator	survived	equivalent in supported states	Ordinary replay retirement and history conflict rules	The extra processed write retains the existing history row and its outcome. Skipped retirement returns before writing on Stop; mailbox replacement and deletion wait for the worker before removing its queue. Normal state transitions yield the same mailbox actions and history.
+456e2ca5e9897555	required	4	5_backend/src/store/action_history.rs	82	return-value	compile_error	native-only	-	the trait bound `RecordedAction: Default` is not satisfied
+482f5b24f650d731	required	5	5_backend/src/store/history.rs	73	negate-condition	killed	native-only	TC 002-21 / default	-
+4c63780d53b60cd3	required	4	5_backend/src/store.rs	240	return-value	killed	native-only	TC 001-14 / default	-
+4daa53c3c0efa382	required	5	5_backend/src/sorting/progress.rs	111	return-value	killed	native-only	TC 017-11 / default	-
+4dd6f763c3c25f67	required	4	5_backend/src/supervisor/worker.rs	173	return-value	compile_error	native-only	-	the trait bound `Interruption: Default` is not satisfied
+4ec1820892faa21e	required	2	5_backend/src/http.rs	112	return-value	compile_error	native-only	-	the trait bound `ConnectionResponse: Default` is not satisfied
+4f2b414291ad9175	required	3	5_backend/src/http/input.rs	57	return-value	killed	native-only	TC 002-21 / default	-
+50badd24709ce05a	required	5	5_backend/src/sorting/progress.rs	34	return-value	killed	native-only	TC 017-11 / default	-
+50ed0c158543d7fa	required	2	5_backend/src/model.rs	149	return-value	compile_error	native-only	-	the trait bound `ConnectionSettings: Default` is not satisfied
+5298628403617ca7	required	2	5_backend/src/store/rule_repository/replays.rs	182	return-value	killed	native-only	TC 003-05 / default	-
+52b27d3460cd6ecd	required	5	5_backend/src/sorting.rs	31	return-value	killed	native-only	TC 008-02 / default	-
+54f19078f015fed1	required	2	5_backend/src/store/rule_repository/replays.rs	93	return-value	compile_error	native-only	-	the trait bound `ReplayBasis: Default` is not satisfied
+5881b3d0e57c25bb	required	5	5_backend/src/sorting.rs	31	return-value	killed	native-only	TC 008-02 / default	-
+5c84cd2ba444b7f7	required	2	5_backend/src/store/rule_repository/replays.rs	76	return-value	survived	detected	TC 037-13 / default, step 4	The saved rule replay began previewing after the mode changed. With its preview-start record omitted, turning dry run off applies that old move. Both browser controls perform only the current first rule's read.
+5f6416a7ff4eab1d	required	3	5_backend/src/supervisor/worker/processing.rs	118	return-value	killed	native-only	TC 008-03 / default	-
+63d9fc8d711d59f5	required	4	5_backend/src/store/action_history.rs	57	return-value	killed	native-only	TC 037-09 / default	-
+68a2c048e27e4121	required	3	5_backend/src/supervisor.rs	293	return-value	no_coverage	compile-error	Native schema diagnostic E0277	The replacement requires Worker: Default. The native compiler named this candidate in the rejected schema arm.
+68aa5cbbb00bcbda	required	3	5_backend/src/supervisor/worker/processing.rs	301	return-value	runtime_error	detected	TC 037-09 / default, step 3	The edited rule still marks the invoice read, but its second history entry is missing. Exact browser controls observe both entries, and both active attempts fail at step 3.
+70cdb62eee608513	required	2	5_backend/src/model.rs	41	return-value	compile_error	native-only	-	the trait bound `ConnectionSettings: Default` is not satisfied
+70ec535f79e9d43a	required	1	5_backend/src/supervisor/worker/processing/dry_run.rs	39	negate-condition	killed	native-only	TC 017-12 / default	-
+73b11c51fb0a80ae	required	4	5_backend/src/store.rs	219	unary-operator	killed	native-only	TC 037-07 / default	-
+74e330b25021c8cc	required	2	5_backend/src/http.rs	130	return-value	no_coverage	compile-error	Native schema diagnostic E0277	The replacement requires ApiError: Default. The native compiler named this candidate in the rejected schema arm.
+752d26e60eb80c97	required	5	5_backend/src/sorting/progress.rs	119	logical-operator	survived	detected	BT 058, exact source rebuild	The exact operator change records Would perform when the command session has lost the source. The two rebuilt active runs fail the same Skipped assertion, which the clean build passes.
+77c3a9c364eb4ae0	required	3	5_backend/src/supervisor/worker/processing.rs	381	return-value	killed	native-only	TC 008-02 / default	-
+7e13935bdb90e44f	required	2	5_backend/src/http.rs	123	return-value	killed	native-only	TC 044-01 / default	-
+81246c2747763a20	required	2	5_backend/src/http.rs	132	deleted-match-arm	no_coverage	detected	BT 053	Rejecting the setting write returns 500 and a generic message with the arm removed. Both controls return the specified 503 and dry-run message.
+81ae730d0e594183	required	1	5_backend/src/store/dry_run.rs	81	return-value	survived	detected	TC 044-02 / default → TC 017-01 / default, step 2	The removed message's queue entry prevents later arrivals from reaching the decision provider. The original target passes. Its required successor passes both controls and fails the same assertion in both active runs.
+8305d3ece453bd3a	required	1	5_backend/src/store/dry_run.rs	22	negate-condition	survived	detected	TC 037-14 / default, step 3	Skipping the saved enforcement cohort on enable loses a previously processed invoice. The exact controls show the second preview after Start. Both active runs lack it.
+84a044c9c29eaba7	required	4	5_backend/src/store.rs	220	negate-condition	killed	native-only	TC 037-07 / default	-
+84be01faf10f5083	required	5	5_backend/src/store/history.rs	44	return-value	killed	native-only	TC 008-04 / default	-
+883d10da33405758	required	5	5_backend/src/sorting.rs	33	logical-operator	killed	native-only	TC 008-02 / default	-
+8a2c2656c0e3d275	required	1	5_backend/src/store/dry_run.rs	124	return-value	killed	native-only	TC 017-12 / default	-
+8e913ebb0ec8f59f	required	2	5_backend/src/store/rule_repository/replays.rs	130	return-value	killed	native-only	TC 003-05 / default	-
+9295e14ff016ecec	required	5	5_backend/src/store/history.rs	151	return-value	runtime_error	detected	TC 037-09 / default, step 2	The processing-result stub drops ordinary eligibility. After the opted-in edit, the invoice stays unread. The exact browser controls observe the performed read and both active attempts fail step 2.
+92c13242826bfbc1	required	3	5_backend/src/supervisor.rs	175	return-value	compile_error	native-only	-	the trait bound `tokio::sync::watch::Receiver<Readiness>: Default` is not satisfied
+935014829b4e98d8	required	2	5_backend/src/store/rule_repository/replays.rs	182	return-value	runtime_error	detected	TC 037-09 / default, step 3	The claim reports success without deleting the queued candidate. Both active attempts fail the same history assertion under passing browser controls.
+976bdaa0b21099bc	required	3	5_backend/src/supervisor.rs	130	negate-condition	killed	native-only	TC 044-04 / default	-
+9a2534bf62de2568	required	5	5_backend/src/store/history.rs	152	negate-condition	killed	native-only	TC 031-04 / mailbox refuses read	-
+9f15e524b54006c2	required	3	5_backend/src/supervisor.rs	293	return-value	no_coverage	detected	BT 020	The restarted worker leaves an invoice unread after the mailbox returns. Both controls resume sorting that account and preserve the other account's deliberate Stop.
+a0511cbda9ab68c6	required	2	5_backend/src/store/rule_repository/replays.rs	164	return-value	runtime_error	detected	TC 037-09 / default, step 3	The retirement stub leaves the same candidate eligible. Both active runs fail the history count in the existing edit-and-replay case with both controls passing.
+a60e1ea9039614b8	required	5	5_backend/src/sorting/progress.rs	111	return-value	killed	native-only	TC 017-11 / default	-
+ae0d9d6b2bcd0724	required	2	5_backend/src/http.rs	23	return-value	no_coverage	detected	test_http_drafts.DraftContractTest.test_connection_draft_validation	Replacing the startup router returns 404 for the connection test endpoint. Both controls return 200.
+b201deb725fb28e7	required	5	5_backend/src/store/history.rs	69	return-value	killed	native-only	TC 008-03 / default	-
+b257e818fd772c40	required	3	5_backend/src/supervisor/worker/processing.rs	381	return-value	compile_error	native-only	-	the trait bound `SortedMessage: Default` is not satisfied
+b493bdd7427705b0	required	1	5_backend/src/store/dry_run.rs	60	return-value	killed	native-only	TC 002-21 / default	-
+bad0879d8918efb4	required	4	5_backend/src/store.rs	215	return-value	killed	native-only	TC 005-02 / default	-
+c09335eb260e3ad8	required	4	5_backend/src/supervisor/worker.rs	173	return-value	killed	native-only	TC 005-02 / default	-
+c17476a5976a7293	required	4	5_backend/src/store.rs	237	arithmetic-operator	survived	detected	BT 057	The new mailbox receives repeated preview rows for its first invoice. Both controls record exactly one preview and later apply the selected action once.
+c3c1b74db046d091	required	4	5_backend/src/store.rs	215	return-value	killed	native-only	TC 005-02 / default	-
+c4eea36c7b00e278	required	1	5_backend/src/supervisor/worker/processing/dry_run.rs	24	relational-operator	killed	native-only	TC 023-09 / default	-
+c9f2d5bb8819dd3c	required	3	5_backend/src/supervisor/worker/processing.rs	87	return-value	killed	native-only	TC 005-02 / default	-
+cc65d2be7249d362	required	4	5_backend/src/store.rs	215	return-value	killed	native-only	TC 005-02 / default	-
+ccb69de5d7b91650	required	2	5_backend/src/store/rule_repository/replays.rs	187	relational-operator	killed	detected	BT 022	Inverting the retirement result leaves the later replay invoice unread. Both controls recover the settled replay and mark that later invoice read.
+cecd06ce2a2b3871	required	1	5_backend/src/store/dry_run.rs	60	return-value	compile_error	native-only	-	the trait bound `DryRunCandidate: Default` is not satisfied
+cf634a13dceb5d3d	required	4	5_backend/src/store/action_history.rs	107	return-value	killed	native-only	TC 008-04 / default	-
+d0b8d63bfb3ddab3	required	3	5_backend/src/supervisor/worker/processing.rs	447	negate-condition	killed	native-only	TC 023-06 / default	-
+d0be21d2d57160df	required	4	5_backend/src/store.rs	98	return-value	compile_error	native-only	-	the trait bound `ConnectionSettings: Default` is not satisfied
+d0c481cdfc122376	required	1	5_backend/src/supervisor/worker/processing/dry_run.rs	53	return-value	killed	native-only	TC 037-12 / default	-
+d33b0d38a9bcc172	required	4	5_backend/src/store/action_history.rs	17	return-value	killed	native-only	TC 002-21 / default	-
+dbf8ffea9c9174a9	required	4	5_backend/src/store.rs	173	return-value	compile_error	native-only	-	the trait bound `SavedConnection: Default` is not satisfied
+ddae591b99caa419	required	5	5_backend/src/sorting/progress.rs	119	unary-operator	killed	native-only	TC 017-11 / default	-
+ddd9e4e57bff91a5	required	1	5_backend/src/store/dry_run.rs	142	return-value	killed	native-only	TC 037-12 / default	-
+df06558e97927dd6	required	5	5_backend/src/store/history.rs	44	return-value	killed	native-only	TC 008-04 / default	-
+e2cdef05e1229cd8	required	3	5_backend/src/supervisor/worker/processing.rs	224	return-value	killed	native-only	TC 008-03 / default	-
+e3297468227fc18a	required	1	5_backend/src/store/dry_run.rs	152	return-value	survived	detected	BT 057	Leaving the previous mailbox cohort intact suppresses the replacement invoice's preview when both have the same UID. The matching preview and applied entry appear in both controls.
+e7c780dadf99fa25	required	1	5_backend/src/supervisor/worker/processing/dry_run.rs	25	logical-operator	survived	detected	BT 059, exact source rebuild	The inbox has a new UIDVALIDITY with the same UID. The mutant tries to open an unavailable command session for the stale candidate. The clean replay advances without it.
+ef3b0a7e609fdc63	required	1	5_backend/src/supervisor/worker/processing/dry_run.rs	24	negate-condition	killed	native-only	TC 023-09 / default	-
+efb429e955751f3a	required	3	5_backend/src/supervisor.rs	242	return-value	killed	native-only	TC 017-11 / default	-
+f49548d83b9c929c	required	5	5_backend/src/store/history.rs	205	return-value	killed	native-only	TC 008-02 / default	-
+f89a3659662d5397	required	1	5_backend/src/store/dry_run.rs	91	return-value	killed	native-only	TC 037-12 / default	-
+fa526a6ecf3906e2	required	2	5_backend/src/store/rule_repository/replays.rs	170	negate-condition	killed	native-only	TC 031-04 / AI cannot answer	-
+fa8cec8e912fb522	required	1	5_backend/src/store/dry_run.rs	50	return-value	killed	native-only	TC 023-09 / default	-
+fee0a1a7c1426c0d	required	1	5_backend/src/store/dry_run.rs	118	relational-operator	killed	native-only	TC 023-09 / default	-
