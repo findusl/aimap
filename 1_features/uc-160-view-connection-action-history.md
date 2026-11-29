@@ -22,6 +22,10 @@ The user wants to see which actions AIMAP intended to take on their mail and wha
 
 When another client moves the message during evaluation, AIMAP leaves it where that client put it. A collected move shows **Already done** only when AIMAP can identify the same message in the requested folder. Otherwise it shows **Skipped**, as do other actions prevented by the message leaving the inbox.
 
+A preparatory check that fails before a mailbox action is submitted leaves the action **Skipped**. If a submitted move cannot be confirmed and AIMAP cannot find the message in the requested folder, it shows **Failed** and explains that the move could not be confirmed. If the message is confirmed in that folder and AIMAP cannot tell which client moved it, it shows **Already done**.
+
+If sorting is interrupted after an action is collected but before it is attempted, show it as **Skipped** and explain the interruption. Resuming sorting can collect and apply the action in a new evaluation.
+
 ## Alternative flows
 
 ### The connection has no actions yet

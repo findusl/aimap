@@ -36,7 +36,7 @@ Use native `UID MOVE` to move a message between folders. It is available through
 
 UIDPLUS restricts `UID EXPUNGE` to specific UIDs. The separate `UID COPY`, flag update and expunge commands still expose intermediate changes. Another client can move or remove the source after the copy, or a later command can fail, leaving a copy in AIMAP's destination. Use a single native move to preserve the [concurrent-client behavior](../1_features/uc-009-sort-incoming-email.md#another-client-moves-the-email-out-of-the-inbox-during-evaluation). [UIDPLUS](https://www.rfc-editor.org/rfc/rfc4315.html#section-2.1)
 
-Use a matching single-UID COPYUID mapping to locate the moved message for subsequent actions. A UID range with equal endpoints identifies one UID. If there is no usable mapping and the source is absent, a successful move has an unknown destination UID and a refused move has a missing source. [UIDPLUS mappings](https://www.rfc-editor.org/rfc/rfc4315.html#section-3)
+Use a matching single-UID COPYUID mapping to locate the moved message for subsequent actions. A UID range with equal endpoints identifies one UID. If there is no usable mapping and the source is absent, preserve whether the server acknowledged or refused the command, with no confirmed destination UID. A successful tagged UID MOVE reply can also indicate a no-op for a UID that is already gone. Apply the [action history attribution rules](../1_features/uc-160-view-connection-action-history.md#business-rules) before reporting the result. [UIDPLUS mappings](https://www.rfc-editor.org/rfc/rfc4315.html#section-3) · [IMAP UID commands](https://www.rfc-editor.org/rfc/rfc9051.html#section-6.4.9)
 
 ## Rust style
 
