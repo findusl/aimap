@@ -97,26 +97,72 @@ async fn moves_to_a_legacy_folder_in_a_dual_revision_session() {
 
 // BT 026 — 2_backend-tests/bt-026-imap-fetch-body-selection.md
 #[tokio::test]
-async fn retains_the_full_message_when_fetch_also_returns_selected_headers() {
+async fn reads_the_requested_body_only_for_an_eligible_message() {
 	const HEADERS: &str = "From: sender@example.test\r\nSubject: Receipt\r\n\r\n";
 	let full = format!("{HEADERS}Payment received.\r\n");
-	let response = format!(
-		"* 1 FETCH (UID 9 FLAGS () BODY[] {{{}}}\r\n{full})\r\n* 1 FETCH (UID 9 BODY[HEADER.FIELDS (FROM SUBJECT)] {{{}}}\r\n{HEADERS})\r\n",
-		full.len(),
-		HEADERS.len()
-	);
-	let (listener, settings) = listen_loopback(None).await;
-	let peer = tokio::spawn(serve_full_fetch(listener, response));
-	let mut mailbox = Mailbox::connect(&settings).await.unwrap();
 	let source = MessageLocation::inbox(7, 9);
-	let result = timeout(PEER_TIMEOUT, mailbox.fetch_message(&source)).await.unwrap();
-	timeout(PEER_TIMEOUT, peer).await.unwrap().unwrap();
-	assert_eq!(result, Ok(Some(full.into_bytes())));
+	for (flags, expected) in [("", Some(full.as_bytes())), ("\\Deleted", None)] {
+		let response = format!(
+			"* 1 FETCH (UID 9 FLAGS ({flags}) BODY[] {{{}}}\r\n{full})\r\n* 1 FETCH (UID 9 BODY[HEADER.FIELDS (FROM SUBJECT)] {{{}}}\r\n{HEADERS})\r\n",
+			full.len(),
+			HEADERS.len()
+		);
+		let (listener, settings) = listen_loopback(None).await;
+		let peer = tokio::spawn(serve_full_fetch(listener, response));
+		let mut mailbox = Mailbox::connect(&settings).await.unwrap();
+		let body = timeout(PEER_TIMEOUT, mailbox.fetch_message(&source))
+			.await
+			.unwrap()
+			.unwrap();
+		timeout(PEER_TIMEOUT, peer).await.unwrap().unwrap();
+		assert_eq!(body.as_deref(), expected, "FETCH flags: {flags}");
+	}
 }
 
 async fn serve_full_fetch(listener: TcpListener, response: String) {
 	let mut stream = selected_peer(listener).await;
 	reply_to(&mut stream, "UID FETCH 9 (UID FLAGS BODY.PEEK[])", &response).await;
+}
+
+// BT 049 — 2_backend-tests/bt-049-move-confirmation-fetch-section.md
+#[tokio::test]
+async fn an_unsolicited_full_message_cannot_confirm_the_move_destination() {
+	let (listener, settings) = listen_loopback(None).await;
+	let peer = tokio::spawn(serve_destination_fetch(listener));
+	let mut mailbox = Mailbox::connect(&settings).await.unwrap();
+	let found = timeout(
+		PEER_TIMEOUT,
+		mailbox.contains_message_id("Archive", "sought@example.test"),
+	)
+	.await
+	.unwrap();
+	drop(mailbox);
+	timeout(PEER_TIMEOUT, peer).await.unwrap().unwrap();
+	assert_eq!(found, Ok(false));
+}
+
+async fn serve_destination_fetch(listener: TcpListener) {
+	const REQUESTED_HEADERS: &str = "Message-ID: <other@example.test>\r\n\r\n";
+	const UNSOLICITED_BODY: &str = "Message-ID: <sought@example.test>\r\n\r\nBody of a different message.\r\n";
+	let mut stream = preauthenticated_peer(listener, BASIC_CAPABILITIES).await;
+	reply_to(
+		&mut stream,
+		"SELECT Archive",
+		"* 1 EXISTS\r\n* OK [UIDVALIDITY 17] UIDs valid\r\n",
+	)
+	.await;
+	let response = format!(
+		"* 1 FETCH (UID 9 BODY[HEADER.FIELDS (MESSAGE-ID)] {{{}}}\r\n{REQUESTED_HEADERS} BODY[] {{{}}}\r\n{UNSOLICITED_BODY})\r\n",
+		REQUESTED_HEADERS.len(),
+		UNSOLICITED_BODY.len()
+	);
+	reply_to(
+		&mut stream,
+		"UID FETCH 1:* (UID BODY.PEEK[HEADER.FIELDS (Message-ID)])",
+		&response,
+	)
+	.await;
+	answer_optional_flag_recheck(&mut stream, FLAGS.1).await;
 }
 
 // BT 027 — 2_backend-tests/bt-027-imap-move-result-mapping.md
