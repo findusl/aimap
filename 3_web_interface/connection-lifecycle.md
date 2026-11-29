@@ -14,7 +14,7 @@ Within each item, the test identifiers `connection-name`, `connection-address` a
 
 The **Action history** link opens a region named **Action history** for the selected connection. The region shows its display name with the `connection-name` test identifier. [UC 160](../1_features/uc-160-view-connection-action-history.md)
 
-A populated history shows a list named **Recorded actions** in display order. Each list item shows the message subject and sender address when available, the rule title, the action as **Mark as read** or **Move to** followed by the full folder path, and one of the outcome labels from UC 160. The visible outcome time uses a `time` element whose `datetime` gives the recorded instant with its UTC offset. When a reason is present, it uses the `action-reason` test identifier. Once an empty history has loaded, it shows a visible explanation with the `no-recorded-actions` test identifier.
+A populated history shows a list named **Recorded actions** in display order. Each list item shows the message subject and sender address when available, the rule title, the action as **Mark as read** or **Move to** followed by the full folder path, and one of the outcome labels from UC 160. The visible outcome time uses a `time` element whose `datetime` gives the recorded instant with its UTC offset. When a reason is present, show it in the same item with the `action-reason` test identifier. This includes the concurrent mailbox change advisory on an **Already done** move. Once an empty history has loaded, it shows a visible explanation with the `no-recorded-actions` test identifier.
 
 ## Feedback
 

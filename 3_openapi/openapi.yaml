@@ -454,7 +454,7 @@ components:
         destinationFolder: { type: string, description: Full destination path for a move. }
         outcome: { enum: [performed, alreadyDone, failed, skipped] }
         determinedAt: { type: integer, format: int64, description: Outcome time in milliseconds since the Unix epoch. }
-        reason: { type: string, minLength: 1, description: Present for a skipped action and for a failed action when its reason is known. }
+        reason: { type: string, minLength: 1, description: Present for a skipped action and for a failed action when its reason is known. An already-done move can include an advisory about concurrent mailbox changes. }
       allOf:
         - if: { properties: { action: { const: move } } }
           then: { required: [destinationFolder] }

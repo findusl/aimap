@@ -24,6 +24,8 @@ When another client moves the message during evaluation, AIMAP leaves it where t
 
 A preparatory check that fails before a mailbox action is submitted leaves the action **Skipped**. If a submitted move cannot be confirmed and AIMAP cannot find the message in the requested folder, it shows **Failed** and explains that the move could not be confirmed. If the message is confirmed in that folder and AIMAP cannot tell which client moved it, it shows **Already done**.
 
+If AIMAP finds a matching message in the requested folder and observes the inbox copy being marked for deletion during that confirmation, keep the move as **Already done**. Explain both observations and ask the user to check both folders. Preserve the uncertainty over who moved the message and whether the inbox copy is still present. Skip any later actions prevented by the deletion flag.
+
 If sorting is interrupted after an action is collected but before it is attempted, show it as **Skipped** and explain the interruption. Resuming sorting can collect and apply the action in a new evaluation.
 
 ## Alternative flows
