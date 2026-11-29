@@ -14,8 +14,10 @@
 
 **Use case** — [UC 150 — An active connection loses contact with its server](../../1_features/uc-150-start-or-stop-imap-connection.md#an-active-connection-loses-contact-with-its-server).
 
-1. While the server is offline, turn off the start/stop toggle. The overview stops showing that the service is reconnecting.
-2. Bring the same server back online. Verify that it sees no new connection attempt from AIMAP and that the overview reaches [State 003 — Manually stopped connection to IMAP_PUSH (online), no rules](../manually-stopped/state-003-manually-stopped-connection-to-imap-push-online-no-rules.md).
+**Fixture** — [TIME](../../8_tooling/e2e/fixtures/time/spec.md#time) when the runner manages the deployment.
+
+1. While the server is offline and the overview shows **Reconnecting**, turn off the start/stop toggle. The overview shows **Not connected**.
+2. Record the IMAP fixture's total count of connection attempts, then bring the same server back online. Observe the full [one-minute retry window](../../1_features/uc-150-start-or-stop-imap-connection.md#timing), advancing reconnect timers if the time fixture is available. Allow any due attempt to reach the server. Verify that the fixture's count stayed the same and the overview reaches [State 003 — Manually stopped connection to IMAP_PUSH (online), no rules](../manually-stopped/state-003-manually-stopped-connection-to-imap-push-online-no-rules.md).
 
 ## TC 006-03 — Mail waits in the inbox while AIMAP reconnects
 

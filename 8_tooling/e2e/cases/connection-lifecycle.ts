@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { chainCase } from '../chain/cases';
 import { prepareMail } from '../support/ai';
 import type { ImapMailbox } from '../fixtures/imap/mailbox';
@@ -383,13 +384,27 @@ chainCase('006-01', '002', { timeout: 150_000 }, async ({ chain, scenario, step 
   await scenario.expectNoRules(saved.name);
 });
 
-chainCase('006-02', '003', {}, async ({ chain, scenario, step }) => {
+const automaticRetryLimitMs = 60_000;
+const retryObservationAllowanceMs = 15_000;
+
+chainCase('006-02', '003', { timeout: automaticRetryLimitMs + retryObservationAllowanceMs }, async ({ chain, scenario, step }) => {
   const saved = chain.first;
+  const { mailbox } = saved;
   step(1);
+  await expectSeparateMailboxState(scenario, saved, 'Reconnecting');
+  const time = chain.time;
+  // A managed clock can synchronize with a retry between the UI status update and Stop.
+  await time?.waitForRetry();
   await scenario.toggle(saved.name);
-  await expectSeparateMailboxState(scenario, saved, 'Not connected');
+  await scenario.expectState(saved, 'Not connected');
+
   step(2);
-  await restoreWhileStopped(scenario, saved);
+  const attempts = await mailbox.attempts();
+  await mailbox.setOnline(true);
+  if (time) await time.advanceRetries(automaticRetryLimitMs);
+  else await delay(automaticRetryLimitMs);
+  expect(await mailbox.attempts()).toBe(attempts);
+  await expectSeparateMailboxState(scenario, saved, 'Not connected');
   await scenario.expectCount(1);
   await scenario.expectNoRules(saved.name);
 });
@@ -405,9 +420,6 @@ chainCase('006-03', '010', {}, async ({ chain, scenario, step }) => {
   await expectUnreadInbox(saved.mailbox, ids);
   chain.mail.earlier = ids;
 });
-
-const automaticRetryLimitMs = 60_000;
-const retryObservationAllowanceMs = 15_000;
 
 chainCase('006-04', '002', {
   timeout: 3 * automaticRetryLimitMs + 3 * retryObservationAllowanceMs,

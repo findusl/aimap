@@ -7,6 +7,8 @@ import { createInterface } from 'node:readline';
 import { createTrustedImapCertificate, type ImapCertificate } from './fixtures/imap/certificates';
 import { imapFixtureHost } from './fixtures/imap/mailbox';
 import { StorageFaults } from './fixtures/storage/faults';
+import { TimeFixture } from './fixtures/time/clock';
+import type { FixtureObserver } from './fixtures/process';
 
 function waitForAddress(backend: ChildProcess) {
   return new Promise<string>((resolve, reject) => {
@@ -59,6 +61,7 @@ export type Deployment = {
   external: boolean;
   tlsCertificate?: ImapCertificate;
   storage?: StorageFaults;
+  time?: TimeFixture;
   measure?(boundary: 'begin' | 'end'): void;
   stop(): Promise<void>;
 };
@@ -82,7 +85,7 @@ function openActivation(path: string) {
   }
 }
 
-export async function startDeployment(deciderPort: number): Promise<Deployment> {
+export async function startDeployment(deciderPort: number, observeTime?: FixtureObserver): Promise<Deployment> {
   const externalURL = process.env.AIMAP_BASE_URL;
   if (externalURL) {
     const certificate = process.env.AIMAP_IMAP_TLS_CERT;
@@ -102,7 +105,7 @@ export async function startDeployment(deciderPort: number): Promise<Deployment> 
   let activation: number | undefined;
   try {
     tls = createTrustedImapCertificate(scratch, imapFixtureHost());
-    const stdio: StdioOptions = ['ignore', 'pipe', 'inherit'];
+    const stdio: StdioOptions = ['pipe', 'pipe', 'inherit'];
     if (process.env.AIMAP_FALLOW_ACTIVE_FILE !== undefined) {
       activation = openActivation(process.env.AIMAP_FALLOW_ACTIVE_FILE);
       while (stdio.length < 9) stdio.push('ignore');
@@ -113,6 +116,7 @@ export async function startDeployment(deciderPort: number): Promise<Deployment> 
         ...process.env,
         ...(control && { AIMAP_FALLOW_CONTROL: control, LLVM_PROFILE_FILE: join(scratch, 'exit-%p.profraw') }),
         AIMAP_BIND: '127.0.0.1:0',
+        AIMAP_E2E_CLOCK: '1',
         AIMAP_DB_PATH: join(scratch, 'aimap.sqlite3'),
         AIMAP_DECIDER_URL: process.env.AIMAP_DECIDER_URL || `http://127.0.0.1:${deciderPort}/v1/systemone`,
         AIMAP_IMAP_CA_FILE: tls.authority,
@@ -163,7 +167,8 @@ export async function startDeployment(deciderPort: number): Promise<Deployment> 
         if (!snapshot.isFile() || !snapshot.size) throw new Error('Backend did not publish a target profile');
       }
     } : undefined;
-    return { url, external: false, tlsCertificate: tls, storage: new StorageFaults(scratch), measure, stop };
+    const time = new TimeFixture(backend, observeTime);
+    return { url, external: false, tlsCertificate: tls, storage: new StorageFaults(scratch), time, measure, stop };
   } catch (error) {
     await stop(false);
     throw error;

@@ -15,7 +15,7 @@ export type FixtureEvent = { fixture: string; step: number; input: FixtureComman
 
 const mutationCommands = new Set([
   'start', 'deliver', 'setOnline', 'addFolder', 'setRead', 'move', 'remove', 'reject', 'readBeforeRefusal', 'unreadDuringStore',
-  'answer', 'hold', 'release',
+  'answer', 'hold', 'release', 'setWallTime', 'advanceRetries',
 ]);
 
 export class LiveChain {
@@ -78,6 +78,10 @@ export class LiveChain {
 
   get measure() {
     return this.deployment.measure;
+  }
+
+  get time() {
+    return this.deployment.time;
   }
 
   async withRejectedStop({ name, serverAddress, mailbox }: SavedConnection, attempt: () => Promise<void>) {
@@ -159,7 +163,7 @@ export class LiveChain {
     let chain: LiveChain | undefined;
     try {
       ai = await DeciderFixture.start(deciderPort, command => chain?.observe('ai', command));
-      deployment = await startDeployment(ai.port);
+      deployment = await startDeployment(ai.port, command => chain?.observe('time', command));
       context = await browser.newContext({ baseURL: deployment.url });
       const page = await context.newPage();
       page.setDefaultTimeout(10_000);

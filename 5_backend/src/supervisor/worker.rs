@@ -8,6 +8,7 @@ use tokio::{
 
 use crate::{
 	Error,
+	clock::{RetryClock, RetryWait},
 	imap::{Failure, InboxSnapshot, Session},
 	model::{MailboxSettings, State},
 	store::ConnectionStore,
@@ -29,7 +30,13 @@ pub(super) enum Readiness {
 }
 
 impl Worker {
-	pub(super) fn spawn(store: ConnectionStore, id: String, mailbox: MailboxSettings, enabled: bool) -> Self {
+	pub(super) fn spawn(
+		store: ConnectionStore,
+		id: String,
+		mailbox: MailboxSettings,
+		enabled: bool,
+		retries: Option<RetryClock>,
+	) -> Self {
 		let (cancel, stopped) = oneshot::channel();
 		let (ready, readiness) = watch::channel(Readiness::Pending);
 		let watcher = Watcher {
@@ -38,7 +45,7 @@ impl Worker {
 			ready,
 			mailbox,
 		};
-		let task = tokio::spawn(watcher.supervise(enabled, stopped));
+		let task = tokio::spawn(watcher.supervise(enabled, stopped, retries));
 		Self {
 			cancel,
 			task,
@@ -69,9 +76,16 @@ impl MailboxWatcher for Watcher {
 		clippy::too_many_lines,
 		reason = "Distinguish deliberate startup failure from an automatic retry"
 	)]
-	async fn attempt(&self, stopped: &mut oneshot::Receiver<()>, enabled: bool) -> Result<Attempt, Error> {
+	async fn attempt(
+		&self,
+		stopped: &mut oneshot::Receiver<()>,
+		enabled: bool,
+		retry: Option<RetryWait>,
+	) -> Result<Attempt, Error> {
 		let replays = self.store.replay_wakeups();
-		match until_stopped(stopped, self.open()).await {
+		let opened = until_stopped(stopped, self.open()).await;
+		drop(retry);
+		match opened {
 			Some(Ok((session, mut snapshot))) => {
 				if !self.connected(stopped, enabled, &mut snapshot).await? {
 					return Ok(Attempt::Cancelled);
@@ -96,8 +110,8 @@ impl Watcher {
 		Ok((session, snapshot))
 	}
 
-	async fn supervise(self, enabled: bool, stopped: oneshot::Receiver<()>) {
-		if reconnect::run(stopped, enabled, &self).await.is_err() {
+	async fn supervise(self, enabled: bool, stopped: oneshot::Receiver<()>, retries: Option<RetryClock>) {
+		if reconnect::run(stopped, enabled, &self, retries.as_ref()).await.is_err() {
 			eprintln!("Could not update IMAP connection state or processing history.");
 			self.ready.send_replace(Readiness::StorageFailed);
 		}

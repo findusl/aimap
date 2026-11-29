@@ -8,7 +8,7 @@ use tokio::{
 	time::{Instant, sleep},
 };
 
-use super::{Attempt, Error, Interruption, MailboxWatcher, run, until_stopped};
+use super::{Attempt, Error, Interruption, MailboxWatcher, RetryWait, run, until_stopped};
 
 struct StartedAttempt {
 	started_at: Instant,
@@ -46,7 +46,12 @@ impl StartedAttempt {
 struct ObservedMailbox(mpsc::UnboundedSender<StartedAttempt>);
 
 impl MailboxWatcher for ObservedMailbox {
-	async fn attempt(&self, stopped: &mut oneshot::Receiver<()>, enabled: bool) -> Result<Attempt, Error> {
+	async fn attempt(
+		&self,
+		stopped: &mut oneshot::Receiver<()>,
+		enabled: bool,
+		_retry: Option<RetryWait>,
+	) -> Result<Attempt, Error> {
 		let (finish, result) = oneshot::channel();
 		self.0
 			.send(StartedAttempt {
@@ -72,7 +77,7 @@ impl RetryLoop {
 	fn start() -> Self {
 		let (stop, stopped) = oneshot::channel();
 		let (events, attempts) = mpsc::unbounded_channel();
-		let task = tokio::spawn(async move { run(stopped, false, &ObservedMailbox(events)).await });
+		let task = tokio::spawn(async move { run(stopped, false, &ObservedMailbox(events), None).await });
 		Self {
 			stop: Some(stop),
 			task,

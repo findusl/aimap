@@ -7,7 +7,9 @@ use tokio::sync::{Mutex, watch};
 use uuid::Uuid;
 
 use crate::{
-	Error, imap,
+	Error,
+	clock::RetryClock,
+	imap,
 	model::{ConnectionDraft, ConnectionSettings, MissingPassword, SavedConnection, State},
 	store::ConnectionStore,
 };
@@ -20,6 +22,7 @@ type Slot = Arc<Mutex<Option<Worker>>>;
 pub(crate) struct Connections {
 	store: ConnectionStore,
 	slots: Arc<Mutex<HashMap<String, Slot>>>,
+	retries: Option<RetryClock>,
 }
 
 pub(crate) enum ActionError {
@@ -41,16 +44,17 @@ impl From<MissingPassword> for ActionError {
 }
 
 impl Connections {
-	pub(crate) async fn restore(store: ConnectionStore) -> Result<Self, Error> {
+	pub(crate) async fn restore(store: ConnectionStore, retries: Option<RetryClock>) -> Result<Self, Error> {
 		store.mark_recovering().await?;
 		let mut slots = HashMap::new();
 		for saved in store.list().await? {
-			let worker = restore_worker(&store, &saved).await?;
+			let worker = restore_worker(&store, &saved, retries.clone()).await?;
 			slots.insert(saved.id, Arc::new(Mutex::new(worker)));
 		}
 		Ok(Self {
 			store,
 			slots: Arc::new(Mutex::new(slots)),
+			retries,
 		})
 	}
 
@@ -129,7 +133,13 @@ impl Connections {
 		worker: &mut Option<Worker>,
 		settings: ConnectionSettings,
 	) -> watch::Receiver<Readiness> {
-		let started = Worker::spawn(self.store.clone(), id.to_owned(), settings.mailbox, false);
+		let started = Worker::spawn(
+			self.store.clone(),
+			id.to_owned(),
+			settings.mailbox,
+			false,
+			self.retries.clone(),
+		);
 		let ready = started.readiness.clone();
 		*worker = Some(started);
 		ready
@@ -185,9 +195,15 @@ impl Connections {
 
 	async fn resume(&self, id: &str, (settings, state): (ConnectionSettings, State)) -> Option<Worker> {
 		let state = self.summary(id).await.map(|saved| saved.state).unwrap_or(state);
-		state
-			.needs_worker()
-			.then(|| Worker::spawn(self.store.clone(), id.to_owned(), settings.mailbox, state.enabled()))
+		state.needs_worker().then(|| {
+			Worker::spawn(
+				self.store.clone(),
+				id.to_owned(),
+				settings.mailbox,
+				state.enabled(),
+				self.retries.clone(),
+			)
+		})
 	}
 
 	async fn start(
@@ -224,20 +240,19 @@ impl Connections {
 	}
 }
 
-async fn restore_worker(store: &ConnectionStore, saved: &SavedConnection) -> Result<Option<Worker>, Error> {
+async fn restore_worker(
+	store: &ConnectionStore,
+	saved: &SavedConnection,
+	retries: Option<RetryClock>,
+) -> Result<Option<Worker>, Error> {
 	if !saved.state.needs_worker() {
 		return Ok(None);
 	}
-	let (settings, state) = store
-		.settings(&saved.id)
-		.await?
-		.ok_or("Saved connection disappeared during startup")?;
-	Ok(Some(Worker::spawn(
-		store.clone(),
-		saved.id.clone(),
-		settings.mailbox,
-		state.enabled(),
-	)))
+	let id = saved.id.clone();
+	let settings = store.settings(&id).await?;
+	let (settings, state) = settings.ok_or("Saved connection disappeared during startup")?;
+	let worker = Worker::spawn(store.clone(), id, settings.mailbox, state.enabled(), retries);
+	Ok(Some(worker))
 }
 
 async fn stop_worker(worker: &mut Option<Worker>) -> Result<(), ActionError> {

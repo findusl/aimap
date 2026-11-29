@@ -109,7 +109,9 @@ verifies the saved host, port, and username in the editor before deleting the
 entry. Use one chain worker and
 one suite at a time per external deployment and AI fixture port.
 The [storage fault case](../../2_end-to-end-tests/connected/state-013-active-connection-to-imap-push-online-one-text-move-rule.md#tc-013-12--a-failed-stop-leaves-the-connection-active)
-is available only on runner-managed deployments.
+is available only on runner-managed deployments. The stop-during-reconnect case
+uses the [time fixture](fixtures/time/spec.md#time) on managed deployments and
+observes the full retry window in real time on an existing deployment.
 
 ```sh
 AIMAP_BASE_URL=http://127.0.0.1:8080/ \

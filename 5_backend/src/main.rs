@@ -1,3 +1,4 @@
+mod clock;
 mod http;
 mod imap;
 mod model;
@@ -25,7 +26,7 @@ async fn main() -> Result<(), Error> {
 		.unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/aimap.sqlite3")));
 	let listener = TcpListener::bind(bind.to_str().ok_or("AIMAP_BIND must be a UTF-8 address")?).await?;
 	let store = store::ConnectionStore::open(&database_path)?;
-	let connections = supervisor::Connections::restore(store.clone()).await?;
+	let connections = supervisor::Connections::restore(store.clone(), clock::start_fixture()).await?;
 	let address = listener.local_addr()?;
 	let router = http::router(connections, store);
 	#[cfg(aimap_fallow_coverage)]
