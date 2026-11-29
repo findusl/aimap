@@ -166,6 +166,7 @@ remain in the sidecar, independent of the native ordinary totals.
 
 ## Campaign reports
 
+- [Dry-run sorting verification](reports/2026-11-29-dry-run.md) and its [107-candidate index](reports/2026-11-29-dry-run-candidates.tsv).
 - [November 29, 2026 move confirmation after concurrent deletion](reports/2026-11-29-uc160-concurrent-deletion.md).
 - [November 29, 2026 connection Action history verification](reports/2026-11-29-uc160.md) and its [286-candidate index](reports/2026-11-29-uc160-candidates.tsv).
 - [November 26–27, 2026 backend mutation campaign](reports/2026-11-26-campaign.md) and its [826-candidate index](reports/2026-11-26-candidates.tsv).
@@ -196,5 +197,7 @@ python3 8_tooling/e2e/mutation/fallow.py run --since "$base" --out "$run/tested"
 The launcher makes the comparison commit available in the staged checkout. Cargo-fallow includes tracked changes and new source files there. The native filter also exercises existing IDs on touched lines. If `outside-diff.tsv` contains new IDs, run their source files using repeated `--file` arguments. Use the full ordinary browser registry throughout. The native coverage map prioritizes cases per mutant. Follow the [scale follow-up](#scale-follow-up) for relevant remaining candidates.
 
 For a large selection, freeze the checkout and partition by file using the [parallel batch recipe](../../../.agents/skills/run-mutation-tests/references/five-batches.md). Give a file with outside-diff IDs to a full-file batch once. For the remaining changed files, use `--since "$base"` together with their `--file` arguments. Warm the shared coverage map once, then run independent batches within available disk and CPU. Record each batch's inventory with the same filters as its run. Reconcile the union against `changed/inventory.tsv` plus `outside-diff.tsv`, and report any extra full-file candidates separately.
+
+Each simultaneous batch compiles Rust and runs its own full clean and inactive browser controls. Count that cost when choosing how many batches to launch. If a clean control times out under contention, replay its history on the archived clean executable. Retry the affected partition with the same selection and fewer simultaneous batches or a lower `CARGO_BUILD_JOBS`.
 
 Match every selected ID to its actual status in `result.json`. Investigate survivors and candidates with no coverage using the [mutation skill](../../../.agents/skills/run-mutation-tests/SKILL.md#investigate-survivors). Record the feature and base revision, tested scope, outcome totals, remaining IDs and their dispositions in a tracked report. Keep detailed execution traces local. After final reconciliation, copy the complete `all/inventory.tsv` to the tracked inventory. Removed IDs retain their historical verdicts in the original reports.
