@@ -1,0 +1,29 @@
+# UC 160 — View a connection's action history
+
+The user wants to see which actions AIMAP intended to take on their mail and what happened to each one.
+
+## Main flow
+
+1. From the connections overview, the user opens the action history for a saved connection.
+2. The service shows the connection's display name and lists each intended action with its outcome, most recent first.
+
+## Business rules
+
+- Show one entry for each action collected from a matching rule on this connection. This applies to [incoming mail](uc-009-sort-incoming-email.md#business-rules), [inbox catch-up](uc-150-start-or-stop-imap-connection.md#mail-already-in-the-inbox), and [a saved rule applied to previously processed mail](uc-200-create-filtering-rule.md#apply-to-existing-inbox-mail-on-save). A change made by another mail client creates no separate entry.
+- Each entry identifies the rule by its title and the message by its subject and sender address when available. Show the intended action, the full destination folder path for a move, when the outcome was determined, and the outcome below.
+- Each entry keeps its original details, including the title of a rule later edited or deleted. The history belongs to the saved connection through [connection edits](uc-130-edit-imap-connection.md#business-rules) and can be viewed while the connection is stopped or reconnecting.
+
+| Outcome | What the user sees |
+| --- | --- |
+| Performed by AIMAP | AIMAP made the requested change. |
+| Already done | AIMAP found the requested state already in place. For example, another client had already marked the message read or moved it to the intended folder. Disappearance from the inbox alone does not establish that the intended move happened. |
+| Failed | AIMAP attempted the action and it failed. Show the reason when known, including when the message disappeared during the attempt. |
+| Skipped | AIMAP had collected the action but did not attempt it. Explain what prevented it, such as a later rule decision failing or an earlier mailbox action failing. |
+
+When another client moves the message during evaluation, AIMAP leaves it where that client put it. A collected move shows **Already done** only when AIMAP can identify the same message in the requested folder. Otherwise it shows **Skipped**, as do other actions prevented by the message leaving the inbox.
+
+## Alternative flows
+
+### The connection has no actions yet
+
+The service indicates that no rule actions have been selected for mail on this connection yet.

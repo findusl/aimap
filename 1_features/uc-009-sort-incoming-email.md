@@ -17,6 +17,8 @@ Marking an email as read succeeds if another client has already marked it read.
 
 Each saved connection keeps its own processing history, including failed emails. Record an email as processed once all applicable actions succeed.
 
+The connection's [action history](uc-160-view-connection-action-history.md) shows the outcome of each action collected from its matching rules.
+
 ## Timing
 
 Sorting starts immediately when a new email arrives in the inbox.

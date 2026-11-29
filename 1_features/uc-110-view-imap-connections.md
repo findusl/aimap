@@ -7,7 +7,7 @@ The user wants to see which IMAP connections they have saved.
 1. The user asks to view their saved connections.
 2. The system lists the connections.
 
-From the overview, the user can [start or stop a saved connection (UC 150)](uc-150-start-or-stop-imap-connection.md).
+From the overview, the user can [start or stop a saved connection (UC 150)](uc-150-start-or-stop-imap-connection.md) or [view its action history (UC 160)](uc-160-view-connection-action-history.md).
 
 ## Business rules
 

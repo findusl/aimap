@@ -140,6 +140,22 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
+  /connections/{connectionId}/action-history:
+    parameters:
+      - { $ref: '#/components/parameters/ConnectionId' }
+    get:
+      operationId: listActionHistory
+      summary: Read the saved connection's recorded actions (UC 160)
+      responses:
+        '200':
+          description: One entry per intended action with a determined outcome, most recent first. An empty array means no actions have been recorded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/RecordedAction' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /connections/{connectionId}/rules:
     parameters:
       - { $ref: '#/components/parameters/ConnectionId' }
@@ -425,6 +441,26 @@ components:
       if: { properties: { status: { enum: [connected, reconnecting] } } }
       then: { properties: { startFailure: false } }
       unevaluatedProperties: false
+
+    RecordedAction:
+      type: object
+      additionalProperties: false
+      required: [ruleTitle, action, outcome, determinedAt]
+      properties:
+        ruleTitle: { type: string, description: Title of the rule when its action was collected. }
+        subject: { type: string }
+        senderAddress: { type: string }
+        action: { enum: [markAsRead, move] }
+        destinationFolder: { type: string, description: Full destination path for a move. }
+        outcome: { enum: [performed, alreadyDone, failed, skipped] }
+        determinedAt: { type: integer, format: int64, description: Outcome time in milliseconds since the Unix epoch. }
+        reason: { type: string, minLength: 1, description: Present for a skipped action and for a failed action when its reason is known. }
+      allOf:
+        - if: { properties: { action: { const: move } } }
+          then: { required: [destinationFolder] }
+          else: { properties: { destinationFolder: false } }
+        - if: { properties: { outcome: { const: skipped } } }
+          then: { required: [reason] }
 
     Position:
       type: integer
