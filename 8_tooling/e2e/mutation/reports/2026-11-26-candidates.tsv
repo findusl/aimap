@@ -441,7 +441,7 @@ id	native_status	evidence_group	follow_up	check_or_reason
 874608a164b07112	timeout	nonverdict	browser-assertion	TC 002-19
 87ea2b7a8620bb58	survived	prior-browser	browser-assertion	TC 002-20
 880cdf8d678ab1b8	killed	native	native-only	TC 018-01/default
-8878c3a2c2256b77	survived	decision	product-decision-open	Open deletion-flag policy, one AI request on exact active versus zero on clean
+8878c3a2c2256b77	survived	decision	browser-assertion	TC 017-09/default step 2 (exact frozen schema follow-up)
 88e3233af2342821	compile_error	native	native-only	Compiler rejection in frozen native run
 88fd6de875e97bb7	killed	native	native-only	TC 008-02/default
 89a2b732a846e63d	killed	native	native-only	TC 008-04/default
