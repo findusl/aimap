@@ -11,6 +11,14 @@ const startFailureNotices = {
   unreachable: 'start-unreachable',
 };
 
+function followDetail(link, open) {
+  link.addEventListener('click', (event) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    open();
+  });
+}
+
 function connectionItem(actions) {
   const element = document.getElementById('connection-item').content.firstElementChild.cloneNode(true);
   const name = element.querySelector('[data-testid="connection-name"]');
@@ -19,6 +27,7 @@ function connectionItem(actions) {
   const failure = element.querySelector('[data-start-failure]');
   const activity = element.querySelector('[data-activity]');
   const rules = element.querySelector('[data-rules]');
+  const actionHistory = element.querySelector('[data-action-history]');
   const edit = element.querySelector('[data-edit]');
   const remove = element.querySelector('[data-delete]');
   let current;
@@ -44,7 +53,10 @@ function connectionItem(actions) {
       if (failureId) failure.dataset.testid = failureId;
       else delete failure.dataset.testid;
     }
-    if (!current) rules.href = actions.rulesUrl(connection.id);
+    if (!current) {
+      rules.href = actions.rulesUrl(connection.id);
+      actionHistory.href = actions.actionHistoryUrl(connection.id);
+    }
     current = connection;
   }
 
@@ -63,11 +75,8 @@ function connectionItem(actions) {
   });
   edit.addEventListener('click', () => actions.openEditor(current));
   remove.addEventListener('click', () => actions.confirmDelete(current, remove));
-  rules.addEventListener('click', (event) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    actions.openRules(current);
-  });
+  followDetail(rules, () => actions.openRules(current));
+  followDetail(actionHistory, () => actions.openActionHistory(current));
 
   return { element, update };
 }

@@ -299,9 +299,8 @@ class ImapWireTest(unittest.TestCase):
             client.select('INBOX')
             self.assertEqual(client.uid('FETCH', '1', '(UID FLAGS)')[0], 'OK')
             self.assertEqual(fixture.request('inspect', ids=[target])[target][0]['folder'], 'INBOX')
-            status, data = client.uid('MOVE', '1', 'Archive')
+            status, _ = client.uid('MOVE', '1', 'Archive')
             self.assertEqual(status, 'OK')
-            self.assertNotIn(b'COPYUID', b' '.join(data))
             self.assertEqual(client.response('COPYUID'), ('COPYUID', [None]))
         self.assertEqual(fixture.request('inspect', ids=[target])[target][0]['folder'], 'Keep')
 

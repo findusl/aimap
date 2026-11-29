@@ -1,6 +1,12 @@
-use std::collections::HashSet;
+use std::{
+	collections::HashSet,
+	sync::{
+		Arc,
+		atomic::{AtomicBool, Ordering},
+	},
+};
 
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
 
 use crate::{
 	Error,
@@ -54,12 +60,15 @@ impl ConnectionStore {
 		id: &str,
 		replay: &RuleReplay,
 		outcome: Outcome,
+		stop_requested: Option<Arc<AtomicBool>>,
 	) -> Result<bool, Error> {
 		let id = id.to_owned();
 		let sequence = replay.sequence;
 		let location = replay.location.clone();
-		self.run(move |database| retire_candidate(database, &id, sequence, &location, outcome))
-			.await
+		self.run(move |database| {
+			retire_candidate(database, &id, sequence, &location, outcome, stop_requested.as_deref())
+		})
+		.await
 	}
 }
 
@@ -136,8 +145,12 @@ fn retire_candidate(
 	sequence: i64,
 	location: &MessageLocation,
 	outcome: Outcome,
+	stop_requested: Option<&AtomicBool>,
 ) -> rusqlite::Result<bool> {
-	let transaction = database.transaction()?;
+	let transaction = database.transaction_with_behavior(TransactionBehavior::Immediate)?;
+	if stop_requested.is_some_and(|stopped| stopped.load(Ordering::Acquire)) {
+		return Ok(false);
+	}
 	let retired = transaction.execute(
 		"DELETE FROM rule_replay_messages WHERE replay_sequence = ?1 AND uid = ?2 AND EXISTS
 		 (SELECT 1 FROM rule_replays WHERE sequence = ?1 AND connection_id = ?3 AND uid_validity = ?4)",
@@ -147,7 +160,7 @@ fn retire_candidate(
 		return Ok(false);
 	}
 	if outcome == Outcome::Failed {
-		write_sorting_outcome(&transaction, id, location, Vec::new(), outcome)?;
+		write_sorting_outcome(&transaction, id, location, &[], outcome)?;
 	}
 	transaction.execute(
 		"DELETE FROM rule_replays WHERE sequence = ?1

@@ -21,7 +21,7 @@ use tokio::time::{Instant, timeout, timeout_at};
 
 pub(crate) use self::{
 	folders::list_folders,
-	mailbox::{Mailbox, MessageLocation, MoveResult, inbox_snapshot},
+	mailbox::{ActionFailure, Mailbox, MessageLocation, MoveResult, ReadResult, inbox_snapshot},
 };
 use self::{inbox::Inbox, protocol::Protocol};
 
@@ -61,8 +61,13 @@ pub(crate) enum Failure {
 	Scan,
 	FetchMessage,
 	MarkRead,
+	ReadFlagUnchanged,
 	MoveMessage,
+	MoveNotApplied,
+	MoveUnconfirmed,
+	MovedLocationUnknown,
 	MoveUnsupported,
+	MessageDisappeared,
 	ListFolders,
 	Protocol,
 	LostContact,
@@ -96,9 +101,16 @@ impl Failure {
 			Self::InboxIdentity => "Could not confirm the identity of the selected INBOX.",
 			Self::Scan => "Could not list the messages in INBOX.",
 			Self::FetchMessage => "Could not read the message from the IMAP server.",
-			Self::MarkRead => "Could not mark the message as read.",
-			Self::MoveMessage => "Could not move the message to the selected folder.",
+			Self::MarkRead => "The mail server refused to mark the message as read.",
+			Self::ReadFlagUnchanged => "The message remained unread.",
+			Self::MoveMessage => "The mail server refused the move.",
+			Self::MoveNotApplied => "The message remained in its original folder.",
+			Self::MoveUnconfirmed => "Could not confirm the move to the requested folder.",
+			Self::MovedLocationUnknown => {
+				"The server moved the message without identifying its location for later actions."
+			}
 			Self::MoveUnsupported => "The IMAP server does not support UID MOVE.",
+			Self::MessageDisappeared => "The message disappeared during the action.",
 			Self::ListFolders => "Could not list the folders on the IMAP server.",
 			Self::Protocol => "The IMAP server sent an unexpected response.",
 			Self::LostContact => "The connection to the IMAP server was interrupted.",

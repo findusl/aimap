@@ -11,7 +11,7 @@ use tokio::{
 	time::timeout,
 };
 
-use super::{Failure, Mailbox, MessageLocation, MoveResult, Settings};
+use super::{Failure, Mailbox, MessageLocation, MoveResult, ReadResult, Settings};
 use crate::imap::{Credentials, Security, Session};
 
 const FLAGS: (&str, &str) = ("UID FETCH 9 (UID FLAGS)", "* 1 FETCH (UID 9 FLAGS ())\r\n");
@@ -38,8 +38,15 @@ async fn uidplus_without_native_move_leaves_the_mailbox_untouched() {
 		let moved = mailbox.move_message(&source, "Archive", || false).await;
 		let read = mailbox.mark_read(&source, || false).await;
 		peer.await.unwrap();
-		assert_eq!(moved, Err(Failure::MoveUnsupported), "{capabilities}");
-		assert!(read.unwrap());
+		assert_eq!(
+			moved,
+			Err(super::ActionFailure {
+				failure: Failure::MoveUnsupported,
+				attempted: true
+			}),
+			"{capabilities}"
+		);
+		assert_eq!(read, Ok(ReadResult::MarkedRead));
 	}
 }
 
@@ -125,15 +132,21 @@ async fn move_result_uses_only_a_single_uid_mapping_and_preserves_completion() {
 		(Some("9:9 22:22"), "OK", MoveResult::Moved(location), false),
 		(Some("9:10 22:23"), "OK", MoveResult::Unlocated, true),
 		(None, "OK", MoveResult::Unlocated, true),
-		(None, "NO", MoveResult::Missing, true),
+		(None, "NO", MoveResult::SourceDisappeared, true),
 	] {
-		let actual = move_with_reply(mapping, status).await;
+		let response = mapping.map_or_else(String::new, |mapping| format!("* OK [COPYUID 17 {mapping}] Moved\r\n"));
+		let actual = move_with_reply(response, status).await;
 		assert_eq!(actual, (Ok(expected), recheck), "{mapping:?} {status}");
 	}
 }
 
-async fn move_with_reply(mapping: Option<&str>, status: &'static str) -> (Result<MoveResult, Failure>, bool) {
-	let response = mapping.map_or_else(String::new, |mapping| format!("* OK [COPYUID 17 {mapping}] Moved\r\n"));
+#[tokio::test]
+async fn ignores_copyuid_from_another_tag() {
+	let response = "A999 OK [COPYUID 81 9 22] Unrelated command\r\n".to_owned();
+	assert_eq!(move_with_reply(response, "OK").await, (Ok(MoveResult::Unlocated), true));
+}
+
+async fn move_with_reply(response: String, status: &'static str) -> (Result<MoveResult, Failure>, bool) {
 	let (listener, settings) = listen_loopback(None).await;
 	let peer = tokio::spawn(serve_move_reply(listener, response, status));
 	let mut mailbox = Mailbox::connect(&settings).await.unwrap();
@@ -143,7 +156,7 @@ async fn move_with_reply(mapping: Option<&str>, status: &'static str) -> (Result
 		.unwrap();
 	drop(mailbox);
 	let rechecked = timeout(PEER_TIMEOUT, peer).await.unwrap().unwrap();
-	(result, rechecked)
+	(result.map_err(|error| error.failure), rechecked)
 }
 
 async fn serve_move_reply(listener: TcpListener, response: String, status: &str) -> bool {
@@ -156,7 +169,10 @@ async fn serve_move_reply(listener: TcpListener, response: String, status: &str)
 // BT 028 — 2_backend-tests/bt-028-imap-selected-identity-during-read.md
 #[tokio::test]
 async fn selected_validity_change_stops_mark_read_without_rechecking_flags() {
-	for (validity, flags, expected) in [(7, READ_FLAGS, Ok(true)), (17, "", Err(Failure::InboxIdentity))] {
+	for (validity, flags, expected) in [
+		(7, READ_FLAGS, Ok(ReadResult::MarkedRead)),
+		(17, "", Err(Failure::InboxIdentity)),
+	] {
 		let response = format!("* OK [UIDVALIDITY {validity}] Selected identity\r\n{flags}");
 		let (listener, settings) = listen_loopback(None).await;
 		let peer = tokio::spawn(serve_read_reply(listener, response));
@@ -167,7 +183,11 @@ async fn selected_validity_change_stops_mark_read_without_rechecking_flags() {
 			.unwrap();
 		drop(mailbox);
 		let rechecked = timeout(PEER_TIMEOUT, peer).await.unwrap().unwrap();
-		assert_eq!((result, rechecked), (expected, false), "UIDVALIDITY {validity}");
+		assert_eq!(
+			(result.map_err(|error| error.failure), rechecked),
+			(expected, false),
+			"UIDVALIDITY {validity}"
+		);
 	}
 }
 
@@ -438,7 +458,7 @@ async fn verify_deletion_during_action_preflight(move_action: bool) {
 						Ok(MoveResult::Missing)
 					);
 				} else {
-					assert_eq!(mailbox.mark_read(&source, is_marked).await, Ok(false));
+					assert_eq!(mailbox.mark_read(&source, is_marked).await, Ok(ReadResult::Missing));
 				}
 			},
 		);

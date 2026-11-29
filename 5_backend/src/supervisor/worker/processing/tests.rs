@@ -75,6 +75,8 @@ async fn replay_watcher() -> Watcher {
 	));
 	let (ready, _) = watch::channel(super::super::Readiness::Pending);
 	Watcher {
+		contact_lost: std::sync::atomic::AtomicBool::new(false),
+		stop_requested: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
 		store,
 		id,
 		ready,
@@ -105,6 +107,15 @@ async fn replay_claim_respects_pending_stop_or_a_closed_channel() {
 		assert_eq!(pending.location, replay.location);
 	}
 	let (_stop, mut stopped) = oneshot::channel();
+	watcher.stop_requested.store(true, std::sync::atomic::Ordering::Release);
+	assert!(matches!(
+		watcher.claim_replay_actions(&replay, &mut stopped).await,
+		Ok(false)
+	));
+	assert!(watcher.store.next_rule_replay(&watcher.id).await.unwrap().is_some());
+	watcher
+		.stop_requested
+		.store(false, std::sync::atomic::Ordering::Release);
 	assert!(matches!(
 		watcher.claim_replay_actions(&replay, &mut stopped).await,
 		Ok(true)

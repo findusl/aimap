@@ -11,7 +11,7 @@ import unittest
 from urllib.parse import urlsplit
 
 from backend_support import (
-    Fixture, PASSWORD, USERNAME, get_json, post_json, send_json, start_backend,
+    Fixture, PASSWORD, USERNAME, get_json, post_json, request_json, send_json, start_backend,
     start_backend_process, stop_backend, wait_for,
 )
 from relay import ImapRelay
@@ -315,3 +315,65 @@ class WorkerRecoveryTest(unittest.TestCase):
         ))
         wait_for_read(mailbox, deliver(mailbox, 'after-watch-reconnect'))
         self.assertEqual(locations(mailbox, message), [('INBOX', True)])
+
+    def test_stop_skips_a_read_while_its_preparatory_reply_is_held(self):
+        mailbox, relay, address, route, message = self.hold_preparatory_flags()
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            stop = executor.submit(request_json, address, 'PUT', f'{route}/activity', {'active': False})
+            try:
+                wait([stop], timeout=0.5)
+            finally:
+                relay.release_flags.set()
+            status, saved, _ = stop.result(timeout=5)
+        self.assertEqual((status, saved['status']), (200, 'notConnected'))
+        self.assert_skipped_read(mailbox, message, address, route, 'stopped')
+        status, saved, _ = request_json(address, 'PUT', f'{route}/activity', {'active': True})
+        self.assertEqual((status, saved['status']), (200, 'connected'))
+        wait_for_read(mailbox, message)
+
+    def test_watch_loss_skips_a_read_while_its_preparatory_reply_is_held(self):
+        for replay in (False, True):
+            with self.subTest(replay=replay):
+                mailbox, relay, address, route, message = self.hold_preparatory_flags(replay=replay)
+                relay.refuse_connections.set()
+                relay.close_watcher()
+                try:
+                    try:
+                        wait_for('reconnecting while the flag reply is held', lambda: (
+                            get_json(f'{address}/api/connections')[0]['status'] == 'reconnecting'
+                        ))
+                    finally:
+                        relay.release_flags.set()
+                    self.assert_skipped_read(mailbox, message, address, route, 'interrupted')
+                finally:
+                    relay.refuse_connections.clear()
+                if not replay:
+                    wait_for_read(mailbox, message)
+
+    def hold_preparatory_flags(self, *, replay=False):
+        mailbox = self.mailbox()
+        relay = self.relay(mailbox)
+        database_path, address, _ = start_backend(self, self.scratch())
+        connection = self.connect(address, relay, 'Held flag preflight')
+        route = f'/api/connections/{connection["id"]}'
+        relay.hold_flags.set()
+        if replay:
+            message = deliver(mailbox, 'held-replay-flags')
+            with sqlite3.connect(database_path) as database:
+                wait_for('the replay message to become eligible', lambda: database.execute(
+                    'SELECT 1 FROM processing_history WHERE connection_id = ? AND outcome = ?',
+                    (connection['id'], 'processed'),
+                ).fetchone())
+            save_rule(address, connection['id'], replay=True)
+        else:
+            save_rule(address, connection['id'])
+            message = deliver(mailbox, 'held-preparatory-flags')
+        self.assertTrue(relay.flags_held.wait(timeout=5), 'No preparatory flag fetch reached the relay')
+        self.assertEqual(locations(mailbox, message), [('INBOX', False)])
+        return mailbox, relay, address, route, message
+
+    def assert_skipped_read(self, mailbox, message, address, route, reason):
+        self.assertEqual(locations(mailbox, message), [('INBOX', False)])
+        entries = wait_for('the recorded skip', lambda: get_json(f'{address}{route}/action-history'))
+        self.assertEqual([(action['action'], action['outcome']) for action in entries], [('markAsRead', 'skipped')])
+        self.assertIn(reason, entries[0]['reason'].lower())

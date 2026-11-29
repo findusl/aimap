@@ -46,9 +46,47 @@
             Watch inbox
           </button>
           <a data-rules>Filtering rules</a>
+          <a data-action-history>Action history</a>
           <button type="button" data-edit>Edit</button>
           <button type="button" data-delete>Delete</button>
         </div>
+      </li>
+    </template>
+
+    <template id="action-history">
+      <button type="button" class="back" data-back>Back to connections</button>
+      <section aria-labelledby="action-history-heading">
+        <div class="page-heading">
+          <div>
+            <h1 id="action-history-heading" tabindex="-1">Action history</h1>
+            <p class="detail-connection" data-testid="connection-name"></p>
+          </div>
+        </div>
+        <p class="panel state-message" role="status" data-detail-loading>Loading action history…</p>
+        <p class="panel state-message error" role="alert" data-detail-error hidden></p>
+        <p class="panel state-message" role="status" data-testid="no-recorded-actions" hidden>No rule actions have been selected for mail on this connection yet.</p>
+        <ol class="action-list" role="list" aria-label="Recorded actions" hidden></ol>
+      </section>
+    </template>
+
+    <template id="action-record">
+      <li class="panel action-record">
+        <div class="action-record-heading">
+          <div>
+            <h2 data-subject></h2>
+            <p class="action-sender" data-sender></p>
+          </div>
+          <span class="action-outcome" data-outcome></span>
+        </div>
+        <dl class="action-details">
+          <dt>Rule</dt>
+          <dd data-rule-title></dd>
+          <dt>Action</dt>
+          <dd data-action></dd>
+          <dt>Time</dt>
+          <dd><time></time></dd>
+        </dl>
+        <p class="action-reason" data-testid="action-reason"></p>
       </li>
     </template>
 

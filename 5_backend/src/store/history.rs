@@ -1,18 +1,32 @@
-use std::collections::HashSet;
+use std::{collections::HashSet, sync::Arc};
 
 use rusqlite::{Connection, OptionalExtension, params};
+use serde::{Deserialize, Serialize};
 
 use crate::{
 	Error,
+	action_history::RecordedAction,
 	imap::{INBOX, InboxSnapshot, MessageLocation},
 };
 
-use super::ConnectionStore;
+use super::{
+	ConnectionStore,
+	action_history::write_actions,
+	rule_repository::{decode, encode},
+};
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq, Serialize)]
 pub(crate) enum Outcome {
 	Processed,
 	Failed,
+}
+
+#[derive(Deserialize, Serialize)]
+pub(crate) struct SortingOutcome {
+	pub(crate) message: MessageLocation,
+	pub(crate) aliases: Vec<MessageLocation>,
+	pub(crate) outcome: Option<Outcome>,
+	pub(crate) actions: Vec<RecordedAction>,
 }
 
 impl Outcome {
@@ -51,28 +65,82 @@ impl ConnectionStore {
 		.await
 	}
 
-	pub(crate) async fn record_sorting_outcome(
-		&self,
-		id: &str,
-		message: MessageLocation,
-		aliases: Vec<MessageLocation>,
-		outcome: Outcome,
-	) -> Result<(), Error> {
+	pub(crate) fn queue_sorting_outcome(&self, id: &str, outcome: SortingOutcome) {
+		// Keep the settled effects available even if Stop interrupts a failed SQLite write.
+		self.pending_sorting
+			.lock()
+			.expect("pending sorting outcomes")
+			.entry(id.to_owned())
+			.or_default()
+			.push(outcome);
+	}
+
+	#[expect(
+		clippy::too_many_lines,
+		reason = "Commit the queued action and processing records together before dropping them"
+	)]
+	pub(crate) async fn flush_sorting_outcomes(&self, id: &str) -> Result<(), Error> {
 		let id = id.to_owned();
+		let pending = Arc::clone(&self.pending_sorting);
 		self.run(move |database| {
-			let transaction = database.transaction()?;
-			write_sorting_outcome(&transaction, &id, &message, aliases, outcome)?;
-			transaction.commit()
+			let mut pending = pending.lock().expect("pending sorting outcomes");
+			let durable = read_pending_outcomes(database, &id)?;
+			let buffered = pending.get(&id).map_or(&[][..], Vec::as_slice);
+			if durable.is_empty() && buffered.is_empty() {
+				return Ok(());
+			}
+			let result = settle_outcomes(database, &id, &durable, buffered);
+			// Preserve finalized outcomes across process restarts if SQLite can still accept other writes.
+			if result.is_ok() || (!buffered.is_empty() && stage_outcomes(database, &id, buffered).is_ok()) {
+				pending.remove(&id);
+			}
+			result
 		})
 		.await
 	}
+}
+
+pub(super) fn read_pending_outcomes(database: &Connection, id: &str) -> rusqlite::Result<Vec<SortingOutcome>> {
+	let mut query =
+		database.prepare("SELECT details FROM pending_sorting_outcomes WHERE connection_id = ?1 ORDER BY sequence")?;
+	query.query_map([id], |row| decode(row, 0))?.collect()
+}
+
+fn settle_outcomes(
+	database: &mut Connection,
+	id: &str,
+	durable: &[SortingOutcome],
+	buffered: &[SortingOutcome],
+) -> rusqlite::Result<()> {
+	let transaction = database.transaction()?;
+	for sorted in durable.iter().chain(buffered) {
+		if let Some(outcome) = sorted.outcome {
+			write_sorting_outcome(&transaction, id, &sorted.message, &sorted.aliases, outcome)?;
+		}
+		write_actions(&transaction, id, &sorted.actions)?;
+	}
+	if !durable.is_empty() {
+		transaction.execute("DELETE FROM pending_sorting_outcomes WHERE connection_id = ?1", [id])?;
+	}
+	transaction.commit()
+}
+
+fn stage_outcomes(database: &mut Connection, id: &str, buffered: &[SortingOutcome]) -> rusqlite::Result<()> {
+	let transaction = database.transaction()?;
+	for sorted in buffered {
+		transaction.execute(
+			"INSERT INTO pending_sorting_outcomes (connection_id, details) VALUES (?1, ?2)",
+			params![id, encode(sorted)?],
+		)?;
+	}
+	transaction.commit()
 }
 
 pub(super) fn write_sorting_outcome(
 	database: &Connection,
 	id: &str,
 	message: &MessageLocation,
-	aliases: Vec<MessageLocation>,
+	aliases: &[MessageLocation],
 	outcome: Outcome,
 ) -> rusqlite::Result<()> {
 	let (original_validity, original_uid) = original_inbox_key(database, id, message)?;
@@ -140,7 +208,7 @@ fn write_aliases(
 	database: &Connection,
 	id: &str,
 	(original_validity, original_uid): (u32, u32),
-	aliases: Vec<MessageLocation>,
+	aliases: &[MessageLocation],
 ) -> rusqlite::Result<()> {
 	let mut insert = database.prepare(
 		"INSERT INTO processing_history_aliases

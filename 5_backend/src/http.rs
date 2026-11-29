@@ -29,11 +29,28 @@ pub(crate) fn router(connections: Connections, store: ConnectionStore) -> Router
 		.route("/connections/{id}/test", post(test_edited_connection))
 		.route("/connection-tests", post(test_new_connection))
 		.with_state(connections)
+		.merge(
+			Router::new()
+				.route("/connections/{id}/action-history", get(list_action_history))
+				.with_state(store.clone()),
+		)
 		.merge(rules::routes(store))
 		.fallback(StatusCode::NOT_FOUND);
 	Router::new()
 		.nest("/api", api)
 		.fallback_service(ServeDir::new(frontend_root))
+}
+
+async fn list_action_history(
+	State(store): State<ConnectionStore>,
+	Path(id): Path<String>,
+) -> Result<impl IntoResponse, ApiError> {
+	let actions = store
+		.action_history(id)
+		.await
+		.map_err(|_| ApiError::message(StatusCode::INTERNAL_SERVER_ERROR, "Could not load the action history."))?
+		.ok_or(ActionError::NotFound)?;
+	Ok(([(header::CACHE_CONTROL, "no-store")], Json(actions)))
 }
 
 async fn list_connections(State(connections): State<Connections>) -> Result<impl IntoResponse, ApiError> {

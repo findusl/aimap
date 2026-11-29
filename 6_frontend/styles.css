@@ -83,7 +83,7 @@ h2 {
   margin-block-start: 0.75rem;
 }
 
-.connection-list, .rule-list {
+.connection-list, .rule-list, .action-list {
   display: grid;
   gap: 0.75rem;
   margin: 0;
@@ -103,7 +103,7 @@ h2 {
   gap: 0.5rem 1.25rem;
 }
 
-.connection [data-testid="connection-address"], .rules-connection {
+.connection [data-testid="connection-address"], .rules-connection, .detail-connection {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -125,6 +125,68 @@ h2 {
 .connection-status[data-status="reconnecting"] {
   background: #faf0d6;
   color: #674900;
+}
+
+.action-record {
+  padding: 1.125rem 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.action-record-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: 0.5rem 1.25rem;
+}
+
+.action-record h2 {
+  font-size: 1.125rem;
+}
+
+.action-sender, .action-details dt, .action-reason {
+  color: var(--muted);
+}
+
+.action-outcome {
+  border-radius: 99px;
+  padding: 0.25rem 0.75rem;
+  background: #edf1f4;
+  color: #364754;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.action-outcome[data-outcome="performed"] {
+  background: #e5f3ee;
+  color: #145b46;
+}
+
+.action-outcome[data-outcome="failed"] {
+  background: #fce9e7;
+  color: #8f2a24;
+}
+
+.action-outcome[data-outcome="skipped"] {
+  background: #faf0d6;
+  color: #674900;
+}
+
+.action-details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+  margin: 0.75rem 0 0;
+}
+
+.action-details dd {
+  margin: 0;
+}
+
+.action-reason {
+  border-top: 1px solid var(--border);
+  margin-block-start: 0.75rem;
+  padding-block-start: 0.75rem;
 }
 
 .connection-actions, .rule-actions {

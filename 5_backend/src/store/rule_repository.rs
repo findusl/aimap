@@ -199,11 +199,11 @@ fn connection_exists(database: &Connection, id: &str) -> rusqlite::Result<bool> 
 		.is_some())
 }
 
-fn encode<T: Serialize>(value: &T) -> rusqlite::Result<String> {
+pub(super) fn encode<T: Serialize>(value: &T) -> rusqlite::Result<String> {
 	serde_json::to_string(value).map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))
 }
 
-fn decode<T: DeserializeOwned>(row: &Row<'_>, field: usize) -> rusqlite::Result<T> {
+pub(super) fn decode<T: DeserializeOwned>(row: &Row<'_>, field: usize) -> rusqlite::Result<T> {
 	serde_json::from_str(&row.get::<_, String>(field)?)
 		.map_err(|error| rusqlite::Error::FromSqlConversionFailure(field, Type::Text, Box::new(error)))
 }

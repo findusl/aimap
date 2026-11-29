@@ -1,7 +1,9 @@
+mod action_history;
 mod history;
 mod rule_repository;
 
 use std::{
+	collections::HashMap,
 	io,
 	path::Path,
 	sync::{Arc, Mutex},
@@ -11,7 +13,7 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, TransactionBehavio
 use tokio::sync::broadcast;
 
 pub(crate) use self::{
-	history::Outcome,
+	history::{Outcome, SortingOutcome},
 	rule_repository::{RuleReplay, RuleStoreError, SubmittedRuleSave},
 };
 
@@ -28,11 +30,13 @@ const MIGRATIONS: &[&str] = &[
 	include_str!("../migrations/002_activity_and_history.sql"),
 	include_str!("../migrations/003_rules.sql"),
 	include_str!("../migrations/004_catchup_boundary.sql"),
+	include_str!("../migrations/005_action_history.sql"),
 ];
 
 #[derive(Clone)]
 pub(crate) struct ConnectionStore {
 	database: Arc<Mutex<Connection>>,
+	pending_sorting: Arc<Mutex<HashMap<String, Vec<SortingOutcome>>>>,
 	replay_wakeup: broadcast::Sender<String>,
 }
 
@@ -45,6 +49,7 @@ impl ConnectionStore {
 		migrate(&mut database)?;
 		Ok(Self {
 			database: Arc::new(Mutex::new(database)),
+			pending_sorting: Arc::default(),
 			replay_wakeup: broadcast::channel(64).0,
 		})
 	}
@@ -97,8 +102,10 @@ impl ConnectionStore {
 	}
 
 	pub(crate) async fn delete(&self, id: String) -> Result<(), Error> {
+		let pending = Arc::clone(&self.pending_sorting);
 		self.run(move |database| {
-			database.execute("DELETE FROM connections WHERE id = ?1", [id])?;
+			database.execute("DELETE FROM connections WHERE id = ?1", [&id])?;
+			pending.lock().expect("pending sorting outcomes").remove(&id);
 			Ok(())
 		})
 		.await

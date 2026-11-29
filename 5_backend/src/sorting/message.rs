@@ -10,7 +10,8 @@ static PARSER: LazyLock<MessageParser> = LazyLock::new(MessageParser::default);
 #[derive(Default)]
 pub(super) struct Headers {
 	from: Vec<Sender>,
-	subject: Option<String>,
+	pub(super) subject: Option<String>,
+	pub(super) message_id: Option<String>,
 }
 
 struct Sender {
@@ -34,7 +35,12 @@ impl Headers {
 		Self {
 			from: from.collect(),
 			subject: message.subject().map(str::to_owned),
+			message_id: message.message_id().filter(|id| !id.is_empty()).map(str::to_owned),
 		}
+	}
+
+	pub(super) fn sender_address(&self) -> Option<&str> {
+		self.from.iter().find_map(|sender| sender.address.as_deref())
 	}
 
 	pub(super) fn compare(&self, field: TextField, comparison: Comparison, value: &str) -> Result<bool, &'static str> {

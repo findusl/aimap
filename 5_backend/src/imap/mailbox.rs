@@ -15,6 +15,8 @@ use imap_next::{
 		response::{Capability, Code, Data},
 	},
 };
+use mail_parser::MessageParser;
+use serde::{Deserialize, Serialize};
 use tokio::time::timeout;
 
 use super::{
@@ -23,9 +25,10 @@ use super::{
 };
 
 const BODY_TIMEOUT: Duration = Duration::from_secs(60);
-const TEXT_RULE_HEADERS: [&str; 2] = ["From", "Subject"];
+const RULE_HEADERS: [&str; 3] = ["From", "Subject", "Message-ID"];
+const ID_HEADER: [&str; 1] = ["Message-ID"];
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub(crate) struct MessageLocation {
 	pub(crate) folder: String,
 	pub(crate) uid_validity: u32,
@@ -45,15 +48,31 @@ impl MessageLocation {
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) enum MoveResult {
 	Missing,
+	AlreadyThere,
 	Moved(MessageLocation),
 	/// The source disappeared and the server did not supply a destination UID.
 	Unlocated,
+	/// The source disappeared while the server was refusing the move.
+	SourceDisappeared,
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub(crate) enum ReadResult {
+	Missing,
+	AlreadyRead,
+	MarkedRead,
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub(crate) struct ActionFailure {
+	pub(crate) failure: Failure,
+	pub(crate) attempted: bool,
 }
 
 #[derive(Clone, Copy)]
 pub(crate) struct MessageFlags {
 	pub(crate) read: bool,
-	deleted: bool,
+	pub(crate) deleted: bool,
 }
 
 /// Performs commands on its own socket, leaving the notification session in IDLE.
@@ -83,11 +102,12 @@ impl Mailbox {
 	}
 
 	pub(crate) async fn fetch_headers(&mut self, message: &MessageLocation) -> Result<Option<Vec<u8>>, Failure> {
-		let names = TEXT_RULE_HEADERS.map(|name| AString::try_from(name).expect("valid header name"));
-		let headers = Section::HeaderFields(None, Vec1::try_from(names.to_vec()).expect("nonempty header list"));
-		timeout(COMMAND_TIMEOUT, self.fetch_body(message, Some(headers)))
-			.await
-			.map_err(|_| Failure::Timeout)?
+		timeout(
+			COMMAND_TIMEOUT,
+			self.fetch_body(message, Some(header_fields(&RULE_HEADERS))),
+		)
+		.await
+		.map_err(|_| Failure::Timeout)?
 	}
 
 	pub(crate) async fn fetch_message(&mut self, message: &MessageLocation) -> Result<Option<Vec<u8>>, Failure> {
@@ -97,6 +117,10 @@ impl Mailbox {
 	}
 
 	pub(crate) async fn flags(&mut self, message: &MessageLocation) -> Result<Option<MessageFlags>, Failure> {
+		Ok(self.message_flags(message).await?.filter(|flags| !flags.deleted))
+	}
+
+	pub(crate) async fn message_flags(&mut self, message: &MessageLocation) -> Result<Option<MessageFlags>, Failure> {
 		timeout(COMMAND_TIMEOUT, self.read_flags(message))
 			.await
 			.map_err(|_| Failure::Timeout)?
@@ -106,8 +130,16 @@ impl Mailbox {
 		&mut self,
 		message: &MessageLocation,
 		is_marked: impl Fn() -> bool,
-	) -> Result<bool, Failure> {
-		timeout(COMMAND_TIMEOUT, self.apply_read(message, is_marked))
+	) -> Result<ReadResult, ActionFailure> {
+		let mut attempted = false;
+		timeout(COMMAND_TIMEOUT, self.apply_read(message, is_marked, &mut attempted))
+			.await
+			.unwrap_or(Err(Failure::Timeout))
+			.map_err(|failure| ActionFailure { failure, attempted })
+	}
+
+	pub(crate) async fn contains_message_id(&mut self, folder: &str, id: &str) -> Result<bool, Failure> {
+		timeout(COMMAND_TIMEOUT, self.find_message_id(folder, id))
 			.await
 			.map_err(|_| Failure::Timeout)?
 	}
@@ -117,10 +149,15 @@ impl Mailbox {
 		message: &MessageLocation,
 		destination: &str,
 		is_marked: impl Fn() -> bool,
-	) -> Result<MoveResult, Failure> {
-		timeout(COMMAND_TIMEOUT, self.apply_move(message, destination, is_marked))
-			.await
-			.map_err(|_| Failure::Timeout)?
+	) -> Result<MoveResult, ActionFailure> {
+		let mut attempted = false;
+		timeout(
+			COMMAND_TIMEOUT,
+			self.apply_move(message, destination, is_marked, &mut attempted),
+		)
+		.await
+		.unwrap_or(Err(Failure::Timeout))
+		.map_err(|failure| ActionFailure { failure, attempted })
 	}
 
 	async fn mailbox_name(&mut self, folder: &str) -> Result<MailboxName<'static>, Failure> {
@@ -134,13 +171,20 @@ impl Mailbox {
 	}
 
 	async fn select(&mut self, message: &MessageLocation) -> Result<bool, Failure> {
-		if self.selected.as_deref() != Some(&message.folder) {
-			let mailbox = self.mailbox_name(&message.folder).await?;
+		Ok(self.select_folder(&message.folder).await? == message.uid_validity)
+	}
+
+	async fn select_folder(&mut self, folder: &str) -> Result<u32, Failure> {
+		if self.selected.as_deref() != Some(folder) {
+			let mailbox = self.mailbox_name(folder).await?;
 			self.selected = None;
 			select_mailbox(&mut self.protocol, CommandBody::Select { mailbox }).await?;
-			self.selected = Some(message.folder.clone());
+			self.selected = Some(folder.to_owned());
 		}
-		Ok(self.protocol.uid_validity.map(NonZeroU32::get) == Some(message.uid_validity))
+		self.protocol
+			.uid_validity
+			.map(NonZeroU32::get)
+			.ok_or(Failure::InboxIdentity)
 	}
 
 	#[expect(
@@ -155,14 +199,13 @@ impl Mailbox {
 		if !self.select(message).await? {
 			return Ok(None);
 		}
-		let headers_only = section.is_some();
 		let fetch = uid_fetch(
 			message.uid,
 			vec![
 				MessageDataItemName::Uid,
 				MessageDataItemName::Flags,
 				MessageDataItemName::BodyExt {
-					section,
+					section: section.clone(),
 					partial: None,
 					peek: true,
 				},
@@ -178,7 +221,7 @@ impl Mailbox {
 							section: received,
 							origin: None,
 							data: body,
-						} if matching_section(received.as_ref(), headers_only) => {
+						} if matching_section(received.as_ref(), section.as_ref()) => {
 							data = body.into_option().map(|bytes| bytes.into_owned());
 						}
 						MessageDataItem::Flags(value) => flags = Some(MessageFlags::from(value)),
@@ -191,6 +234,76 @@ impl Mailbox {
 			Some(flags) if !flags.deleted => data.map(Some).ok_or(Failure::FetchMessage),
 			_ => Ok(None),
 		}
+	}
+
+	#[expect(
+		clippy::too_many_lines,
+		reason = "Match exact Message-IDs from the requested destination header section"
+	)]
+	async fn find_message_id(&mut self, folder: &str, id: &str) -> Result<bool, Failure> {
+		let validity = self.select_folder(folder).await?;
+		let section = header_fields(&ID_HEADER);
+		let fetch = CommandBody::fetch(
+			"1:*",
+			vec![
+				MessageDataItemName::Uid,
+				MessageDataItemName::BodyExt {
+					section: Some(section.clone()),
+					partial: None,
+					peek: true,
+				},
+			],
+			true,
+		)
+		.expect("valid UID range");
+		let parser = MessageParser::default();
+		let mut candidates = Vec::new();
+		self.protocol
+			.command(fetch, Failure::FetchMessage, |event| {
+				let Event::DataReceived {
+					data: Data::Fetch { items, .. },
+				} = event
+				else {
+					return;
+				};
+				let mut uid = None;
+				let mut matched = false;
+				for item in items.into_inner() {
+					match item {
+						MessageDataItem::Uid(value) => uid = Some(value.get()),
+						MessageDataItem::BodyExt {
+							section: received,
+							origin: None,
+							data,
+						} if matching_section(received.as_ref(), Some(&section)) => {
+							matched = data
+								.into_option()
+								.and_then(|body| {
+									parser
+										.parse_headers(body.as_ref())
+										.map(|headers| headers.message_id() == Some(id))
+								})
+								.unwrap_or(false);
+						}
+						_ => {}
+					}
+				}
+				if matched && let Some(uid) = uid {
+					candidates.push(uid);
+				}
+			})
+			.await?;
+		for uid in candidates {
+			let candidate = MessageLocation {
+				folder: folder.to_owned(),
+				uid_validity: validity,
+				uid,
+			};
+			if self.read_flags(&candidate).await?.is_some_and(|flags| !flags.deleted) {
+				return Ok(true);
+			}
+		}
+		Ok(false)
 	}
 
 	async fn read_flags(&mut self, message: &MessageLocation) -> Result<Option<MessageFlags>, Failure> {
@@ -217,22 +330,27 @@ impl Mailbox {
 				}
 			})
 			.await?;
-		Ok(flags.filter(|flags| !flags.deleted))
+		Ok(flags)
 	}
 
 	#[expect(
 		clippy::too_many_lines,
 		reason = "Verify the current location, preserve flags and reconcile concurrent reads"
 	)]
-	async fn apply_read(&mut self, message: &MessageLocation, is_marked: impl Fn() -> bool) -> Result<bool, Failure> {
-		let Some(current) = self.read_flags(message).await? else {
-			return Ok(false);
+	async fn apply_read(
+		&mut self,
+		message: &MessageLocation,
+		is_marked: impl Fn() -> bool,
+		attempted: &mut bool,
+	) -> Result<ReadResult, Failure> {
+		let Some(current) = self.read_flags(message).await?.filter(|flags| !flags.deleted) else {
+			return Ok(ReadResult::Missing);
 		};
 		if is_marked() {
-			return Ok(false);
+			return Ok(ReadResult::Missing);
 		}
 		if current.read {
-			return Ok(true);
+			return Ok(ReadResult::AlreadyRead);
 		}
 		let store = CommandBody::store(
 			message.uid,
@@ -242,15 +360,21 @@ impl Mailbox {
 			true,
 		)
 		.map_err(|_| Failure::MarkRead)?;
-		match self.request_flags(store, message.uid, Failure::MarkRead).await {
-			Ok(Some(flags)) if flags.read => return Ok(true),
+		*attempted = true;
+		let accepted = match self.request_flags(store, message.uid, Failure::MarkRead).await {
+			Ok(Some(flags)) if flags.read => return Ok(ReadResult::MarkedRead),
 			Err(failure) if failure.connection_lost() => return Err(failure),
-			_ => {}
-		}
-		match self.read_flags(message).await? {
-			Some(flags) if flags.read => Ok(true),
+			result => result.is_ok(),
+		};
+		match self.read_flags(message).await?.filter(|flags| !flags.deleted) {
+			Some(flags) if flags.read => Ok(if accepted {
+				ReadResult::MarkedRead
+			} else {
+				ReadResult::AlreadyRead
+			}),
+			Some(_) if accepted => Err(Failure::ReadFlagUnchanged),
 			Some(_) => Err(Failure::MarkRead),
-			None => Ok(false),
+			None => Err(Failure::MessageDisappeared),
 		}
 	}
 
@@ -263,8 +387,9 @@ impl Mailbox {
 		message: &MessageLocation,
 		destination: &str,
 		is_marked: impl Fn() -> bool,
+		attempted: &mut bool,
 	) -> Result<MoveResult, Failure> {
-		if self.read_flags(message).await?.is_none() || is_marked() {
+		if self.read_flags(message).await?.is_none_or(|flags| flags.deleted) || is_marked() {
 			return Ok(MoveResult::Missing);
 		}
 		let destination = if destination.eq_ignore_ascii_case(INBOX) {
@@ -273,9 +398,11 @@ impl Mailbox {
 			destination
 		};
 		if destination == message.folder {
-			return Ok(MoveResult::Moved(message.clone()));
+			return Ok(MoveResult::AlreadyThere);
 		}
 		if !self.supports_move {
+			// Native MOVE is required. An unsupported action fails without changing the mailbox.
+			*attempted = true;
 			return Err(Failure::MoveUnsupported);
 		}
 		let mailbox = self.mailbox_name(destination).await?;
@@ -284,6 +411,7 @@ impl Mailbox {
 		}
 		let command = CommandBody::r#move(message.uid, mailbox, true).map_err(|_| Failure::MoveMessage)?;
 		let mut moved = None;
+		*attempted = true;
 		let result = self
 			.protocol
 			.command(command, Failure::MoveMessage, |event| {
@@ -303,13 +431,17 @@ impl Mailbox {
 		{
 			return Err(failure);
 		}
-		if self.read_flags(message).await?.is_some() {
-			return Err(Failure::MoveMessage);
+		if self.read_flags(message).await?.is_some_and(|flags| !flags.deleted) {
+			return Err(if result.is_ok() {
+				Failure::MoveNotApplied
+			} else {
+				Failure::MoveMessage
+			});
 		}
 		Ok(if result.is_ok() {
 			MoveResult::Unlocated
 		} else {
-			MoveResult::Missing
+			MoveResult::SourceDisappeared
 		})
 	}
 }
@@ -332,15 +464,27 @@ fn uid_fetch(uid: u32, items: Vec<MessageDataItemName<'static>>) -> Result<Comma
 	CommandBody::fetch(uid, items, true).map_err(|_| Failure::FetchMessage)
 }
 
-fn matching_section(section: Option<&Section<'_>>, headers_only: bool) -> bool {
-	match section {
-		None => !headers_only,
-		Some(Section::HeaderFields(None, names)) if headers_only => TEXT_RULE_HEADERS.iter().all(|expected| {
-			names
-				.as_ref()
-				.iter()
-				.any(|name| name.as_ref().eq_ignore_ascii_case(expected.as_bytes()))
-		}),
+fn header_fields(names: &[&'static str]) -> Section<'static> {
+	let names = names
+		.iter()
+		.map(|name| AString::try_from(*name).expect("valid header name"))
+		.collect::<Vec<_>>();
+	Section::HeaderFields(None, Vec1::try_from(names).expect("nonempty header list"))
+}
+
+fn matching_section(section: Option<&Section<'_>>, expected: Option<&Section<'_>>) -> bool {
+	match (section, expected) {
+		(None, None) => true,
+		(Some(Section::HeaderFields(None, names)), Some(Section::HeaderFields(None, expected))) => {
+			let names = names.as_ref();
+			let expected = expected.as_ref();
+			names.len() == expected.len()
+				&& expected.iter().all(|expected| {
+					names
+						.iter()
+						.any(|name| name.as_ref().eq_ignore_ascii_case(expected.as_ref()))
+				})
+		}
 		_ => false,
 	}
 }

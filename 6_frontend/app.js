@@ -1,3 +1,4 @@
+import { activateActionHistory } from './action-history.js';
 import { ApiError, errorMessage, request, rulePath } from './api.js';
 import { activateConnectionEditor } from './connection-editor.js';
 import { activateOverview } from './connections-overview.js';
@@ -131,8 +132,10 @@ function showCurrentView({ moveFocus = false, connection } = {}) {
   const isEdit = view === 'edit-connection' && id !== undefined;
   const isEditor = view === 'add-connection' || isEdit;
   const isRules = view === 'filtering-rules' && id !== undefined;
+  const isActionHistory = view === 'action-history' && id !== undefined;
   const isRuleEditor = id !== undefined && (view === 'add-rule' || (view === 'edit-rule' && ruleId !== undefined));
-  const templateId = isEditor ? 'connection-editor' : isRuleEditor ? 'rule-editor' : isRules ? 'filtering-rules' : 'overview';
+  const templateId = isEditor ? 'connection-editor' : isRuleEditor ? 'rule-editor' : isRules ? 'filtering-rules'
+    : isActionHistory ? 'action-history' : 'overview';
   const template = document.getElementById(templateId);
   content.replaceChildren(template.content.cloneNode(true));
 
@@ -150,7 +153,7 @@ function showCurrentView({ moveFocus = false, connection } = {}) {
     }
   }
 
-  if (isEditor || isRules || isRuleEditor) content.querySelector('[data-back]').addEventListener('click', exit);
+  content.querySelector('[data-back]')?.addEventListener('click', exit);
   const heading = content.querySelector('h1');
   if (isEditor) {
     if (isEdit) heading.textContent = 'Edit connection';
@@ -158,6 +161,8 @@ function showCurrentView({ moveFocus = false, connection } = {}) {
   } else if (isRules || isRuleEditor) {
     if (view === 'edit-rule') heading.textContent = 'Edit rule';
     void openRules({ id, connection, ruleEditor: isRuleEditor, ruleId: view === 'edit-rule' ? ruleId : undefined, signal, exit });
+  } else if (isActionHistory) {
+    void activateActionHistory(content, { id, connection, loadConnection, signal });
   } else {
     activateOverview(content, {
       signal,
@@ -167,6 +172,8 @@ function showCurrentView({ moveFocus = false, connection } = {}) {
         openEditor: (selected) => openDetail('edit-connection', selected),
         openRules: (selected) => openDetail('filtering-rules', selected),
         rulesUrl: (selectedId) => viewUrl('filtering-rules', selectedId),
+        openActionHistory: (selected) => openDetail('action-history', selected),
+        actionHistoryUrl: (selectedId) => viewUrl('action-history', selectedId),
       },
     });
     nextConnectionFeedback = undefined;

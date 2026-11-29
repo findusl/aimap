@@ -192,6 +192,9 @@ impl Protocol {
 	) -> Result<(), Failure> {
 		loop {
 			let event = self.next().await?;
+			if matches!(&event, Event::StatusReceived { status: Status::Tagged(status) } if &status.tag != tag) {
+				continue;
+			}
 			let result = command_result(&event, tag, rejected);
 			observe(event);
 			if let Some(result) = result {

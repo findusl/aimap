@@ -1,5 +1,13 @@
 mod processing;
 
+use std::{
+	pin::pin,
+	sync::{
+		Arc,
+		atomic::{AtomicBool, Ordering},
+	},
+};
+
 use tokio::{
 	sync::{oneshot, watch},
 	task::JoinHandle,
@@ -18,6 +26,7 @@ use super::reconnect::{self, Attempt, Interruption, MailboxWatcher, STORAGE_RETR
 
 pub(super) struct Worker {
 	cancel: oneshot::Sender<()>,
+	stop_requested: Arc<AtomicBool>,
 	task: JoinHandle<()>,
 	pub(super) readiness: watch::Receiver<Readiness>,
 }
@@ -38,16 +47,20 @@ impl Worker {
 		retries: Option<RetryClock>,
 	) -> Self {
 		let (cancel, stopped) = oneshot::channel();
+		let stop_requested = Arc::new(AtomicBool::new(false));
 		let (ready, readiness) = watch::channel(Readiness::Pending);
 		let watcher = Watcher {
 			store,
 			id,
 			ready,
 			mailbox,
+			stop_requested: Arc::clone(&stop_requested),
+			contact_lost: AtomicBool::new(false),
 		};
 		let task = tokio::spawn(watcher.supervise(enabled, stopped, retries));
 		Self {
 			cancel,
+			stop_requested,
 			task,
 			readiness,
 		}
@@ -58,6 +71,7 @@ impl Worker {
 	}
 
 	pub(super) async fn stop(self) -> Result<(), Error> {
+		self.stop_requested.store(true, Ordering::Release);
 		let _ = self.cancel.send(());
 		self.task.await?;
 		Ok(())
@@ -69,6 +83,8 @@ struct Watcher {
 	id: String,
 	ready: watch::Sender<Readiness>,
 	mailbox: MailboxSettings,
+	stop_requested: Arc<AtomicBool>,
+	contact_lost: AtomicBool,
 }
 
 impl MailboxWatcher for Watcher {
@@ -135,6 +151,10 @@ impl Watcher {
 		}
 	}
 
+	#[expect(
+		clippy::too_many_lines,
+		reason = "Fan out Stop before either worker drains an already issued action"
+	)]
 	async fn watch_session(
 		&self,
 		session: Session,
@@ -142,17 +162,32 @@ impl Watcher {
 		replays: tokio::sync::broadcast::Receiver<String>,
 		stopped: &mut oneshot::Receiver<()>,
 	) -> Option<(Interruption, Instant)> {
-		let (cancel_replay, replay_stopped) = oneshot::channel();
+		self.contact_lost.store(false, Ordering::Relaxed);
+		let (cancel_arrivals, mut arrival_stopped) = oneshot::channel();
+		let (cancel_replays, replay_stopped) = oneshot::channel();
 		let (reason, ()) = tokio::join!(
 			async {
-				let reason = self.watch_arrivals(session, snapshot, stopped).await;
-				let _ = cancel_replay.send(());
+				let mut arrivals = pin!(self.watch_arrivals(session, snapshot, &mut arrival_stopped));
+				let reason = tokio::select! {
+					biased;
+					_ = &mut *stopped => {
+						let _ = cancel_arrivals.send(());
+						let _ = cancel_replays.send(());
+						arrivals.await;
+						return None;
+					}
+					reason = &mut arrivals => reason,
+				};
+				if reason.is_some() {
+					self.contact_lost.store(true, Ordering::Relaxed);
+				}
+				let _ = cancel_replays.send(());
 				let reason = reason?;
 				self.persist_active_state(stopped, State::Reconnecting)
 					.await
 					.then_some(reason)
 			},
-			self.watch_replays(replays, replay_stopped),
+			self.watch_replays(replays, replay_stopped)
 		);
 		reason
 	}
@@ -169,11 +204,13 @@ impl Watcher {
 	) -> Result<bool, Error> {
 		let through_uid = snapshot.uids.last().copied().unwrap_or(0);
 		loop {
-			match self
-				.store
-				.begin_rule_save_catchup(&self.id, snapshot.uid_validity, through_uid)
-				.await
-			{
+			let catchup = async {
+				self.store.flush_sorting_outcomes(&self.id).await?;
+				self.store
+					.begin_rule_save_catchup(&self.id, snapshot.uid_validity, through_uid)
+					.await
+			};
+			match catchup.await {
 				Ok(boundary) => {
 					snapshot
 						.uids

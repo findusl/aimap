@@ -81,3 +81,5 @@ Backend tests for timing-sensitive IMAP interactions can route an unencrypted se
 The relay can close the current IDLE connection while retaining the existing command connection. It can temporarily decline new sessions at the same endpoint and report an attempted connection. The test can restore new sessions without changing the mailbox.
 
 For one mark-as-read command, the relay can forward the request to the mailbox and hold the server's reply. It reports receipt of the command and whether the client closed the command connection while the reply was held. The mailbox fixture remains available for independent inspection. Releasing the hold resumes forwarding on a still-open connection.
+
+The relay can likewise hold the reply to the next single-message UID FETCH that requests flags without requesting headers or the message body. Inbox scans remain available.
