@@ -59,6 +59,44 @@ chainCase('013-12', '013', { managedOnly: true }, async ({ chain, scenario, page
   await expectSortingState(account, [rule]);
 });
 
+chainCase('013-13', '013', { requires: { textRule: 'Subject / Contains' } }, async ({ chain, scenario, step }) => {
+  const account = chain.first;
+  const { mailbox } = account;
+  step(1);
+  const blocked = freshMail(mailbox, 'invoice whose flags cannot be read');
+  await mailbox.reject(blocked.id, 'flags');
+  await mailbox.deliver(blocked);
+  await expect.poll(() => mailbox.rejectionCount(blocked.id, 'flags')).toBe(1);
+  await expectMessage(mailbox, blocked.id, 'INBOX', false);
+  step(2);
+  const next = await mailbox.deliver(freshMail(mailbox, 'later invoice after a refused flag check'));
+  await expectMessage(mailbox, next, receipts, false);
+  await expectEntries(await openActionHistory(scenario, account.name), blocked.subject, [{
+    rule: fileReceipts.title, action: moveTo(receipts), outcome: 'Skipped', reason: /read.*(?:flags|message)|mailbox check/i,
+  }]);
+  await expectMessage(mailbox, blocked.id, 'INBOX', false);
+  await expectSortingState(account, [fileReceipts]);
+});
+
+chainCase('013-14', '013', { requires: { textRule: 'Subject / Contains' } }, async ({ chain, scenario, step }) => {
+  const account = chain.first;
+  const { mailbox } = account;
+  step(1);
+  const first = freshMail(mailbox, 'invoice moved as requested');
+  const second = freshMail(mailbox, 'invoice moved elsewhere');
+  await mailbox.moveDuringMove(first.id, receipts);
+  await mailbox.moveDuringMove(second.id, 'Personal/Keep');
+  await mailbox.deliverBatch([first, second]);
+  await expectMessage(mailbox, first.id, receipts, false);
+  await expectMessage(mailbox, second.id, 'Personal/Keep', false);
+  step(2);
+  const history = await openActionHistory(scenario, account.name);
+  const move = { rule: fileReceipts.title, action: moveTo(receipts) };
+  await expectEntries(history, first.subject, [{ ...move, outcome: 'Already done' }]);
+  await expectEntries(history, second.subject, [{ ...move, outcome: 'Failed', reason: /confirm/i }]);
+  await expectSortingState(account, [fileReceipts]);
+});
+
 chainCase('014-01', '037', {}, async ({ chain, step }) => {
   const account = chain.first;
   step(1);

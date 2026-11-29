@@ -28,6 +28,8 @@ export async function openActionHistory(scenario: ConnectionScenario, name: stri
   await link.click();
   const region = scenario.page.getByRole('region', { name: 'Action history', exact: true });
   await expect(visibleValue(region, 'connection-name', name)).toBeVisible();
+  await expect(region.getByRole('list', { name: 'Recorded actions', exact: true })
+    .or(region.getByTestId('no-recorded-actions').filter({ visible: true }))).toBeVisible();
   return region;
 }
 
@@ -85,7 +87,8 @@ export async function expectEntries(region: Locator, subject: string, expected: 
   const entries = await expectHistoryRows(region, subject, expected.length);
   const matches: Locator[] = [];
   for (const fields of expected) {
-    let entry = entries.filter({ has: page.getByText(fields.action, { exact: true }) });
+    let entry = entries.filter({ has: page.getByText(fields.action, { exact: true }) })
+      .filter({ has: page.getByText(fields.outcome, { exact: true }) });
     if (fields.rule) entry = entry.filter({ has: page.getByText(fields.rule, { exact: true }) });
     if (fields.sender) entry = entry.filter({ has: page.getByText(fields.sender, { exact: true }) });
     await expectHistoryEntry(entry, subject, fields);

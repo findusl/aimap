@@ -106,3 +106,21 @@ One connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 
 1. Arrange for the fixture to reject saving a Stop for the active connection. Choose **Stop** and verify the overview reports that this connection could not be stopped while the fault is in place.
 2. After the fixture removes the fault, reopen the overview. The original connection still shows **Connected** with its switch on and its saved rule intact, in [State 013](state-013-active-connection-to-imap-push-online-one-text-move-rule.md).
+
+## TC 013-13 — A refused flag check skips the intended move
+
+**Use case** — [UC 160](../../1_features/uc-160-view-connection-action-history.md#business-rules).
+
+**Starting condition** — Use the rule that matches an `invoice` in the subject.
+
+1. Arrange for the fixture to refuse a flag-only request for an unread invoice with a fresh subject. Deliver the invoice and observe the refusal. Verify the invoice remains unread in the inbox.
+2. Deliver a later invoice and verify AIMAP files it. Open the history. The first invoice has one move to Work/Receipts by **File receipts**, marked **Skipped** with a reason describing the mailbox check failure. Verify [State 013](state-013-active-connection-to-imap-push-online-one-text-move-rule.md).
+
+## TC 013-14 — Acknowledging a move does not prove AIMAP moved the message
+
+**Use case** — [UC 160](../../1_features/uc-160-view-connection-action-history.md#business-rules).
+
+**Starting condition** — Use the rule that matches an `invoice` in the subject.
+
+1. Deliver two unread invoices with different fresh subjects. For each one, arrange for another client to move it just as AIMAP submits its move. Have the other client move the first to Work/Receipts and the second to Personal/Keep. Verify both remain unread in the folders chosen by the other client.
+2. Open the history. Verify each invoice shows exactly one move to Work/Receipts by **File receipts**. The first shows **Already done**. The second shows **Failed** because the move could not be confirmed. Verify [State 013](state-013-active-connection-to-imap-push-online-one-text-move-rule.md).

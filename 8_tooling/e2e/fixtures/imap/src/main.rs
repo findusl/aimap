@@ -186,6 +186,10 @@ enum Command {
 	RemoveDuringStore {
 		message: String,
 	},
+	MoveDuringMove {
+		message: String,
+		folder: String,
+	},
 	UnreadDuringStore {
 		message: String,
 	},
@@ -241,6 +245,7 @@ fn control(state: &mut State, command: Command, changes: &watch::Sender<()>) -> 
 		} => mailbox.reject(message, action, reject),
 		Command::ReadBeforeRefusal { message } => mailbox.schedule_read_before_refusal(message),
 		Command::RemoveDuringStore { message } => mailbox.schedule_remove_during_store(message),
+		Command::MoveDuringMove { message, folder } => mailbox.schedule_move_during_move(message, folder)?,
 		Command::UnreadDuringStore { message } => mailbox.schedule_unread_during_store(message),
 		Command::ClearedReadDuringStore { message } => return Ok(json!(mailbox.cleared_read_during_store(&message))),
 		Command::Deliver { messages } => {

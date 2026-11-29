@@ -219,6 +219,32 @@ chainCase('023-07', '023', {}, async ({ chain, scenario, ai, step }) => {
   expect(await mailbox.inspectAll(invoice.id)).toEqual([]);
 });
 
+chainCase('023-08', '023', {}, async ({ chain, scenario, ai, step }) => {
+  const account = chain.first;
+  const { mailbox, name } = account;
+  step(1);
+  const invoice = freshMail(mailbox, 'invoice interrupted by Stop');
+  const hold = await ai.hold(invoice.id, approvalQuestion);
+  await mailbox.deliver(invoice);
+  await expect.poll(() => hold.pending()).toBe(true);
+  await scenario.overview();
+  await scenario.toggle(name);
+  await scenario.expectState(account, 'Not connected');
+  await expectMessage(mailbox, invoice.id, 'INBOX', false);
+  step(2);
+  const skipped = { ...receiptMove, outcome: 'Skipped' as const, reason: /stop/i };
+  await expectEntries(await openActionHistory(scenario, name), invoice.subject, [skipped]);
+  step(3);
+  await ai.answer(invoice.id, approvalQuestion, true);
+  await scenario.overview();
+  await scenario.toggle(name);
+  await expectMessage(mailbox, invoice.id, receipts, true);
+  await expectEntries(await openActionHistory(scenario, name), invoice.subject, [
+    skipped, { ...receiptMove, outcome: performed }, { ...approvedRead, outcome: performed },
+  ]);
+  await expectSortingState(account, orderedRules);
+});
+
 chainCase('028-01', '028', {}, async ({ chain, ai, step }) => {
   const account = chain.first;
   const { mailbox } = account;

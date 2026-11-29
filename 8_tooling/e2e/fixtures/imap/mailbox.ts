@@ -3,7 +3,7 @@ import { FixtureProcess, type FixtureObserver } from '../process';
 import type { ImapCertificate } from './certificates';
 
 export type ImapKind = 'IMAP_PUSH' | 'IMAP_NO_PUSH';
-type Action = 'move' | 'read';
+type Action = 'move' | 'read' | 'flags';
 type Security = 'Implicit TLS' | 'STARTTLS' | 'Unencrypted';
 
 export function imapFixtureHost() {
@@ -163,6 +163,9 @@ export class ImapMailbox {
   }
   async removeDuringStore(message: string) {
     await this.process.request({ command: 'removeDuringStore', message });
+  }
+  async moveDuringMove(message: string, folder: string) {
+    await this.process.request({ command: 'moveDuringMove', message, folder });
   }
   async unreadDuringStore(message: string) {
     await this.process.request({ command: 'unreadDuringStore', message });

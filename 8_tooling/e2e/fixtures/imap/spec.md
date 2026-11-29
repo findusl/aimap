@@ -42,6 +42,10 @@ For a backend race check, tests can schedule a deletion flag to be set for one i
 
 The fixture provides the folders named in a case for its mailbox. As another mail client, it can set or clear a message's read flag, move the message, or delete it. For failure cases it can reject a specified move or flag change for one identified message, report the rejection, and restore normal service.
 
+The fixture can refuse a single-message UID FETCH for the flags of a specified message. It reports the refusal and leaves header reads and the inbox-wide scan available.
+
+The fixture can move an identified message as another client when AIMAP's next UID MOVE targeting that message reaches the server. The requesting client gets a tagged OK without a COPYUID, because the source UID no longer exists. The fixture reports the location through ordinary mailbox inspection. The arrangement applies once and leaves the message in the folder chosen by the other client. [IMAP UID commands](https://www.rfc-editor.org/rfc/rfc9051.html#section-6.4.9)
+
 To arrange a concurrent read, the fixture can wait for the next IMAP `STORE` command that would mark one identified unread message read. On receiving that command, it applies the other mail client's read change and replies to the requesting client with a tagged refusal. The fixture reports the refusal, and a subsequent flag read returns the new read state. The arrangement applies once and leaves other messages' flag changes available.
 
 To test a message disappearing during an action, the fixture can delete one identified unread message upon receiving the next IMAP STORE that would mark it read. It reports the mailbox where it received the request, deletes the message before applying the flag change, and replies with a tagged refusal that explains the message disappeared. The arrangement applies once. Before the request arrives the message remains available in its folder.

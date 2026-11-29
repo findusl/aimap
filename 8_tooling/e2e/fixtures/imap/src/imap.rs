@@ -11,7 +11,7 @@ use imap_next::{
 		flag::{Flag, StoreResponse, StoreType},
 		mailbox::{ListMailbox, Mailbox as MailboxName},
 		response::{CommandContinuationRequest, Greeting, Status},
-		sequence::SequenceSet,
+		sequence::{Sequence, SequenceSet},
 		status::StatusDataItemName,
 	},
 	server::{Error as ProtocolError, Event, Options, Server},
@@ -738,6 +738,16 @@ impl Session {
 					return Completion::status("BAD Unsupported FETCH item");
 				}
 				let mut messages = search::select(folder, &selection.known, &sequence_set, uid);
+				if uid
+					&& matches!(sequence_set.0.as_ref(), [Sequence::Single(_)])
+					&& items.len() == 2
+					&& items.contains(&MessageDataItemName::Flags)
+					&& messages
+						.first()
+						.is_some_and(|(_, message)| mailbox.refuses(message, Action::Flags))
+				{
+					return Completion::status("NO [CANNOT] Flag fetch refused");
+				}
 				if !messages
 					.iter()
 					.all(|(_, message)| fetch::supports_shape(message, &items))
@@ -913,6 +923,10 @@ fn copy(
 		return Completion::status("OK MOVE completed");
 	}
 	let messages = search::select(&mailbox.folders[&selection.folder], &selection.known, set, uid);
+	if is_move && uid && matches!(messages.as_slice(), [(_, message)] if mailbox.move_during_move(message)) {
+		selection.updates(mailbox, response);
+		return Completion::new("OK MOVE completed", true);
+	}
 	if messages.is_empty() {
 		return Completion::status(if is_move {
 			"OK MOVE completed"

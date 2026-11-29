@@ -63,3 +63,11 @@ One connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 1. Have the provider answer yes for an unread invoice with a fresh subject. Arrange for another client to delete it when the IMAP fixture receives AIMAP's request to mark it read. Deliver it to the inbox. Verify that the fixture received and refused that request in Work/Receipts and that no copy remains.
 2. Deliver a distinct unread invoice with both actions allowed. Verify it becomes read in Work/Receipts.
 3. Open the connection's history. Verify exactly two entries for the deleted invoice. The move to Work/Receipts by **File receipts** shows **Performed by AIMAP**. **Mark as read** by **Read approved mail** shows **Failed** and explains that the message disappeared. The mailbox still has no copy of the original invoice, and the connection remains in [State 023](state-023-active-connection-to-imap-push-online-text-move-rule-before-ai-read-rule.md).
+
+## TC 023-08 — Keep the skipped action when sorting stops during evaluation
+
+**Use case** — [UC 160](../../1_features/uc-160-view-connection-action-history.md#business-rules) · [UC 150](../../1_features/uc-150-start-or-stop-imap-connection.md).
+
+1. Deliver an unread invoice with a fresh subject and hold the later rule's approval reply. Verify the provider has received the question. Stop the connection from the overview and verify **Not connected** and that the invoice remains unread in the inbox.
+2. Open the history. Verify the only entry for this invoice is the move to Work/Receipts by **File receipts**, marked **Skipped** with an explanation that sorting stopped.
+3. Arrange a true approval reply and restart. Verify the invoice becomes read in Work/Receipts. Reopen the history and verify the skipped entry remains alongside two new performed entries for the move and **Mark as read**. Verify [State 023](state-023-active-connection-to-imap-push-online-text-move-rule-before-ai-read-rule.md).

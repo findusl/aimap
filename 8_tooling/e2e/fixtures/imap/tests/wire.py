@@ -273,6 +273,38 @@ class ImapWireTest(unittest.TestCase):
         self.assertEqual(locations.get(target, []), [])
         self.assertTrue(locations[other][0]['read'])
 
+    def test_refuses_a_single_uid_flags_fetch_without_blocking_the_scan(self):
+        fixture = Fixture()
+        self.addCleanup(fixture.close)
+        target = 'refused-flags@example.test'
+        fixture.request('deliver', messages=[{'id': target, 'subject': 'Target'}])
+        fixture.request('reject', message=target, action='flags', reject=True)
+        with imaplib.IMAP4('127.0.0.1', fixture.port, timeout=5) as client:
+            client.login(USERNAME, PASSWORD)
+            client.select('INBOX')
+            self.assertEqual(client.uid('FETCH', '1:*', '(UID FLAGS)')[0], 'OK')
+            self.assertEqual(client.uid('FETCH', '1', '(UID FLAGS BODY.PEEK[HEADER])')[0], 'OK')
+            self.assertEqual(client.uid('FETCH', '1', '(UID FLAGS)')[0], 'NO')
+        self.assertEqual(fixture.request('rejections', message=target, action='flags'), [['INBOX']])
+
+    def test_a_move_race_acknowledges_the_missing_uid_without_mapping(self):
+        fixture = Fixture()
+        self.addCleanup(fixture.close)
+        target = 'moved-before-move@example.test'
+        fixture.request('addFolder', folder='Keep')
+        fixture.request('moveDuringMove', message=target, folder='Keep')
+        fixture.request('deliver', messages=[{'id': target, 'subject': 'Target'}])
+        with imaplib.IMAP4('127.0.0.1', fixture.port, timeout=5) as client:
+            client.login(USERNAME, PASSWORD)
+            client.select('INBOX')
+            self.assertEqual(client.uid('FETCH', '1', '(UID FLAGS)')[0], 'OK')
+            self.assertEqual(fixture.request('inspect', ids=[target])[target][0]['folder'], 'INBOX')
+            status, data = client.uid('MOVE', '1', 'Archive')
+            self.assertEqual(status, 'OK')
+            self.assertNotIn(b'COPYUID', b' '.join(data))
+            self.assertEqual(client.response('COPYUID'), ('COPYUID', [None]))
+        self.assertEqual(fixture.request('inspect', ids=[target])[target][0]['folder'], 'Keep')
+
     def test_reports_a_read_then_a_concurrent_unread_in_the_same_store_reply(self):
         fixture = Fixture()
         self.addCleanup(fixture.close)

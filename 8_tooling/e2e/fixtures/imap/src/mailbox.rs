@@ -61,6 +61,7 @@ impl Folder {
 #[derive(Clone, Copy, Ord, PartialOrd, Eq, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Action {
+	Flags,
 	Move,
 	Read,
 }
@@ -76,6 +77,7 @@ pub struct Mailbox {
 	deleted_after_body: BTreeSet<String>,
 	unread_during_store: BTreeMap<String, bool>,
 	remove_during_store: BTreeSet<String>,
+	move_during_move: BTreeMap<String, String>,
 	rejections: BTreeMap<(String, Action), Vec<Vec<String>>>,
 }
 
@@ -117,6 +119,7 @@ impl Mailbox {
 			deleted_after_body: BTreeSet::new(),
 			unread_during_store: BTreeMap::new(),
 			remove_during_store: BTreeSet::new(),
+			move_during_move: BTreeMap::new(),
 			rejections: BTreeMap::new(),
 		};
 		mailbox.add_folder("INBOX");
@@ -243,6 +246,22 @@ impl Mailbox {
 			self.folders.get_mut(target).unwrap().append(message);
 		}
 		Ok(())
+	}
+
+	pub fn schedule_move_during_move(&mut self, id: String, folder: String) -> Result<(), String> {
+		if !self.folders.get(&folder).is_some_and(|folder| folder.selectable) {
+			return Err(format!("Unknown mailbox {folder}"));
+		}
+		self.move_during_move.insert(id, folder);
+		Ok(())
+	}
+
+	pub fn move_during_move(&mut self, message: &Message) -> bool {
+		let Some(id) = message.id.as_deref() else { return false };
+		let Some(folder) = self.move_during_move.remove(id) else {
+			return false;
+		};
+		self.move_message(id, &folder).is_ok()
 	}
 
 	pub fn remove(&mut self, id: &str) -> Result<(), String> {
