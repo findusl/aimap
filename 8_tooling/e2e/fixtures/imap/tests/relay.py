@@ -1,7 +1,7 @@
 """IMAP_COMMAND_RELAY, specified in ../spec.md."""
 
-import select
 import re
+import select
 import socket
 import socketserver
 import threading
@@ -18,7 +18,10 @@ class RelayHandler(socketserver.BaseRequestHandler):
             while True:
                 ready, _, _ = select.select([client, peer], [], [])
                 for source in ready:
-                    data = source.recv(8192)
+                    try:
+                        data = source.recv(8192)
+                    except ConnectionResetError:
+                        return
                     if not data:
                         return
                     if source is peer:
@@ -35,6 +38,10 @@ class RelayHandler(socketserver.BaseRequestHandler):
         if relay.drop_headers and b'BODY.PEEK[HEADER.FIELDS' in line and not relay.dropped_fetch.is_set():
             relay.dropped_fetch.set()
             return False
+        selecting_archive = line.endswith(b' SELECT Archive\r')
+        if relay.drop_archive_select.is_set() and selecting_archive:
+            relay.archive_select_dropped.set()
+            return False
 
         peer.sendall(line + b'\n')
         if line.endswith(b' IDLE\r'):
@@ -49,6 +56,10 @@ class RelayHandler(socketserver.BaseRequestHandler):
             relay.hold_flags.clear()
             relay.flags_held.set()
             return self.wait_for_release(relay.release_flags)
+        if relay.hold_archive_select.is_set() and selecting_archive:
+            relay.hold_archive_select.clear()
+            relay.archive_select_held.set()
+            return self.wait_for_release(relay.release_archive_select)
         return True
 
     def wait_for_release(self, release):
@@ -67,6 +78,11 @@ class ImapRelay(socketserver.ThreadingTCPServer):
         self.target = ('127.0.0.1', port)
         self.drop_headers = drop_headers
         self.dropped_fetch = threading.Event()
+        self.drop_archive_select = threading.Event()
+        self.archive_select_dropped = threading.Event()
+        self.hold_archive_select = threading.Event()
+        self.archive_select_held = threading.Event()
+        self.release_archive_select = threading.Event()
         self.refuse_connections = threading.Event()
         self.refused_connection = threading.Event()
         self.hold_read = threading.Event()
@@ -92,6 +108,7 @@ class ImapRelay(socketserver.ThreadingTCPServer):
     def close(self):
         self.release_read.set()
         self.release_flags.set()
+        self.release_archive_select.set()
         self.shutdown()
         self.server_close()
         self.thread.join()
