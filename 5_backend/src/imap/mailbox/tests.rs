@@ -126,9 +126,24 @@ async fn serve_full_fetch(listener: TcpListener, response: String) {
 
 // BT 049 — 2_backend-tests/bt-049-move-confirmation-fetch-section.md
 #[tokio::test]
-async fn an_unsolicited_full_message_cannot_confirm_the_move_destination() {
+async fn unsolicited_fetch_sections_cannot_confirm_the_move_destination() {
+	for (section, data) in [
+		(
+			"",
+			"Message-ID: <sought@example.test>\r\n\r\nBody of a different message.\r\n",
+		),
+		(
+			"HEADER.FIELDS (MESSAGE-ID SUBJECT)",
+			"Message-ID: <sought@example.test>\r\nSubject: Another invoice\r\n\r\n",
+		),
+	] {
+		verify_destination_fetch_ignores_extra_section(section, data).await;
+	}
+}
+
+async fn verify_destination_fetch_ignores_extra_section(section: &'static str, data: &'static str) {
 	let (listener, settings) = listen_loopback(None).await;
-	let peer = tokio::spawn(serve_destination_fetch(listener));
+	let peer = tokio::spawn(serve_destination_fetch(listener, section, data));
 	let mut mailbox = Mailbox::connect(&settings).await.unwrap();
 	let found = timeout(
 		PEER_TIMEOUT,
@@ -138,12 +153,11 @@ async fn an_unsolicited_full_message_cannot_confirm_the_move_destination() {
 	.unwrap();
 	drop(mailbox);
 	timeout(PEER_TIMEOUT, peer).await.unwrap().unwrap();
-	assert_eq!(found, Ok(false));
+	assert_eq!(found, Ok(false), "extra BODY[{section}]");
 }
 
-async fn serve_destination_fetch(listener: TcpListener) {
+async fn serve_destination_fetch(listener: TcpListener, section: &str, data: &str) {
 	const REQUESTED_HEADERS: &str = "Message-ID: <other@example.test>\r\n\r\n";
-	const UNSOLICITED_BODY: &str = "Message-ID: <sought@example.test>\r\n\r\nBody of a different message.\r\n";
 	let mut stream = preauthenticated_peer(listener, BASIC_CAPABILITIES).await;
 	reply_to(
 		&mut stream,
@@ -152,9 +166,9 @@ async fn serve_destination_fetch(listener: TcpListener) {
 	)
 	.await;
 	let response = format!(
-		"* 1 FETCH (UID 9 BODY[HEADER.FIELDS (MESSAGE-ID)] {{{}}}\r\n{REQUESTED_HEADERS} BODY[] {{{}}}\r\n{UNSOLICITED_BODY})\r\n",
+		"* 1 FETCH (UID 9 BODY[HEADER.FIELDS (MESSAGE-ID)] {{{}}}\r\n{REQUESTED_HEADERS} BODY[{section}] {{{}}}\r\n{data})\r\n",
 		REQUESTED_HEADERS.len(),
-		UNSOLICITED_BODY.len()
+		data.len()
 	);
 	reply_to(
 		&mut stream,
