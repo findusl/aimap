@@ -1,11 +1,17 @@
 //! Verifies BT 033 and BT 035 in 2_backend-tests/.
 
-use std::path::Path;
+use std::{path::Path, sync::atomic::Ordering, time::Duration};
 
-use tokio::sync::watch;
+use tokio::{
+	io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+	net::TcpListener,
+	sync::watch,
+	time::timeout,
+};
 
 use crate::{
-	imap::{InboxSnapshot, Security},
+	action_history::{Action, ActionOutcome},
+	imap::{InboxSnapshot, Mailbox, Security, Settings},
 	model::{ConnectionSettings, MailboxSettings, State},
 	rules::{ReplayCapture, RuleSave},
 	store::{ConnectionStore, SubmittedRuleSave},
@@ -14,6 +20,7 @@ use crate::{
 use super::{Halt, Watcher, oneshot};
 
 const ACCOUNT: &str = "replay-account";
+const PEER_TIMEOUT: Duration = Duration::from_secs(5);
 
 fn settings(port: u16) -> ConnectionSettings {
 	ConnectionSettings {
@@ -121,6 +128,105 @@ async fn replay_claim_respects_pending_stop_or_a_closed_channel() {
 		Ok(true)
 	));
 	assert!(watcher.store.next_rule_replay(&watcher.id).await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn a_replay_claim_blocked_by_stop_records_the_collected_action() {
+	let (watcher, settled) = replay_with_a_recorded_stop("Invoice for replay").await;
+	assert!(watcher.store.next_rule_replay(ACCOUNT).await.unwrap().is_some());
+	let entries = watcher.store.action_history(ACCOUNT.to_owned()).await.unwrap().unwrap();
+	let [entry] = entries.as_slice() else {
+		panic!("expected one collected action in history, found {}", entries.len());
+	};
+	assert!(matches!(entry.action, Action::MarkAsRead));
+	assert!(matches!(entry.outcome, ActionOutcome::Skipped));
+	assert!(
+		entry
+			.reason
+			.as_deref()
+			.is_some_and(|reason| reason.contains("Sorting stopped"))
+	);
+	assert!(matches!(settled, Err(Halt::Cancelled)));
+}
+
+#[tokio::test]
+async fn a_finished_replay_without_actions_retires_during_stop() {
+	let (watcher, settled) = replay_with_a_recorded_stop("Unrelated message").await;
+	assert!(
+		watcher.store.next_rule_replay(ACCOUNT).await.unwrap().is_none(),
+		"the finished replay should not be evaluated again"
+	);
+	let entries = watcher.store.action_history(ACCOUNT.to_owned()).await.unwrap().unwrap();
+	assert!(entries.is_empty());
+	assert!(settled.is_ok());
+}
+
+#[expect(
+	clippy::too_many_lines,
+	reason = "Let a replay evaluate while the Stop flag is set and cancellation remains pending"
+)]
+async fn replay_with_a_recorded_stop(subject: &'static str) -> (Watcher, Result<(), Halt>) {
+	let watcher = replay_watcher().await;
+	let replay = watcher.store.next_rule_replay(ACCOUNT).await.unwrap().unwrap();
+	let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+	let settings = Settings {
+		host: "127.0.0.1",
+		port: listener.local_addr().unwrap().port(),
+		security: Security::Unencrypted,
+		credentials: None,
+	};
+	let peer = tokio::spawn(serve_replay_headers(listener, subject));
+	let mut mailbox = Mailbox::connect(&settings).await.unwrap();
+	let (_stop, mut stopped) = oneshot::channel();
+	watcher.stop_requested.store(true, Ordering::Release);
+	let settled = timeout(
+		PEER_TIMEOUT,
+		watcher.process_replay(&mut mailbox, &replay, &mut stopped),
+	)
+	.await
+	.unwrap();
+	drop(mailbox);
+	timeout(PEER_TIMEOUT, peer).await.unwrap().unwrap();
+	(watcher, settled)
+}
+
+#[expect(
+	clippy::too_many_lines,
+	reason = "Script a header-only evaluation before the claim fence"
+)]
+async fn serve_replay_headers(listener: TcpListener, subject: &str) {
+	let (stream, _) = listener.accept().await.unwrap();
+	let mut stream = BufReader::new(stream);
+	stream.write_all(b"* PREAUTH Test peer ready\r\n").await.unwrap();
+	let headers = format!("Subject: {subject}\r\n\r\n");
+	let fetched = format!(
+		"* 1 FETCH (UID 9 FLAGS () BODY[HEADER.FIELDS (From Subject Message-ID)] {{{}}}\r\n{headers})\r\n",
+		headers.len()
+	);
+	let commands = [
+		("CAPABILITY", "* CAPABILITY IMAP4rev1 IDLE MOVE\r\n"),
+		("SELECT INBOX", "* 1 EXISTS\r\n* OK [UIDVALIDITY 83] UIDs valid\r\n"),
+		(
+			"UID FETCH 9 (UID FLAGS BODY.PEEK[HEADER.FIELDS (From Subject Message-ID)])",
+			fetched.as_str(),
+		),
+	];
+	let mut line = String::new();
+	for (command, data) in commands {
+		stream.read_line(&mut line).await.unwrap();
+		let (tag, actual) = line.trim_end().split_once(' ').unwrap();
+		assert_eq!(actual, command);
+		stream
+			.write_all(format!("{data}{tag} OK Complete\r\n").as_bytes())
+			.await
+			.unwrap();
+		line.clear();
+	}
+	assert_eq!(
+		stream.read_line(&mut line).await.unwrap(),
+		0,
+		"Unexpected mailbox write {line:?}"
+	);
 }
 
 #[tokio::test]
