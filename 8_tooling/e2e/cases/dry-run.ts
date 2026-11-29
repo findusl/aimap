@@ -175,6 +175,49 @@ chainCase('023-09', '023', {}, async ({ chain, scenario, ai, step }) => {
   await expectSortingState(account, [fileReceipts, readApproved]);
 });
 
+chainCase('023-10', '023', {}, async ({ chain, scenario, ai, step }) => {
+  const account = chain.first;
+  const { mailbox, name } = account;
+  const move = { action: moveTo(receipts), rule: fileReceipts.title };
+  const proposed = { ...move, ...preview };
+  const outside = 'Personal/Keep';
+  const invoice = freshMail(mailbox, 'invoice moved by another client during reprocessing');
+  const later = freshMail(mailbox, 'invoice arriving after the reprocessing pass');
+
+  step(1);
+  await setMode(scenario, name, true);
+  await ai.answer(invoice.id, approvalQuestion, false);
+  await mailbox.deliver(invoice);
+  await expectEntries(await openActionHistory(scenario, name), invoice.subject, [proposed]);
+  await expectMessage(mailbox, invoice.id, 'INBOX', false);
+
+  step(2);
+  const held = await ai.hold(invoice.id, approvalQuestion);
+  await reprocess(scenario, name);
+  await expect.poll(() => held.pending()).toBe(true);
+  await mailbox.move(invoice.id, outside);
+  await held.release(false);
+  const firstHistory = [proposed, { ...move, outcome: 'Skipped' as const, dryRun: true, reason: /inbox/i }];
+  await expectEntries(await openActionHistory(scenario, name), invoice.subject, firstHistory);
+  await expectMessage(mailbox, invoice.id, outside, false);
+
+  step(3);
+  await scenario.overview();
+  await expectMode(scenario, name, true);
+  await ai.answer(later.id, approvalQuestion, false);
+  await mailbox.deliver(later);
+  await expectDecisionStatus(ai, later.id, approvalQuestion, 200);
+  await expectEntries(await openActionHistory(scenario, name), later.subject, [proposed]);
+  await expectMessage(mailbox, later.id, 'INBOX', false);
+
+  step(4);
+  await setMode(scenario, name, false);
+  await expectMessage(mailbox, later.id, receipts, false);
+  await expectMessage(mailbox, invoice.id, outside, false);
+  await expectEntries(await openActionHistory(scenario, name), invoice.subject, firstHistory);
+  await expectSortingState(account, [fileReceipts, readApproved]);
+});
+
 chainCase('035-04', '035', {}, async ({ chain, scenario, step }) => {
   const first = chain.first;
   const second = chain.second;
