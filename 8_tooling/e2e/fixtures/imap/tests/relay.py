@@ -42,6 +42,11 @@ class RelayHandler(socketserver.BaseRequestHandler):
         if relay.drop_archive_select.is_set() and selecting_archive:
             relay.archive_select_dropped.set()
             return False
+        if relay.refuse_archive_select.is_set() and selecting_archive:
+            tag = line.split(b' ', 1)[0]
+            self.request.sendall(tag + b' NO [CANNOT] Archive selection refused\r\n')
+            relay.archive_select_refused.set()
+            return True
 
         peer.sendall(line + b'\n')
         if line.endswith(b' IDLE\r'):
@@ -80,6 +85,8 @@ class ImapRelay(socketserver.ThreadingTCPServer):
         self.dropped_fetch = threading.Event()
         self.drop_archive_select = threading.Event()
         self.archive_select_dropped = threading.Event()
+        self.refuse_archive_select = threading.Event()
+        self.archive_select_refused = threading.Event()
         self.hold_archive_select = threading.Event()
         self.archive_select_held = threading.Event()
         self.release_archive_select = threading.Event()

@@ -84,4 +84,4 @@ For one mark-as-read command, the relay can forward the request to the mailbox a
 
 The relay can likewise hold the reply to the next single-message UID FETCH that requests flags without requesting headers or the message body. Inbox scans remain available.
 
-The relay can disconnect a command session when it attempts to select Archive, and report that it dropped the command. The notification connection stays open. It can instead hold the reply and report that the selection is pending.
+The relay can detect a command session's attempt to select Archive. It can disconnect that session, hold the reply, or send a tagged refusal. The notification connection stays open.

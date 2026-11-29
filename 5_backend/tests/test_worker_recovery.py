@@ -397,9 +397,14 @@ class WorkerRecoveryTest(unittest.TestCase):
         self.assertNotIn('Could not sort IMAP message', diagnostics.read_text())
 
     def test_reconnects_when_move_confirmation_loses_the_command_session(self):
+        for refuse in (False, True):
+            with self.subTest(refuse=refuse):
+                self.verify_submitted_move_interruption(refuse)
+
+    def verify_submitted_move_interruption(self, refuse):
         mailbox = self.mailbox()
         relay = self.relay(mailbox)
-        _, address, _ = start_backend(self, self.scratch())
+        _, address, diagnostics = start_backend(self, self.scratch())
         connection = self.connect(address, relay, 'Move confirmation contact loss')
         route = f'/api/connections/{connection["id"]}'
         save_rule(address, connection['id'], rule_draft('File invoices', actions={'moveToFolder': 'Archive'}))
@@ -408,36 +413,46 @@ class WorkerRecoveryTest(unittest.TestCase):
         self.assertEqual(locations(mailbox, first), [('Archive', False)])
 
         message_id = 'move-confirmation-contact-loss@example.test'
+        subject = 'invoice with unconfirmed move'
         mailbox.request('moveDuringMove', message=message_id, folder='Archive')
-        relay.refuse_connections.set()
-        relay.drop_archive_select.set()
+        if refuse:
+            relay.refuse_archive_select.set()
+        else:
+            relay.refuse_connections.set()
+            relay.drop_archive_select.set()
         try:
-            mailbox.request('deliver', messages=[dict(id=message_id, subject='invoice with unconfirmed move')])
-            self.assertTrue(relay.archive_select_dropped.wait(timeout=5))
+            mailbox.request('deliver', messages=[dict(id=message_id, subject=subject)])
+            archive_select = relay.archive_select_refused if refuse else relay.archive_select_dropped
+            self.assertTrue(archive_select.wait(timeout=5))
             self.assertEqual(locations(mailbox, message_id), [('Archive', False)])
-            wait_for('reconnecting after the lookup disconnects', lambda: (
-                get_json(f'{address}/api/connections')[0]['status'] == 'reconnecting'
-            ))
-            action = get_json(f'{address}{route}/action-history')[0]
-            self.assertEqual((action['subject'], action['outcome']), ('invoice with unconfirmed move', 'failed'))
+            if not refuse:
+                wait_for('reconnecting after the lookup disconnects', lambda: (
+                    get_json(f'{address}/api/connections')[0]['status'] == 'reconnecting'
+                ))
+            action = self.wait_for_record(address, route, subject)
+            self.assertEqual(action['outcome'], 'failed')
             self.assertIn('confirm', action['reason'])
+            if refuse:
+                self.assertEqual(get_json(f'{address}/api/connections')[0]['status'], 'connected')
+                self.assertIn('Could not confirm the move', diagnostics.read_text())
         finally:
             relay.refuse_connections.clear()
             relay.drop_archive_select.clear()
+            relay.refuse_archive_select.clear()
         later = deliver(mailbox, 'move-after-confirmation-drop')
         wait_for('the later invoice to be filed', lambda: locations(mailbox, later) == [('Archive', False)])
 
     def test_reconnects_when_verifying_a_move_that_was_never_attempted(self):
-        for drop_lookup in (True, False):
-            with self.subTest(drop_lookup=drop_lookup):
-                self.verify_unattempted_move_interruption(drop_lookup)
+        for failure in ('drop', 'hold', 'refuse'):
+            with self.subTest(failure=failure):
+                self.verify_unattempted_move_interruption(failure)
 
-    def verify_unattempted_move_interruption(self, drop_lookup):
+    def verify_unattempted_move_interruption(self, failure):
         mailbox = self.mailbox()
         relay = self.relay(mailbox)
         decider = DeciderFixture()
         self.addCleanup(decider.close)
-        _, address, _ = start_backend(self, self.scratch(), AIMAP_DECIDER_URL=decider.url)
+        _, address, diagnostics = start_backend(self, self.scratch(), AIMAP_DECIDER_URL=decider.url)
         connection = self.connect(address, relay, 'Skipped move confirmation contact loss')
         route = f'/api/connections/{connection["id"]}'
         rule = rule_draft('File invoices', actions={'moveToFolder': 'Archive'})
@@ -456,36 +471,46 @@ class WorkerRecoveryTest(unittest.TestCase):
         mailbox.request('deliver', messages=[dict(id=message_id, subject=subject, body=marker)])
         wait_for('the pending later rule', lambda: decider.request('pending', hold=pending))
         mailbox.request('move', message=message_id, folder='Archive')
-        relay.refuse_connections.set()
-        if drop_lookup:
+        if failure != 'refuse':
+            relay.refuse_connections.set()
+        if failure == 'drop':
             relay.drop_archive_select.set()
-        else:
+        elif failure == 'hold':
             relay.hold_archive_select.set()
+        else:
+            relay.refuse_archive_select.set()
         try:
             decider.request('release', hold=pending, decision=False)
-            if drop_lookup:
+            if failure == 'drop':
                 self.assertTrue(relay.archive_select_dropped.wait(timeout=5))
-            else:
+            elif failure == 'hold':
                 self.assertTrue(relay.archive_select_held.wait(timeout=5))
                 relay.close_watcher()
+            else:
+                self.assertTrue(relay.archive_select_refused.wait(timeout=5))
             self.assertEqual(locations(mailbox, message_id), [('Archive', False)])
-            wait_for('reconnecting after the lookup disconnects', lambda: (
-                get_json(f'{address}/api/connections')[0]['status'] == 'reconnecting'
-            ))
+            if failure != 'refuse':
+                wait_for('reconnecting after the lookup disconnects', lambda: (
+                    get_json(f'{address}/api/connections')[0]['status'] == 'reconnecting'
+                ))
             relay.release_archive_select.set()
-
-            def outcome_for_invoice():
-                return next((item for item in get_json(f'{address}{route}/action-history')
-                             if item['subject'] == subject and item['ruleTitle'] == 'File invoices'), None)
-
-            action = wait_for('the recorded interrupted move', outcome_for_invoice)
+            action = self.wait_for_record(address, route, subject)
             self.assertEqual((action['action'], action['outcome']), ('move', 'skipped'))
-            self.assertIn('inbox' if drop_lookup else 'interrupted', action['reason'])
+            self.assertIn('interrupted' if failure == 'hold' else 'inbox', action['reason'])
+            if failure == 'refuse':
+                self.assertEqual(get_json(f'{address}/api/connections')[0]['status'], 'connected')
+                self.assertNotIn('Could not sort IMAP message', diagnostics.read_text())
         finally:
             relay.refuse_connections.clear()
             relay.drop_archive_select.clear()
+            relay.refuse_archive_select.clear()
             relay.release_archive_select.set()
         later = 'move-after-skipped-confirmation-drop'
         decider.request('answer', marker=later, question=question, decision=False)
         later_id = deliver(mailbox, later)
         wait_for('the later invoice to be filed', lambda: locations(mailbox, later_id) == [('Archive', False)])
+
+    def wait_for_record(self, address, route, subject):
+        return wait_for('the recorded move', lambda: next((
+            item for item in get_json(f'{address}{route}/action-history') if item['subject'] == subject
+        ), None))
