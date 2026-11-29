@@ -11,6 +11,8 @@ Consult the [backend test specifications](../../../2_backend-tests/AGENTS.md) wh
 
 ## Define the starting state
 
+Does an existing state already guarantee what the opening steps would establish? Start there when those steps only set up the behavior under test.
+
 Use one Markdown file per starting state. State only the configuration, observable status, fixture facts, and verified history needed to distinguish the starting point. A status can be a precondition. Behavior promised by the use case belongs in the expected result of the case that exercises it. If AIMAP showed this status but failed to perform the behavior, could the test still start and expose the failure? If so, omit that behavior from the starting state.
 
 Choose the [folder](../../../2_end-to-end-tests/AGENTS.md) from the starting connection configuration. A transition may link to a state in another folder. Number states globally starting at `001` and keep their IDs when moving between folders. Use `state-SSS-<description>.md`, with the same three-digit ID as the heading. For example, `# State 006 — Active connection to IMAP_PUSH (offline), no rules` belongs in `reconnecting/state-006-active-connection-to-imap-push-offline-no-rules.md`. Name connection states with the connection status first, then the fixture ID, its availability, and any rule or mailbox facts that distinguish the state.
