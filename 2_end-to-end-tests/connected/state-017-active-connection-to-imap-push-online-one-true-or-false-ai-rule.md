@@ -86,7 +86,7 @@ The connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 
 **Use case** — [UC 170](../../1_features/uc-170-preview-connection-sorting.md) · [UC 160](../../1_features/uc-160-view-connection-action-history.md).
 
-1. Verify **Dry run** is off and **Reprocess** is unavailable on the connection. Turn on **Dry run** and reload the overview. Verify the switch is still on, **Reprocess** is available, and the connection remains **Connected**.
+1. Verify **Dry run** is off and **Reprocess** is unavailable on the connection. Turn on **Dry run** and reload the overview. Verify the switch is still on, **Reprocess** is available, and the connection shows **Connected** without another Start.
 2. Deliver two identified unread messages with fresh, distinct subjects in order. Arrange no for the first message's AI answer and yes for the second. Verify the provider answers once for each.
 3. Open **Action history**. Verify there are no entries for the first message and that the second has exactly two entries for **File AI receipts**, one for **Move to Work/Receipts** and one for **Mark as read**. Both show **Dry run** and **Would perform**. Verify each message still has one unread copy in the inbox and none in Work/Receipts. The destination is [State 044](state-044-active-connection-to-imap-push-online-with-one-ai-rule-and-dry-run-previews.md).
 

@@ -100,3 +100,14 @@ The connection and its **Read invoices** rule meet [State 014 — Active connect
 4. Verify each invoice gains exactly one **Would perform** entry for **Move to Work/Receipts** under the edited rule title. Both invoices stay in the inbox and keep their respective read flags.
 5. Turn off **Dry run**. Verify each invoice is now in Work/Receipts with its original read flag. In the history, each gains exactly one entry for the move performed by AIMAP under the edited rule title, and its earlier entries keep their original details.
 6. Restore the starting rule settings, including the starting title, and save with the option to apply it to existing mail unchecked. Reopen the rule and verify the restored settings. Deliver a fresh unread invoice and verify it becomes read in the inbox. Use this invoice for [State 037](state-037-active-connection-to-imap-push-online-invoice-marked-read-by-rule.md).
+
+## TC 037-12 — Enforce the complete rule order while an opted-in rule preview is pending
+
+**Use case** — [UC 170 — Turning off dry run while a saved rule preview is pending](../../1_features/uc-170-preview-connection-sorting.md#turning-off-dry-run-while-a-saved-rule-preview-is-pending).
+
+**Fixture** — [AI_DECIDER](../../8_tooling/e2e/fixtures/ai/spec.md#ai_decider).
+
+1. Enable **Dry run** and deliver two identified unread invoices with distinct fresh subjects. Verify each is previewed by the existing rule and stays unread in the inbox.
+2. Add **File approved invoices** after the existing stop-after-match rule. Give it a true-or-false approval question with an 80% minimum confidence and a move to Work/Receipts. Opt in to running it on existing inbox mail when saving. Hold the first invoice's approval reply and arrange yes for the second. Verify the first reply is pending and the second question has yet to arrive.
+3. Turn off **Dry run** with the reply held. Verify both invoices become read in the inbox. Each history contains its original read preview and a read performed by AIMAP.
+4. Edit **File approved invoices** to ask a different question and apply the edit to existing inbox mail, answering no for both invoices. Once the provider answers the new question for the second invoice, verify it received only that question for the second invoice and both invoices are still read in the inbox. Delete the added rule, deliver a fresh unread invoice, and verify it becomes read under the original rule in [State 037](state-037-active-connection-to-imap-push-online-invoice-marked-read-by-rule.md).
