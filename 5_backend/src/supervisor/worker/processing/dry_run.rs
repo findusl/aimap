@@ -5,10 +5,10 @@ use tokio::sync::oneshot;
 use crate::{
 	imap::{InboxSnapshot, Mailbox, Session},
 	sorting::{ActionBlock, SortingProgress, sort_message_with_moves},
-	store::{RuleReplay, SortingOutcome},
+	store::{Reprocessing, RuleReplay, SortingOutcome},
 };
 
-use super::{Halt, SortedMessage, Watcher, evaluation_interrupted, retry_outcome_write};
+use super::{Halt, SortedMessage, Watcher, evaluation_interrupted};
 use crate::supervisor::reconnect::Interruption;
 
 impl Watcher {
@@ -37,7 +37,7 @@ impl Watcher {
 				}
 			};
 			if sorted.interruption.is_none() || sorted.outcome.outcome.is_some() {
-				sorted.outcome.reprocessed_pass = Some(candidate.pass);
+				sorted.outcome.reprocessing = Some(Reprocessing::Pass(candidate.pass));
 			}
 			self.persist_sorting(sorted, stopped).await?;
 		}
@@ -48,6 +48,7 @@ impl Watcher {
 		&self,
 		mailbox: &mut Mailbox,
 		replay: &RuleReplay,
+		revision: i64,
 		stopped: &mut oneshot::Receiver<()>,
 	) -> Result<(), Halt> {
 		Halt::storage(self.store.begin_rule_preview(&self.id, replay).await)?;
@@ -61,45 +62,34 @@ impl Watcher {
 			|| {},
 			|| self.interruption_block(),
 		);
-		let result = match self.await_sorting(operation, || false, pending(), stopped).await {
-			Ok((Err(error), _)) if evaluation_interrupted(&error) => Err(Halt::interrupted(Interruption::ContactLost)),
-			Ok((result, _)) => Ok(result),
-			Err(halt) => Err(halt),
-		};
-		let result = match result {
-			Ok(result) => result,
-			Err(halt) => {
-				let block = self.interruption_block().unwrap_or(ActionBlock::ContactLost);
-				progress.skip_blocked(block);
-				let sorted = SortedMessage {
-					outcome: SortingOutcome {
-						message: replay.location.clone(),
-						aliases: Vec::new(),
-						outcome: None,
-						actions: progress.recorded,
-						dry_run: true,
-						reprocessed_pass: None,
-					},
-					interruption: Some(halt),
-				};
-				return self.persist_sorting(sorted, stopped).await;
-			}
-		};
-		let (outcome, interruption) = if matches!(result, Ok(false)) {
-			(None, None)
-		} else {
-			let (outcome, interruption) = self.sorting_outcome(&replay.location, result.map(drop), None);
-			(Some(outcome), interruption)
-		};
-		retry_outcome_write(
-			|| {
-				self.store
-					.finish_rule_preview(&self.id, replay, outcome, &progress.recorded)
+		let retired = Some(Reprocessing::SavedRule(replay.sequence));
+		let (outcome, interruption, reprocessing) =
+			match self.await_sorting(operation, || false, pending(), stopped).await {
+				Ok((Ok(false), _)) => (None, None, retired),
+				Ok((Err(error), _)) if evaluation_interrupted(&error) => {
+					(None, Some(Halt::interrupted(Interruption::ContactLost)), None)
+				}
+				Ok((result, _)) => {
+					let (outcome, interruption) = self.sorting_outcome(&replay.location, result.map(drop), None);
+					(Some(outcome), interruption, retired)
+				}
+				Err(halt) => {
+					let block = self.interruption_block().unwrap_or(ActionBlock::ContactLost);
+					progress.skip_blocked(block);
+					(None, Some(halt), None)
+				}
+			};
+		let sorted = SortedMessage {
+			outcome: SortingOutcome {
+				message: replay.location.clone(),
+				aliases: Vec::new(),
+				outcome,
+				actions: progress.recorded,
+				preview_revision: Some(revision),
+				reprocessing,
 			},
-			stopped,
-			false,
-		)
-		.await?;
-		interruption.map_or(Ok(()), Err)
+			interruption,
+		};
+		self.persist_sorting(sorted, stopped).await
 	}
 }

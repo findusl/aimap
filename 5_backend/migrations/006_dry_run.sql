@@ -1,4 +1,5 @@
 ALTER TABLE connections ADD COLUMN dry_run INTEGER NOT NULL DEFAULT 0 CHECK (dry_run IN (0, 1));
+ALTER TABLE rule_replays ADD COLUMN dry_run INTEGER NOT NULL DEFAULT 0 CHECK (dry_run IN (0, 1));
 ALTER TABLE rule_replay_messages ADD COLUMN preview_started INTEGER NOT NULL DEFAULT 0 CHECK (preview_started IN (0, 1));
 
 CREATE TABLE dry_run_messages (
@@ -10,7 +11,7 @@ CREATE TABLE dry_run_messages (
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE dry_run_passes (
-    sequence INTEGER PRIMARY KEY,
+    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
     connection_id TEXT NOT NULL REFERENCES connections(id) ON DELETE CASCADE
 ) STRICT;
 

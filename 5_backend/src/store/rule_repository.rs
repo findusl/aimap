@@ -12,6 +12,7 @@ use crate::{
 
 use super::ConnectionStore;
 
+pub(super) use self::replays::{current_revision, delete_candidate as retire_saved_rule_preview};
 pub(super) use self::saves::reset_rule_save_barrier;
 pub(crate) use self::{replays::RuleReplay, saves::SubmittedRuleSave};
 

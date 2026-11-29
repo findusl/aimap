@@ -4,6 +4,11 @@ use crate::{Error, imap::MessageLocation, model::SavedConnection};
 
 use super::{ConnectionStore, Outcome, SUMMARY_FIELDS, read_summary};
 
+const SAVED_RULE_PREVIEWS: &str = "
+	SELECT r.sequence, r.uid_validity, m.uid FROM rule_replays r
+	JOIN rule_replay_messages m ON m.replay_sequence = r.sequence
+	WHERE r.connection_id = ?1 AND (r.dry_run = 1 OR m.preview_started = 1)";
+
 pub(crate) struct DryRunCandidate {
 	pub(crate) pass: i64,
 	pub(crate) location: MessageLocation,
@@ -26,17 +31,8 @@ impl ConnectionStore {
 			}
 			transaction.execute("DELETE FROM dry_run_passes WHERE connection_id = ?1", [&id])?;
 			if !enabled {
+				transfer_saved_rule_previews(&transaction, &id)?;
 				schedule_pass(&transaction, &id)?;
-				transaction.execute(
-					"DELETE FROM rule_replay_messages WHERE preview_started = 1 AND replay_sequence IN
-					 (SELECT sequence FROM rule_replays WHERE connection_id = ?1)",
-					[&id],
-				)?;
-				transaction.execute(
-					"DELETE FROM rule_replays WHERE connection_id = ?1 AND NOT EXISTS
-					 (SELECT 1 FROM rule_replay_messages WHERE replay_sequence = rule_replays.sequence)",
-					[&id],
-				)?;
 				transaction.execute("DELETE FROM dry_run_messages WHERE connection_id = ?1", [&id])?;
 			}
 			let sql = format!(
@@ -90,6 +86,25 @@ impl ConnectionStore {
 		})
 		.await
 	}
+}
+
+fn transfer_saved_rule_previews(database: &Connection, id: &str) -> rusqlite::Result<()> {
+	let collect = format!(
+		"INSERT INTO dry_run_messages (connection_id, uid_validity, uid)
+		 SELECT ?1, uid_validity, uid FROM ({SAVED_RULE_PREVIEWS}) WHERE true ON CONFLICT DO NOTHING"
+	);
+	database.execute(&collect, [id])?;
+	let remove = format!(
+		"DELETE FROM rule_replay_messages WHERE (replay_sequence, uid) IN
+		 (SELECT sequence, uid FROM ({SAVED_RULE_PREVIEWS}))"
+	);
+	database.execute(&remove, [id])?;
+	database.execute(
+		"DELETE FROM rule_replays WHERE connection_id = ?1 AND NOT EXISTS
+		 (SELECT 1 FROM rule_replay_messages WHERE replay_sequence = rule_replays.sequence)",
+		[id],
+	)?;
+	Ok(())
 }
 
 fn schedule_pass(database: &Connection, id: &str) -> rusqlite::Result<()> {

@@ -186,7 +186,7 @@ impl From<SavedConnection> for ConnectionResponse {
 			username: connection.username,
 			has_stored_password: use_login,
 			status: connection.state.status(),
-			dry_run: connection.dry_run,
+			dry_run: connection.preview_revision.is_some(),
 			start_failure: connection.start_failure.map(FailureResponse::from),
 		}
 	}

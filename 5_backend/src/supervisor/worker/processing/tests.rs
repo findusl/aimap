@@ -25,7 +25,7 @@ const PEER_TIMEOUT: Duration = Duration::from_secs(5);
 fn settings(port: u16) -> ConnectionSettings {
 	ConnectionSettings {
 		display_name: "Invoices".to_owned(),
-		dry_run: false,
+		preview_revision: None,
 		mailbox: MailboxSettings {
 			server_address: "localhost".to_owned(),
 			port,
@@ -89,7 +89,7 @@ async fn replay_watcher() -> Watcher {
 		id,
 		ready,
 		mailbox,
-		dry_run: false,
+		preview_revision: None,
 		reprocess: std::sync::Arc::new(tokio::sync::Notify::new()),
 	}
 }

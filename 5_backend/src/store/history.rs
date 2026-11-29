@@ -13,7 +13,7 @@ use super::{
 	ConnectionStore,
 	action_history::write_actions,
 	dry_run,
-	rule_repository::{decode, encode},
+	rule_repository::{current_revision, decode, encode, retire_saved_rule_preview},
 };
 
 #[derive(Clone, Copy, Deserialize, PartialEq, Eq, Serialize)]
@@ -29,9 +29,15 @@ pub(crate) struct SortingOutcome {
 	pub(crate) outcome: Option<Outcome>,
 	pub(crate) actions: Vec<RecordedAction>,
 	#[serde(default)]
-	pub(crate) dry_run: bool,
+	pub(crate) preview_revision: Option<i64>,
 	#[serde(default)]
-	pub(crate) reprocessed_pass: Option<i64>,
+	pub(crate) reprocessing: Option<Reprocessing>,
+}
+
+#[derive(Deserialize, Serialize)]
+pub(crate) enum Reprocessing {
+	Pass(i64),
+	SavedRule(i64),
 }
 
 impl Outcome {
@@ -126,20 +132,36 @@ fn settle_outcomes(
 ) -> rusqlite::Result<()> {
 	let transaction = database.transaction()?;
 	for sorted in durable.iter().chain(buffered) {
-		if sorted.dry_run {
-			dry_run::write_preview_outcome(&transaction, id, &sorted.message, sorted.outcome)?;
-		} else if let Some(outcome) = sorted.outcome {
-			write_sorting_outcome(&transaction, id, &sorted.message, &sorted.aliases, outcome)?;
+		let writes_to_current_target = if let Some(revision) = sorted.preview_revision {
+			current_revision(&transaction, id, revision)?
+		} else {
+			true
+		};
+		if writes_to_current_target {
+			write_processing_result(&transaction, id, sorted)?;
 		}
 		write_actions(&transaction, id, &sorted.actions)?;
-		if let Some(pass) = sorted.reprocessed_pass {
-			dry_run::retire_candidate(&transaction, pass, &sorted.message)?;
-		}
 	}
 	if !durable.is_empty() {
 		transaction.execute("DELETE FROM pending_sorting_outcomes WHERE connection_id = ?1", [id])?;
 	}
 	transaction.commit()
+}
+
+fn write_processing_result(database: &Connection, id: &str, sorted: &SortingOutcome) -> rusqlite::Result<()> {
+	if sorted.preview_revision.is_some() {
+		dry_run::write_preview_outcome(database, id, &sorted.message, sorted.outcome)?;
+	} else if let Some(outcome) = sorted.outcome {
+		write_sorting_outcome(database, id, &sorted.message, &sorted.aliases, outcome)?;
+	}
+	match sorted.reprocessing {
+		Some(Reprocessing::Pass(pass)) => dry_run::retire_candidate(database, pass, &sorted.message)?,
+		Some(Reprocessing::SavedRule(sequence)) => {
+			retire_saved_rule_preview(database, id, sequence, &sorted.message)?;
+		}
+		None => (),
+	}
+	Ok(())
 }
 
 fn stage_outcomes(database: &mut Connection, id: &str, buffered: &[SortingOutcome]) -> rusqlite::Result<()> {

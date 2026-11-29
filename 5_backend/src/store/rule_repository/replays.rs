@@ -10,11 +10,10 @@ use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
 
 use crate::{
 	Error,
-	action_history::RecordedAction,
 	imap::{INBOX, InboxSnapshot, MessageLocation},
 	model::MailboxSettings,
 	rules::{Filter, ReplayCapture},
-	store::{Outcome, action_history::write_actions, dry_run::write_preview_outcome, history::write_sorting_outcome},
+	store::{Outcome, dry_run::write_preview_outcome, history::write_sorting_outcome},
 };
 
 use super::{ConnectionStore, decode, encode};
@@ -31,7 +30,7 @@ const ELIGIBLE_INBOX: &str = "
 	SELECT uid_validity, uid FROM dry_run_messages WHERE connection_id = ?1 AND outcome = 'processed'";
 
 pub(crate) struct RuleReplay {
-	sequence: i64,
+	pub(crate) sequence: i64,
 	pub(crate) filter: Filter,
 	pub(crate) location: MessageLocation,
 }
@@ -89,33 +88,11 @@ impl ConnectionStore {
 		})
 		.await
 	}
-
-	pub(crate) async fn finish_rule_preview(
-		&self,
-		id: &str,
-		replay: &RuleReplay,
-		outcome: Option<Outcome>,
-		actions: &[RecordedAction],
-	) -> Result<(), Error> {
-		let id = id.to_owned();
-		let sequence = replay.sequence;
-		let location = replay.location.clone();
-		let actions = actions.to_vec();
-		self.run(move |database| {
-			let transaction = database.transaction()?;
-			if delete_candidate(&transaction, &id, sequence, &location)? {
-				write_preview_outcome(&transaction, &id, &location, outcome)?;
-				write_actions(&transaction, &id, &actions)?;
-			}
-			transaction.commit()
-		})
-		.await
-	}
 }
 
 fn replay_basis(database: &Connection, id: &str) -> rusqlite::Result<ReplayBasis> {
 	use crate::store::{SUMMARY_FIELDS, read_settings};
-	let sql = format!("SELECT {SUMMARY_FIELDS}, password, mailbox_revision FROM connections WHERE id = ?1");
+	let sql = format!("SELECT {SUMMARY_FIELDS}, password FROM connections WHERE id = ?1");
 	let (mailbox, mailbox_revision) = database.query_row(&sql, [id], |row| {
 		Ok((read_settings(row)?.0.mailbox, row.get("mailbox_revision")?))
 	})?;
@@ -143,13 +120,14 @@ pub(super) fn record_replay(
 		return Ok(());
 	}
 	database.execute(
-		"INSERT INTO rule_replays (connection_id, filter, uid_validity) VALUES (?1, ?2, ?3)",
+		"INSERT INTO rule_replays (connection_id, filter, uid_validity, dry_run)
+		 SELECT id, ?2, ?3, dry_run FROM connections WHERE id = ?1",
 		params![id, encode(filter)?, uid_validity],
 	)?;
 	write_candidates(database, id, database.last_insert_rowid(), uid_validity, &uids)
 }
 
-pub(super) fn current_revision(database: &Connection, id: &str, revision: i64) -> rusqlite::Result<bool> {
+pub(in crate::store) fn current_revision(database: &Connection, id: &str, revision: i64) -> rusqlite::Result<bool> {
 	database.query_row(
 		"SELECT mailbox_revision = ?2 FROM connections WHERE id = ?1",
 		params![id, revision],
@@ -196,7 +174,7 @@ fn retire_candidate(
 	Ok(retired)
 }
 
-fn delete_candidate(
+pub(in crate::store) fn delete_candidate(
 	database: &Connection,
 	id: &str,
 	sequence: i64,

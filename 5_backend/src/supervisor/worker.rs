@@ -1,11 +1,8 @@
 mod processing;
 
-use std::{
-	pin::pin,
-	sync::{
-		Arc,
-		atomic::{AtomicBool, Ordering},
-	},
+use std::sync::{
+	Arc,
+	atomic::{AtomicBool, Ordering},
 };
 
 use tokio::{
@@ -44,7 +41,7 @@ impl Worker {
 		store: ConnectionStore,
 		id: String,
 		mailbox: MailboxSettings,
-		dry_run: bool,
+		preview_revision: Option<i64>,
 		enabled: bool,
 		retries: Option<RetryClock>,
 	) -> Self {
@@ -57,7 +54,7 @@ impl Worker {
 			id,
 			ready,
 			mailbox,
-			dry_run,
+			preview_revision,
 			reprocess: Arc::clone(&reprocess),
 			stop_requested: Arc::clone(&stop_requested),
 			contact_lost: AtomicBool::new(false),
@@ -93,7 +90,7 @@ struct Watcher {
 	id: String,
 	ready: watch::Sender<Readiness>,
 	mailbox: MailboxSettings,
-	dry_run: bool,
+	preview_revision: Option<i64>,
 	reprocess: Arc<Notify>,
 	stop_requested: Arc<AtomicBool>,
 	contact_lost: AtomicBool,
@@ -179,7 +176,7 @@ impl Watcher {
 		let (cancel_replays, replay_stopped) = oneshot::channel();
 		let (reason, ()) = tokio::join!(
 			async {
-				let mut arrivals = pin!(self.watch_arrivals(session, snapshot, &mut arrival_stopped));
+				let mut arrivals = Box::pin(self.watch_arrivals(session, snapshot, &mut arrival_stopped));
 				let reason = tokio::select! {
 					biased;
 					_ = &mut *stopped => {
@@ -199,7 +196,7 @@ impl Watcher {
 					.await
 					.then_some(reason)
 			},
-			self.watch_replays(replays, replay_stopped)
+			Box::pin(self.watch_replays(replays, replay_stopped))
 		);
 		reason
 	}

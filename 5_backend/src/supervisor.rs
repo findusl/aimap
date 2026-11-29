@@ -102,7 +102,7 @@ impl Connections {
 		let slot = self.slot(id).await?;
 		let mut worker = slot.lock().await;
 		let (mut settings, state) = self.settings(id).await?;
-		if settings.dry_run == enabled {
+		if settings.preview_revision.is_some() == enabled {
 			return self.summary(id).await;
 		}
 		stop_worker(&mut worker).await?;
@@ -113,7 +113,7 @@ impl Connections {
 		.await;
 		match result {
 			Ok(saved) => {
-				settings.dry_run = saved.dry_run;
+				settings.preview_revision = saved.preview_revision;
 				*worker = self.running_worker(id, settings, saved.state);
 				Ok(saved)
 			}
@@ -127,7 +127,7 @@ impl Connections {
 	pub(crate) async fn reprocess_dry_run(&self, id: &str) -> Result<(), ActionError> {
 		let slot = self.slot(id).await?;
 		let worker = slot.lock().await;
-		if !self.summary(id).await?.dry_run {
+		if self.summary(id).await?.preview_revision.is_none() {
 			return Err(ActionError::DryRunDisabled);
 		}
 		self.store.schedule_preview(id).await?;
@@ -177,7 +177,7 @@ impl Connections {
 			self.store.clone(),
 			id.to_owned(),
 			settings.mailbox,
-			settings.dry_run,
+			settings.preview_revision,
 			false,
 			self.retries.clone(),
 		);
@@ -193,8 +193,7 @@ impl Connections {
 		worker: &mut Option<Worker>,
 	) -> Result<Option<watch::Receiver<Readiness>>, ActionError> {
 		let (old, state) = self.settings(id).await?;
-		let mut settings = draft.resolve(old.mailbox.password())?;
-		settings.dry_run = old.dry_run;
+		let settings = draft.resolve(old.mailbox.password())?;
 		if state == State::Stopped || old.mailbox == settings.mailbox {
 			self.store.update(id.to_owned(), settings, false).await?;
 			return Ok(None);
@@ -246,7 +245,7 @@ impl Connections {
 				self.store.clone(),
 				id.to_owned(),
 				settings.mailbox,
-				settings.dry_run,
+				settings.preview_revision,
 				state.enabled(),
 				self.retries.clone(),
 			)
@@ -302,7 +301,7 @@ async fn restore_worker(
 		store.clone(),
 		id,
 		settings.mailbox,
-		settings.dry_run,
+		settings.preview_revision,
 		state.enabled(),
 		retries,
 	);
