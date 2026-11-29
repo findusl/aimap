@@ -1,4 +1,4 @@
-"""Verifies BT 020 through BT 023, BT 047 and BT 048 in 2_backend-tests/."""
+"""Verifies BT 020 through BT 023, BT 047, BT 048 and BT 056 in 2_backend-tests/."""
 
 from concurrent.futures import ThreadPoolExecutor, wait
 from http.client import HTTPConnection
@@ -514,3 +514,47 @@ class WorkerRecoveryTest(unittest.TestCase):
         return wait_for('the recorded move', lambda: next((
             item for item in get_json(f'{address}{route}/action-history') if item['subject'] == subject
         ), None))
+
+    def test_stop_during_preview_destination_check(self):
+        mailbox = self.mailbox()
+        relay = self.relay(mailbox)
+        decider = DeciderFixture()
+        self.addCleanup(decider.close)
+        _, address, _ = start_backend(self, self.scratch(), AIMAP_DECIDER_URL=decider.url)
+        connection = self.connect(address, relay, 'Held preview destination check')
+        connection_id = connection['id']
+        route = f'/api/connections/{connection_id}'
+        filing = rule_draft('File invoices', actions={'moveToFolder': 'Archive'})
+        save_rule(address, connection_id, {**filing, 'continueAfterMatch': True})
+        question = 'Is this invoice approved?'
+        condition = dict(kind='trueOrFalse', question=question, minimumConfidencePercent=80)
+        save_rule(address, connection_id, rule_draft('Read approved', position=2, condition=condition))
+        status, saved, _ = request_json(address, 'PUT', f'{route}/dry-run', {'enabled': True})
+        self.assertEqual((status, saved['dryRun']), (200, True))
+
+        marker = 'stopped-preview-destination-check'
+        hold = decider.request('hold', marker=marker, question=question)
+        message = deliver(mailbox, marker)
+        wait_for('the pending later rule', lambda: decider.request('pending', hold=hold))
+        mailbox.request('move', message=message, folder='Archive')
+        relay.hold_archive_select.set()
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            try:
+                decider.request('release', hold=hold, decision=False)
+                self.assertTrue(relay.archive_select_held.wait(timeout=5), 'No preview destination check reached the relay')
+                stop = executor.submit(request_json, address, 'PUT', f'{route}/activity', {'active': False})
+                completed, _ = wait([stop], timeout=3)
+                self.assertIn(stop, completed, 'Stop waited for the held preview reply')
+                status, saved, _ = stop.result()
+                self.assertEqual((status, saved['status']), (200, 'notConnected'))
+                wait_for('AIMAP to disconnect while the confirmation reply is held', lambda: (
+                    mailbox.request('counters')['sessions'] == 0
+                ))
+            finally:
+                relay.release_archive_select.set()
+
+        entries = wait_for('the recorded preview', lambda: get_json(f'{address}{route}/action-history'))
+        entry, = entries
+        self.assertEqual((entry['action'], entry['outcome'], entry['dryRun']), ('move', 'skipped', True))
+        self.assertIn('stopped', entry['reason'].lower())
+        self.assertEqual(locations(mailbox, message), [('Archive', False)])

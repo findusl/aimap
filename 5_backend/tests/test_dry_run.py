@@ -1,4 +1,4 @@
-"""Verify BT 052 through BT 055 in 2_backend-tests/."""
+"""Verify BT 052 through BT 055 and BT 057 in 2_backend-tests/."""
 
 from pathlib import Path
 import sqlite3
@@ -173,6 +173,28 @@ class DryRunTest(HttpContractTest):
         self.assertEqual(self.mail_state(old), [('INBOX', False)])
         self.assert_history(current_subject, [('performed', False), ('wouldPerform', True)])
         self.assert_history(old_subject, [('wouldPerform', True)])
+
+    def test_preview_resumes_after_replacing_active_mailbox_with_the_same_uid(self):
+        self.assertTrue(self.mode(True)['dryRun'])
+        original, original_subject = self.deliver('before-active-edit')
+        preview = self.assert_history(original_subject, [('wouldPerform', True)])
+        replacement = Fixture(uidValidity=81)
+        self.addCleanup(replacement.close)
+        current, current_subject = self.deliver('after-active-edit', replacement)
+
+        edited, _ = self.request('PUT', self.route, connection_draft(replacement), expected=200)
+        self.assertEqual((edited['status'], edited['dryRun']), ('connected', True))
+        self.assert_history(current_subject, [('wouldPerform', True)])
+        self.assertEqual(self.mail_state(current, replacement), [('INBOX', False)])
+        self.assertEqual(self.assert_history(original_subject, [('wouldPerform', True)]), preview)
+
+        self.assertFalse(self.mode(False)['dryRun'])
+        wait_for('the replacement invoice to become read', lambda: (
+            self.mail_state(current, replacement) == [('INBOX', True)]
+        ))
+        self.assert_history(current_subject, [('performed', False), ('wouldPerform', True)])
+        self.assertEqual(self.mail_state(original), [('INBOX', False)])
+        self.assertEqual(self.assert_history(original_subject, [('wouldPerform', True)]), preview)
 
     def test_settled_opted_in_preview_is_recovered_once_before_enforcement(self):
         invoice, subject = self.deliver('before-opted-in-edit')
