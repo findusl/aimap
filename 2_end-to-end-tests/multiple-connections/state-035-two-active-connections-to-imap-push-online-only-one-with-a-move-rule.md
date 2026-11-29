@@ -24,3 +24,12 @@ The overview shows two active connections to separate online instances of [IMAP_
 2. Deliver one uniquely identified unread message with subject `invoice` to each inbox. Verify each invoice appears once in its own mailbox’s Work/Receipts folder, still unread and absent from its inbox.
 3. After all 100 moves succeed, keep every connection active and deliver a fresh unread invoice to each inbox. Verify the same result for each new invoice.
 4. Through the frontend, delete the 98 added connections and remove the rule from the second original connection. Verify [State 035](state-035-two-active-connections-to-imap-push-online-only-one-with-a-move-rule.md).
+
+## TC 035-04 — Dry run leaves ordinary sorting active on the other connection
+
+**Use case** — [UC 170](../../1_features/uc-170-preview-connection-sorting.md).
+
+1. Add the same **File receipts** rule to the second connection. Turn on **Dry run** for the first connection only. Verify the second still shows **Dry run** off and its **Reprocess** button is unavailable.
+2. Deliver an identified unread invoice with a fresh subject to each inbox. The second connection moves its invoice to its own Work/Receipts folder. The first connection's invoice stays unread in its inbox and its history shows one preview of the move. The second connection's history shows the move as performed.
+3. Turn off **Dry run** on the first connection. Verify it moves its invoice to its own Work/Receipts folder. The second invoice is still in the other account's Work/Receipts, and the second connection's history still shows a single entry for its invoice.
+4. Remove the rule from the second connection and verify [State 035](state-035-two-active-connections-to-imap-push-online-only-one-with-a-move-rule.md).

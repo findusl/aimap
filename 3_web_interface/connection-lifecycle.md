@@ -1,6 +1,6 @@
 # Saved connections
 
-Each item in **Saved connections** shows its display name, server address, and connection status. It contains a switch for starting or stopping the connection, **Edit** and **Delete** buttons, and links for **Filtering rules** and **Action history**. The status is **Connected**, **Not connected**, or **Reconnecting**. On a failed start the item shows the reason when known. [UC 110](../1_features/uc-110-view-imap-connections.md) · [UC 150](../1_features/uc-150-start-or-stop-imap-connection.md)
+Each item in **Saved connections** shows its display name, server address, and connection status. It contains a switch for starting or stopping the connection, [dry-run controls](#dry-run), **Edit** and **Delete** buttons, and links for **Filtering rules** and **Action history**. The status is **Connected**, **Not connected**, or **Reconnecting**. On a failed start the item shows the reason when known. [UC 110](../1_features/uc-110-view-imap-connections.md) · [UC 150](../1_features/uc-150-start-or-stop-imap-connection.md)
 
 Within each item, the test identifiers `connection-name`, `connection-address` and `connection-status` mark the respective visible values. A value may appear inline with labels or other text. The deletion dialog uses the same name and address identifiers for the chosen connection.
 
@@ -10,11 +10,17 @@ Within each item, the test identifiers `connection-name`, `connection-address` a
 
 **Filtering rules** opens a region named **Filtering rules** for the selected connection. The region shows an empty-state notice when the connection has no rules. [UC 210](../1_features/uc-210-view-filtering-rules.md)
 
+## Dry run
+
+Each saved connection item has a **Dry run** switch that shows the saved mode. The adjacent **Reprocess** button is disabled when the switch is off. The **Dry run status** notice acknowledges a reprocessing request and explains when a switch change or request fails. [UC 170](../1_features/uc-170-preview-connection-sorting.md)
+
 ## Action history
 
 The **Action history** link opens a region named **Action history** for the selected connection. The region shows its display name with the `connection-name` test identifier. [UC 160](../1_features/uc-160-view-connection-action-history.md)
 
 A populated history shows a list named **Recorded actions** in display order. Each list item shows the message subject and sender address when available, the rule title, the action as **Mark as read** or **Move to** followed by the full folder path, and one of the outcome labels from UC 160. The visible outcome time uses a `time` element whose `datetime` gives the recorded instant with its UTC offset. When a reason is present, show it in the same item with the `action-reason` test identifier. This includes the concurrent mailbox change advisory on an **Already done** move. Once an empty history has loaded, it shows a visible explanation with the `no-recorded-actions` test identifier.
+
+Entries recorded in a preview show **Dry run** alongside their outcome, including **Would perform** for actions that were ready to apply.
 
 ## Feedback
 

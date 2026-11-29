@@ -27,6 +27,7 @@ pub(crate) struct Connections {
 
 pub(crate) enum ActionError {
 	NotFound,
+	DryRunDisabled,
 	MissingPassword,
 	Internal,
 }
@@ -97,6 +98,45 @@ impl Connections {
 		self.after_start(id, &slot, ready).await
 	}
 
+	pub(crate) async fn set_dry_run(&self, id: &str, enabled: bool) -> Result<SavedConnection, ActionError> {
+		let slot = self.slot(id).await?;
+		let mut worker = slot.lock().await;
+		let (mut settings, state) = self.settings(id).await?;
+		if settings.preview_revision.is_some() == enabled {
+			return self.summary(id).await;
+		}
+		stop_worker(&mut worker).await?;
+		let result = async {
+			self.store.flush_sorting_outcomes(id).await?;
+			self.store.set_dry_run(id, enabled).await
+		}
+		.await;
+		match result {
+			Ok(saved) => {
+				settings.preview_revision = saved.preview_revision;
+				*worker = self.running_worker(id, settings, saved.state);
+				Ok(saved)
+			}
+			Err(error) => {
+				*worker = self.resume(id, (settings, state)).await;
+				Err(error.into())
+			}
+		}
+	}
+
+	pub(crate) async fn reprocess_dry_run(&self, id: &str) -> Result<(), ActionError> {
+		let slot = self.slot(id).await?;
+		let worker = slot.lock().await;
+		if self.summary(id).await?.preview_revision.is_none() {
+			return Err(ActionError::DryRunDisabled);
+		}
+		self.store.schedule_preview(id).await?;
+		if let Some(worker) = worker.as_ref() {
+			worker.reprocess();
+		}
+		Ok(())
+	}
+
 	pub(crate) async fn delete(&self, id: String) -> Result<(), ActionError> {
 		let slot = self.slot(&id).await?;
 		let mut worker = slot.lock().await;
@@ -137,6 +177,7 @@ impl Connections {
 			self.store.clone(),
 			id.to_owned(),
 			settings.mailbox,
+			settings.preview_revision,
 			false,
 			self.retries.clone(),
 		);
@@ -195,11 +236,16 @@ impl Connections {
 
 	async fn resume(&self, id: &str, (settings, state): (ConnectionSettings, State)) -> Option<Worker> {
 		let state = self.summary(id).await.map(|saved| saved.state).unwrap_or(state);
+		self.running_worker(id, settings, state)
+	}
+
+	fn running_worker(&self, id: &str, settings: ConnectionSettings, state: State) -> Option<Worker> {
 		state.needs_worker().then(|| {
 			Worker::spawn(
 				self.store.clone(),
 				id.to_owned(),
 				settings.mailbox,
+				settings.preview_revision,
 				state.enabled(),
 				self.retries.clone(),
 			)
@@ -251,7 +297,14 @@ async fn restore_worker(
 	let id = saved.id.clone();
 	let settings = store.settings(&id).await?;
 	let (settings, state) = settings.ok_or("Saved connection disappeared during startup")?;
-	let worker = Worker::spawn(store.clone(), id, settings.mailbox, state.enabled(), retries);
+	let worker = Worker::spawn(
+		store.clone(),
+		id,
+		settings.mailbox,
+		settings.preview_revision,
+		state.enabled(),
+		retries,
+	);
 	Ok(Some(worker))
 }
 

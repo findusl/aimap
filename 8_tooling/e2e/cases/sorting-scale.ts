@@ -75,7 +75,7 @@ async function expectAllActive(scenario: ConnectionScenario, accounts: SavedConn
     has: visibleValue(scenario.page, 'connection-status', 'Connected'),
   });
   await expect(connectedRows).toHaveCount(accounts.length);
-  await expect(connectedRows.getByRole('switch', { checked: true })).toHaveCount(accounts.length);
+  await expect(connectedRows.getByRole('switch', { name: /^Watch inbox for /, checked: true })).toHaveCount(accounts.length);
   // Query all fixtures together so the observed sessions overlap.
   await expect.poll(async () => {
     const sessionCounts = await Promise.all(accounts.map(({ mailbox }) => mailbox.sessions()));

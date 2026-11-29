@@ -25,11 +25,19 @@ pub(crate) enum ActionBlock {
 pub(crate) struct SortingProgress<'a> {
 	pub(super) headers: Option<Headers>,
 	pub(super) unanswered_question: Option<String>,
+	pub(super) dry_run: bool,
 	planned: Vec<IntendedAction<'a>>,
 	pub(crate) recorded: Vec<RecordedAction>,
 }
 
 impl<'a> SortingProgress<'a> {
+	pub(crate) fn new(dry_run: bool) -> Self {
+		Self {
+			dry_run,
+			..Self::default()
+		}
+	}
+
 	pub(super) fn collect(&mut self, filter: &'a Filter) {
 		let actions = &filter.actions;
 		let mark_read = actions.mark_as_read.then_some(None);
@@ -67,6 +75,7 @@ impl<'a> SortingProgress<'a> {
 			sender_address: headers.and_then(Headers::sender_address).map(str::to_owned),
 			action,
 			outcome,
+			dry_run: self.dry_run,
 			determined_at: wall_time_millis(),
 			reason,
 		});
@@ -92,6 +101,28 @@ impl<'a> SortingProgress<'a> {
 			|question| format!("The AI service could not answer “{question}”. {error}"),
 		);
 		self.skip_remaining(&reason);
+	}
+
+	pub(super) async fn preview(
+		&mut self,
+		mailbox: &mut Mailbox,
+		location: &MessageLocation,
+		blocked: &impl Fn() -> Option<ActionBlock>,
+	) -> Result<bool, Error> {
+		let available = match mailbox.flags(location).await {
+			Ok(flags) => flags.is_some(),
+			Err(error) => {
+				self.skip_remaining(&format!("A mailbox check failed. {error}"));
+				return Err(error.into());
+			}
+		};
+		if !available || blocked().is_some() {
+			return self.settle_missing(mailbox, location, blocked).await;
+		}
+		while self.has_actions() {
+			self.record(ActionOutcome::WouldPerform, None);
+		}
+		Ok(true)
 	}
 
 	fn fail_action(&mut self, error: Failure) -> Error {

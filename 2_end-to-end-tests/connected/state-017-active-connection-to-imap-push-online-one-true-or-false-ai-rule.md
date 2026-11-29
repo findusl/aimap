@@ -81,3 +81,19 @@ The connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 
 1. Deliver three identified unread messages together in order. Arrange no answers for the first and third. Arrange a yes answer for the second and deliver it marked for deletion. Verify that the provider answers the third message's question, the first stays unread in the inbox after its decision, and the second stays unread and marked in the inbox with no provider request.
 2. Mark the first message for deletion and verify the flag is set. Arrange a yes answer if asked again. With the connection still active, clear the first message's deletion flag, then the second's. Verify that the second now receives exactly one question and is read in Work/Receipts, with no other mail delivered to trigger sorting. The first remains unread in the inbox with the flag cleared, and the provider received only its original question. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).
+
+## TC 017-11 — Preview a matching arrival without changing the inbox
+
+**Use case** — [UC 170](../../1_features/uc-170-preview-connection-sorting.md) · [UC 160](../../1_features/uc-160-view-connection-action-history.md).
+
+1. Verify **Dry run** is off and **Reprocess** is unavailable on the connection. Turn on **Dry run** and reload the overview. Verify the switch is still on, **Reprocess** is available, and the connection shows **Connected** without another Start.
+2. Deliver two identified unread messages with fresh, distinct subjects in order. Arrange no for the first message's AI answer and yes for the second. Verify the provider answers once for each.
+3. Open **Action history**. Verify there are no entries for the first message and that the second has exactly two entries for **File AI receipts**, one for **Move to Work/Receipts** and one for **Mark as read**. Both show **Dry run** and **Would perform**. Verify each message still has one unread copy in the inbox and none in Work/Receipts. The destination is [State 044](state-044-active-connection-to-imap-push-online-with-one-ai-rule-and-dry-run-previews.md).
+
+## TC 017-12 — Turning dry run off requires a fresh answer for an evaluation in progress
+
+**Use case** — [UC 170](../../1_features/uc-170-preview-connection-sorting.md#business-rules).
+
+1. Turn on **Dry run**. Deliver an identified unread message with a fresh subject and have the provider hold its reply after receiving the receipt question. Verify the message remains unread in the inbox.
+2. Arrange a no answer for the next question about this message. Turn off **Dry run** while the first reply is held. Release the first reply as yes if it is still open. Verify **Dry run** is off and the provider answers a fresh question for the message.
+3. Deliver a new identified unread message and arrange a yes answer. Verify it is read in Work/Receipts. The original message remains unread in the inbox, and no history entry claims AIMAP performed an action on it. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).

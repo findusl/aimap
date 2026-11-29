@@ -4,6 +4,7 @@ import './ai-sorting-errors';
 import './connection-lifecycle';
 import './connection-tls';
 import './connection-validation';
+import './dry-run';
 import './inbox-catch-up';
 import './rule-editor';
 import './sorting';

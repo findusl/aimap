@@ -75,3 +75,20 @@ One connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 1. Deliver an unread invoice with a fresh subject and hold the later rule's approval reply. Verify the provider has received the question. Stop the connection from the overview and verify **Not connected** and that the invoice remains unread in the inbox.
 2. Open the history. Verify the only entry for this invoice is the move to Work/Receipts by **File receipts**, marked **Skipped** with an explanation that sorting stopped.
 3. Arrange a true approval reply and restart. Verify the invoice becomes read in Work/Receipts. Reopen the history and verify the skipped entry remains alongside two new performed entries for the move and **Mark as read**. Verify [State 023](state-023-active-connection-to-imap-push-online-text-move-rule-before-ai-read-rule.md).
+
+## TC 023-09 — Reprocess a preview that skipped an action after an AI error
+
+**Use case** — [UC 170](../../1_features/uc-170-preview-connection-sorting.md) · [UC 160](../../1_features/uc-160-view-connection-action-history.md).
+
+1. Turn on **Dry run**. Deliver an identified unread invoice with a fresh subject and have the provider reject its approval question. Verify the invoice remains unread in the inbox. Its sole history entry is the move to Work/Receipts by **File receipts**, marked **Dry run** and **Skipped** with the rule evaluation failure given as the reason.
+2. Arrange a yes answer and choose **Reprocess**. Verify the provider receives a second question for the same invoice. The history adds **Would perform** entries for the move and **Mark as read** under the respective rules and retains the skipped entry with its reason. The invoice remains unread in the inbox.
+3. Turn off **Dry run** and verify the invoice is now read in Work/Receipts. Verify [State 023](state-023-active-connection-to-imap-push-online-text-move-rule-before-ai-read-rule.md).
+
+## TC 023-10 — Continue previewing after a message leaves during reprocessing
+
+**Use case** — [UC 170 — The user wants another preview](../../1_features/uc-170-preview-connection-sorting.md#the-user-wants-another-preview) · [UC 009 — Another client moves the email out of the inbox](../../1_features/uc-009-sort-incoming-email.md#another-client-moves-the-email-out-of-the-inbox-during-evaluation).
+
+1. Enable **Dry run** and deliver an identified unread invoice. Let the provider answer no. Verify the text rule's proposed move appears in **Action history** and the invoice stays unread in the inbox.
+2. Choose **Reprocess** with a new approval answer held. While that reply is pending, move the invoice to Personal/Keep as another client. Release the reply. Verify the earlier preview remains and the move for this pass is **Skipped**. The invoice stays unread in Personal/Keep.
+3. Still in dry run, deliver a different unread invoice and let the provider answer no. Its proposed move appears in history and it stays unread in the inbox.
+4. Turn off **Dry run**. Verify the new invoice moves to Work/Receipts and stays unread. The first invoice remains unread in Personal/Keep with its original history in [State 023](state-023-active-connection-to-imap-push-online-text-move-rule-before-ai-read-rule.md).

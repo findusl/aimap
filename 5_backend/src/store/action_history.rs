@@ -41,7 +41,7 @@ impl ConnectionStore {
 					.flat_map(|outcome| outcome.actions.into_iter().rev()),
 			);
 			let mut query = database.prepare(
-				"SELECT rule_title, subject, sender_address, destination_folder, outcome, determined_at, reason
+				"SELECT rule_title, subject, sender_address, destination_folder, outcome, determined_at, reason, dry_run
 				 FROM action_history WHERE connection_id = ?1 ORDER BY determined_at DESC, sequence DESC",
 			)?;
 			for action in query.query_map([id], read_action)? {
@@ -60,8 +60,8 @@ pub(super) fn write_actions(database: &Connection, id: &str, actions: &[Recorded
 	}
 	let mut insert = database.prepare(
 		"INSERT INTO action_history
-		 (connection_id, rule_title, subject, sender_address, destination_folder, outcome, determined_at, reason)
-		 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+		 (connection_id, rule_title, subject, sender_address, destination_folder, outcome, determined_at, reason, dry_run)
+		 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
 	)?;
 	for action in actions {
 		insert.execute(params![
@@ -73,6 +73,7 @@ pub(super) fn write_actions(database: &Connection, id: &str, actions: &[Recorded
 			outcome_code(action.outcome),
 			action.determined_at,
 			action.reason,
+			action.dry_run,
 		])?;
 	}
 	Ok(())
@@ -84,6 +85,7 @@ fn read_action(row: &Row<'_>) -> rusqlite::Result<RecordedAction> {
 		"alreadyDone" => ActionOutcome::AlreadyDone,
 		"failed" => ActionOutcome::Failed,
 		"skipped" => ActionOutcome::Skipped,
+		"wouldPerform" => ActionOutcome::WouldPerform,
 		_ => return Err(rusqlite::Error::InvalidQuery),
 	};
 	let action = match row.get(3)? {
@@ -98,6 +100,7 @@ fn read_action(row: &Row<'_>) -> rusqlite::Result<RecordedAction> {
 		outcome,
 		determined_at: row.get(5)?,
 		reason: row.get(6)?,
+		dry_run: row.get(7)?,
 	})
 }
 
@@ -107,5 +110,6 @@ fn outcome_code(outcome: ActionOutcome) -> &'static str {
 		ActionOutcome::AlreadyDone => "alreadyDone",
 		ActionOutcome::Failed => "failed",
 		ActionOutcome::Skipped => "skipped",
+		ActionOutcome::WouldPerform => "wouldPerform",
 	}
 }

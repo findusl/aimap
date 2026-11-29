@@ -30,13 +30,16 @@ pub(crate) async fn sort_message_with_moves<'a>(
 	blocked: impl Fn() -> Option<ActionBlock>,
 ) -> Result<bool, Error> {
 	match evaluate_message(mailbox, location, filters, progress).await {
+		Ok(true) if progress.dry_run && progress.has_actions() => progress.preview(mailbox, location, &blocked).await,
 		Ok(true) if progress.has_actions() => {
 			on_actions();
 			progress.apply(mailbox, location, on_move, blocked).await
 		}
 		Ok(true) => Ok(true),
 		Ok(false) if progress.has_actions() => {
-			on_actions();
+			if !progress.dry_run {
+				on_actions();
+			}
 			progress.settle_missing(mailbox, location, &blocked).await
 		}
 		Ok(false) => Ok(false),

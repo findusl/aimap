@@ -19,6 +19,8 @@ Each saved connection keeps its own processing history, including failed emails.
 
 The connection's [action history](uc-160-view-connection-action-history.md) shows the outcome of each action collected from its matching rules.
 
+When [dry run](uc-170-preview-connection-sorting.md#business-rules) is on, collect actions for preview and record evaluation separately from ordinary processing. Treat that evaluation as a processing outcome when deciding whether to sort the message again automatically during the same dry run.
+
 ## Timing
 
 Sorting starts immediately when a new email arrives in the inbox.

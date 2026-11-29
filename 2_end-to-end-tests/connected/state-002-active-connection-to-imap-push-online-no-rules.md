@@ -171,3 +171,11 @@ AIMAP has exactly one saved connection to [IMAP_PUSH](../../8_tooling/e2e/fixtur
 3. Save and verify the confirmation. Reopen the rule and check the selected full path and the read action.
 4. Deliver an identified unread invoice to the inbox. Verify that its only copy is read in the selected folder.
 5. Delete the test rule and verify [State 002](state-002-active-connection-to-imap-push-online-no-rules.md).
+
+## TC 002-21 — Enforce a new rule on mail previewed before any rules existed
+
+**Use case** — [UC 170](../../1_features/uc-170-preview-connection-sorting.md) · [UC 150 — Mail already in the inbox](../../1_features/uc-150-start-or-stop-imap-connection.md#mail-already-in-the-inbox).
+
+1. Turn on **Dry run** and stop the connection. Deliver an identified unread invoice with a fresh subject while the connection is **Not connected**. Start the connection and verify it shows **Connected** with **Dry run** on.
+2. Add **File receipts** to move mail with `invoice` in the subject to Work/Receipts and continue after a match. Leave **Apply to previously processed mail still in the inbox** unchecked. After the save is confirmed, the invoice remains unread in the inbox and has no action entries.
+3. Turn off **Dry run** without delivering another message. Verify that same invoice is moved to Work/Receipts unread and its sole history entry shows the move performed by AIMAP. Verify [State 013](state-013-active-connection-to-imap-push-online-one-text-move-rule.md).

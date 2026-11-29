@@ -94,6 +94,51 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/InvalidInput' }
 
+  /connections/{connectionId}/dry-run:
+    parameters:
+      - { $ref: '#/components/parameters/ConnectionId' }
+    put:
+      operationId: setConnectionDryRun
+      summary: Set dry-run mode for a saved connection (UC 170)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: |
+            The mode is saved. An on-to-off transition also schedules fresh evaluation
+            of previewed inbox mail with actions applied. Repeating the current setting
+            does not schedule another pass.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Connection' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/InvalidInput' }
+        '503': { $ref: '#/components/responses/DryRunRequestUnavailable' }
+
+  /connections/{connectionId}/dry-run/reprocess:
+    parameters:
+      - { $ref: '#/components/parameters/ConnectionId' }
+    post:
+      operationId: reprocessConnectionDryRun
+      summary: Request a new preview pass for this connection (UC 170)
+      responses:
+        '202': { description: The preview pass was accepted and can run when the connection is sorting. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Dry-run mode is off. No pass was scheduled.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503': { $ref: '#/components/responses/DryRunRequestUnavailable' }
+
   /rule-regex-validation:
     post:
       operationId: validateRuleRegex
@@ -307,6 +352,11 @@ components:
                 description: Applies to this save only, as specified in UC 200.
 
   responses:
+    DryRunRequestUnavailable:
+      description: The request could not be saved. The saved mode and scheduled work are unchanged.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     SavedConnection:
       description: Current state after the requested change, including the reason for a failed start when known.
       content:
@@ -428,10 +478,11 @@ components:
         - { $ref: '#/components/schemas/ConnectionFields' }
         - if: { properties: { useLogin: { const: true } } }
           then: { properties: { hasStoredPassword: { const: true } } }
-      required: [id, hasStoredPassword, status]
+      required: [id, hasStoredPassword, status, dryRun]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         hasStoredPassword: { type: boolean }
+        dryRun: { type: boolean, description: The saved dry-run setting for the connection. }
         status:
           enum: [connected, notConnected, reconnecting]
           description: The switch is on for connected and reconnecting. The overview can refresh listConnections to observe automatic transitions.
@@ -445,14 +496,15 @@ components:
     RecordedAction:
       type: object
       additionalProperties: false
-      required: [ruleTitle, action, outcome, determinedAt]
+      required: [ruleTitle, action, outcome, determinedAt, dryRun]
       properties:
         ruleTitle: { type: string, description: Title of the rule when its action was collected. }
         subject: { type: string }
         senderAddress: { type: string }
         action: { enum: [markAsRead, move] }
         destinationFolder: { type: string, description: Full destination path for a move. }
-        outcome: { enum: [performed, alreadyDone, failed, skipped] }
+        outcome: { enum: [performed, alreadyDone, failed, skipped, wouldPerform] }
+        dryRun: { type: boolean, description: Whether the action was recorded by a dry-run evaluation. }
         determinedAt: { type: integer, format: int64, description: Outcome time in milliseconds since the Unix epoch. }
         reason: { type: string, minLength: 1, description: Present for a skipped action and for a failed action when its reason is known. An already-done move can include an advisory about concurrent mailbox changes. }
       allOf:
@@ -461,6 +513,10 @@ components:
           else: { properties: { destinationFolder: false } }
         - if: { properties: { outcome: { const: skipped } } }
           then: { required: [reason] }
+        - if: { properties: { outcome: { const: wouldPerform } } }
+          then: { properties: { dryRun: { const: true } } }
+        - if: { properties: { dryRun: { const: true } } }
+          then: { properties: { outcome: { enum: [wouldPerform, alreadyDone, skipped] } } }
 
     Position:
       type: integer

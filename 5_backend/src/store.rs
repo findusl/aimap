@@ -1,4 +1,5 @@
 mod action_history;
+mod dry_run;
 mod history;
 mod rule_repository;
 
@@ -13,7 +14,7 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, TransactionBehavio
 use tokio::sync::broadcast;
 
 pub(crate) use self::{
-	history::{Outcome, SortingOutcome},
+	history::{Outcome, Reprocessing, SortingOutcome},
 	rule_repository::{RuleReplay, RuleStoreError, SubmittedRuleSave},
 };
 
@@ -23,14 +24,15 @@ use crate::{
 	model::{ConnectionSettings, SavedConnection, StartFailure, State},
 };
 
-const SUMMARY_FIELDS: &str =
-	"id, display_name, server_address, port, security, username, state, start_failure_code, start_failure_message";
+const SUMMARY_FIELDS: &str = "id, display_name, server_address, port, security, username, state, start_failure_code,
+	start_failure_message, dry_run, mailbox_revision";
 const MIGRATIONS: &[&str] = &[
 	include_str!("../migrations/001_connections.sql"),
 	include_str!("../migrations/002_activity_and_history.sql"),
 	include_str!("../migrations/003_rules.sql"),
 	include_str!("../migrations/004_catchup_boundary.sql"),
 	include_str!("../migrations/005_action_history.sql"),
+	include_str!("../migrations/006_dry_run.sql"),
 ];
 
 #[derive(Clone)]
@@ -91,11 +93,11 @@ impl ConnectionStore {
 	pub(crate) async fn update(
 		&self,
 		id: String,
-		settings: ConnectionSettings,
+		mut settings: ConnectionSettings,
 		restart: bool,
 	) -> Result<ConnectionSettings, Error> {
 		self.run(move |database| {
-			update_settings(database, &id, &settings, restart)?;
+			settings.preview_revision = update_settings(database, &id, &settings, restart)?;
 			Ok(settings)
 		})
 		.await
@@ -169,6 +171,7 @@ fn read_settings(row: &Row<'_>) -> rusqlite::Result<(ConnectionSettings, State)>
 }
 
 fn read_summary(row: &Row<'_>) -> rusqlite::Result<SavedConnection> {
+	let dry_run: bool = row.get("dry_run")?;
 	Ok(SavedConnection {
 		id: row.get("id")?,
 		display_name: row.get("display_name")?,
@@ -177,6 +180,7 @@ fn read_summary(row: &Row<'_>) -> rusqlite::Result<SavedConnection> {
 		security: Security::from_code(&row.get::<_, String>("security")?).ok_or(rusqlite::Error::InvalidQuery)?,
 		username: row.get("username")?,
 		state: State::from_code(&row.get::<_, String>("state")?).ok_or(rusqlite::Error::InvalidQuery)?,
+		preview_revision: dry_run.then_some(row.get("mailbox_revision")?),
 		start_failure: read_failure(row)?,
 	})
 }
@@ -208,11 +212,12 @@ fn update_settings(
 	id: &str,
 	settings: &ConnectionSettings,
 	restart: bool,
-) -> rusqlite::Result<()> {
+) -> rusqlite::Result<Option<i64>> {
 	let transaction = database.transaction()?;
 	let sql = format!("SELECT {SUMMARY_FIELDS}, password FROM connections WHERE id = ?1");
 	let (old, _) = transaction.query_row(&sql, [id], read_settings)?;
-	if !old.mailbox.same_target(&settings.mailbox) {
+	let target_changed = !old.mailbox.same_target(&settings.mailbox);
+	if target_changed {
 		replace_replay_mailbox(&transaction, id)?;
 	}
 	settings_statement(
@@ -226,7 +231,10 @@ fn update_settings(
 		settings,
 		restart.then_some(State::Starting.code()),
 	)?;
-	transaction.commit()
+	transaction.commit()?;
+	Ok(old
+		.preview_revision
+		.map(|revision| revision + i64::from(target_changed)))
 }
 
 fn replace_replay_mailbox(database: &Connection, id: &str) -> rusqlite::Result<()> {
@@ -236,6 +244,7 @@ fn replace_replay_mailbox(database: &Connection, id: &str) -> rusqlite::Result<(
 		[id],
 	)?;
 	database.execute("DELETE FROM rule_replays WHERE connection_id = ?1", [id])?;
+	dry_run::clear_mailbox(database, id)?;
 	Ok(())
 }
 

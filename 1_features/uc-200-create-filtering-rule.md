@@ -35,6 +35,8 @@ This option is off each time the user opens a rule for creation or editing. When
 
 If sorting is paused or interrupted while a message is still being evaluated, resume the saved rule's evaluation when sorting resumes and the message is still in the inbox. Leave mail that has since moved out of the inbox where it is.
 
+While [dry run](uc-170-preview-connection-sorting.md#business-rules) is on, this option also considers inbox messages whose dry-run evaluation completed successfully, including those that matched no rules. The saved rule's actions are previewed.
+
 ## Alternative flows
 
 ### The rule is incomplete or invalid

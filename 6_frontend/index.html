@@ -41,7 +41,7 @@
         </div>
         <p class="notice error" data-start-failure hidden></p>
         <div class="connection-actions">
-          <button class="watch-toggle" type="button" role="switch" aria-checked="false" data-activity>
+          <button class="switch-button" type="button" role="switch" aria-checked="false" data-activity>
             <span class="toggle-track" aria-hidden="true"></span>
             Watch inbox
           </button>
@@ -49,7 +49,15 @@
           <a data-action-history>Action history</a>
           <button type="button" data-edit>Edit</button>
           <button type="button" data-delete>Delete</button>
+          <div class="dry-run-actions">
+            <button class="switch-button" type="button" role="switch" aria-checked="false" data-dry-run>
+              <span class="toggle-track" aria-hidden="true"></span>
+              Dry run
+            </button>
+            <button type="button" data-reprocess disabled>Reprocess</button>
+          </div>
         </div>
+        <p class="notice" role="status" aria-label="Dry run status" data-dry-run-status hidden></p>
       </li>
     </template>
 
@@ -76,7 +84,10 @@
             <h2 data-subject></h2>
             <p class="action-sender" data-sender></p>
           </div>
-          <span class="action-outcome" data-outcome></span>
+          <div class="action-outcomes">
+            <span class="action-outcome" data-outcome></span>
+            <span class="action-outcome action-preview" data-preview hidden>Dry run</span>
+          </div>
         </div>
         <dl class="action-details">
           <dt>Rule</dt>

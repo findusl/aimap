@@ -134,6 +134,68 @@ async fn serve_full_fetch(listener: TcpListener, response: String) {
 	reply_to(&mut stream, "UID FETCH 9 (UID FLAGS BODY.PEEK[])", &response).await;
 }
 
+// BT 058 — 2_backend-tests/bt-058-preview-skips-unavailable-source.md
+#[tokio::test]
+async fn preview_skips_a_message_unavailable_at_preflight() {
+	let filters = [serde_json::from_value::<Filter>(serde_json::json!({
+		"title": "Read invoices", "continueAfterMatch": false, "match": "all",
+		"conditions": [{"kind": "text", "field": "subject", "comparison": "contains", "value": "Invoice"}],
+		"actions": {"markAsRead": true}
+	}))
+	.unwrap()];
+	let source = MessageLocation::inbox(7, 9);
+	for (flags, reason) in [
+		("", "The message was no longer available in the inbox."),
+		(
+			"* 1 FETCH (UID 9 FLAGS (\\Deleted))\r\n",
+			"The message was marked for deletion.",
+		),
+	] {
+		let (listener, settings) = listen_loopback(None).await;
+		let peer = tokio::spawn(serve_preview_preflight(listener, flags));
+		let mut mailbox = Mailbox::connect(&settings).await.unwrap();
+		let mut progress = SortingProgress::new(true);
+		let sorted = timeout(
+			PEER_TIMEOUT,
+			sort_message_with_moves(&mut mailbox, &source, &filters, &mut progress, |_| {}, || {}, || None),
+		)
+		.await
+		.unwrap()
+		.unwrap();
+		let [entry] = progress.recorded.as_slice() else {
+			panic!("expected one proposed action");
+		};
+		assert!(matches!(entry.action, Action::MarkAsRead));
+		assert!(matches!(entry.outcome, ActionOutcome::Skipped), "{reason}");
+		assert_eq!(entry.reason.as_deref(), Some(reason));
+		assert!(!sorted);
+		drop(mailbox);
+		timeout(PEER_TIMEOUT, peer).await.unwrap().unwrap();
+	}
+}
+
+async fn serve_preview_preflight(listener: TcpListener, flags: &str) {
+	const HEADERS: &str = "Subject: Invoice\r\n\r\n";
+	let mut stream = selected_peer(listener).await;
+	let response = format!(
+		"* 1 FETCH (UID 9 FLAGS () BODY[HEADER.FIELDS (FROM SUBJECT MESSAGE-ID)] {{{}}}\r\n{HEADERS})\r\n",
+		HEADERS.len()
+	);
+	reply_to(
+		&mut stream,
+		"UID FETCH 9 (UID FLAGS BODY.PEEK[HEADER.FIELDS (From Subject Message-ID)])",
+		&response,
+	)
+	.await;
+	for _ in 0..2 {
+		reply_to(&mut stream, FLAGS.0, flags).await;
+	}
+	assert!(
+		next_command(&mut stream).await.is_none(),
+		"preview must send no sorting write"
+	);
+}
+
 // BT 049 — 2_backend-tests/bt-049-move-confirmation-fetch-section.md
 #[tokio::test]
 async fn unsolicited_fetch_sections_cannot_confirm_the_move_destination() {

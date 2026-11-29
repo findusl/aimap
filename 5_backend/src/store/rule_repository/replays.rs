@@ -13,7 +13,7 @@ use crate::{
 	imap::{INBOX, InboxSnapshot, MessageLocation},
 	model::MailboxSettings,
 	rules::{Filter, ReplayCapture},
-	store::{Outcome, history::write_sorting_outcome},
+	store::{Outcome, dry_run::write_preview_outcome, history::write_sorting_outcome},
 };
 
 use super::{ConnectionStore, decode, encode};
@@ -25,10 +25,12 @@ const ELIGIBLE_INBOX: &str = "
 	SELECT a.uid_validity, a.uid FROM processing_history_aliases a
 	JOIN processing_history h ON h.connection_id = a.connection_id AND h.mailbox = a.mailbox
 	AND h.uid_validity = a.original_uid_validity AND h.uid = a.original_uid
-	WHERE a.connection_id = ?1 AND a.mailbox = ?2 AND h.outcome = 'processed'";
+	WHERE a.connection_id = ?1 AND a.mailbox = ?2 AND h.outcome = 'processed'
+	UNION
+	SELECT uid_validity, uid FROM dry_run_messages WHERE connection_id = ?1 AND outcome = 'processed'";
 
 pub(crate) struct RuleReplay {
-	sequence: i64,
+	pub(crate) sequence: i64,
 	pub(crate) filter: Filter,
 	pub(crate) location: MessageLocation,
 }
@@ -70,11 +72,27 @@ impl ConnectionStore {
 		})
 		.await
 	}
+
+	pub(crate) async fn begin_rule_preview(&self, id: &str, replay: &RuleReplay) -> Result<(), Error> {
+		let id = id.to_owned();
+		let sequence = replay.sequence;
+		let location = replay.location.clone();
+		self.run(move |database| {
+			let transaction = database.transaction()?;
+			transaction.execute(
+				"UPDATE rule_replay_messages SET preview_started = 1 WHERE replay_sequence = ?1 AND uid = ?2",
+				params![sequence, location.uid],
+			)?;
+			write_preview_outcome(&transaction, &id, &location, None)?;
+			transaction.commit()
+		})
+		.await
+	}
 }
 
 fn replay_basis(database: &Connection, id: &str) -> rusqlite::Result<ReplayBasis> {
 	use crate::store::{SUMMARY_FIELDS, read_settings};
-	let sql = format!("SELECT {SUMMARY_FIELDS}, password, mailbox_revision FROM connections WHERE id = ?1");
+	let sql = format!("SELECT {SUMMARY_FIELDS}, password FROM connections WHERE id = ?1");
 	let (mailbox, mailbox_revision) = database.query_row(&sql, [id], |row| {
 		Ok((read_settings(row)?.0.mailbox, row.get("mailbox_revision")?))
 	})?;
@@ -102,13 +120,14 @@ pub(super) fn record_replay(
 		return Ok(());
 	}
 	database.execute(
-		"INSERT INTO rule_replays (connection_id, filter, uid_validity) VALUES (?1, ?2, ?3)",
+		"INSERT INTO rule_replays (connection_id, filter, uid_validity, dry_run)
+		 SELECT id, ?2, ?3, dry_run FROM connections WHERE id = ?1",
 		params![id, encode(filter)?, uid_validity],
 	)?;
 	write_candidates(database, id, database.last_insert_rowid(), uid_validity, &uids)
 }
 
-pub(super) fn current_revision(database: &Connection, id: &str, revision: i64) -> rusqlite::Result<bool> {
+pub(in crate::store) fn current_revision(database: &Connection, id: &str, revision: i64) -> rusqlite::Result<bool> {
 	database.query_row(
 		"SELECT mailbox_revision = ?2 FROM connections WHERE id = ?1",
 		params![id, revision],
@@ -135,10 +154,6 @@ fn write_candidates(
 	Ok(())
 }
 
-#[expect(
-	clippy::too_many_lines,
-	reason = "Retire a replay and persist a settled evaluation failure in one transaction"
-)]
 fn retire_candidate(
 	database: &mut Connection,
 	id: &str,
@@ -151,24 +166,31 @@ fn retire_candidate(
 	if stop_requested.is_some_and(|stopped| stopped.load(Ordering::Acquire)) {
 		return Ok(false);
 	}
-	let retired = transaction.execute(
+	let retired = delete_candidate(&transaction, id, sequence, location)?;
+	if retired && outcome == Outcome::Failed {
+		write_sorting_outcome(&transaction, id, location, &[], outcome)?;
+	}
+	transaction.commit()?;
+	Ok(retired)
+}
+
+pub(in crate::store) fn delete_candidate(
+	database: &Connection,
+	id: &str,
+	sequence: i64,
+	location: &MessageLocation,
+) -> rusqlite::Result<bool> {
+	let retired = database.execute(
 		"DELETE FROM rule_replay_messages WHERE replay_sequence = ?1 AND uid = ?2 AND EXISTS
 		 (SELECT 1 FROM rule_replays WHERE sequence = ?1 AND connection_id = ?3 AND uid_validity = ?4)",
 		params![sequence, location.uid, id, location.uid_validity],
 	)? == 1;
-	if !retired {
-		return Ok(false);
-	}
-	if outcome == Outcome::Failed {
-		write_sorting_outcome(&transaction, id, location, &[], outcome)?;
-	}
-	transaction.execute(
+	database.execute(
 		"DELETE FROM rule_replays WHERE sequence = ?1
 		 AND NOT EXISTS (SELECT 1 FROM rule_replay_messages WHERE replay_sequence = ?1)",
 		[sequence],
 	)?;
-	transaction.commit()?;
-	Ok(true)
+	Ok(retired)
 }
 
 fn next_candidate(database: &Connection, id: &str) -> rusqlite::Result<Option<RuleReplay>> {

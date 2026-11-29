@@ -1,17 +1,17 @@
-//! Verifies BT 033 and BT 035 in 2_backend-tests/.
+//! Verifies BT 033, BT 035 and BT 059 in 2_backend-tests/.
 
 use std::{path::Path, sync::atomic::Ordering, time::Duration};
 
 use tokio::{
 	io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
-	net::TcpListener,
+	net::{TcpListener, TcpStream},
 	sync::watch,
 	time::timeout,
 };
 
 use crate::{
 	action_history::{Action, ActionOutcome},
-	imap::{InboxSnapshot, Mailbox, Security, Settings},
+	imap::{InboxSnapshot, Mailbox, Security, Session, Settings},
 	model::{ConnectionSettings, MailboxSettings, State},
 	rules::{ReplayCapture, RuleSave},
 	store::{ConnectionStore, SubmittedRuleSave},
@@ -25,6 +25,7 @@ const PEER_TIMEOUT: Duration = Duration::from_secs(5);
 fn settings(port: u16) -> ConnectionSettings {
 	ConnectionSettings {
 		display_name: "Invoices".to_owned(),
+		preview_revision: None,
 		mailbox: MailboxSettings {
 			server_address: "localhost".to_owned(),
 			port,
@@ -58,7 +59,7 @@ async fn connected_store() -> (ConnectionStore, MailboxSettings) {
 	let store = ConnectionStore::open(Path::new(":memory:")).unwrap();
 	let connection = store.insert(ACCOUNT.to_owned(), settings(143)).await.unwrap();
 	store.set_state(ACCOUNT, State::Connected, None).await.unwrap();
-	store.record_processed(ACCOUNT, inbox()).await.unwrap();
+	store.record_processed(ACCOUNT, inbox(), false).await.unwrap();
 	(store, connection.mailbox)
 }
 
@@ -88,6 +89,8 @@ async fn replay_watcher() -> Watcher {
 		id,
 		ready,
 		mailbox,
+		preview_revision: None,
+		reprocess: std::sync::Arc::new(tokio::sync::Notify::new()),
 	}
 }
 
@@ -211,6 +214,19 @@ async fn serve_replay_headers(listener: TcpListener, subject: &str) {
 			fetched.as_str(),
 		),
 	];
+	reply_to_commands(&mut stream, commands).await;
+	let mut line = String::new();
+	assert_eq!(
+		stream.read_line(&mut line).await.unwrap(),
+		0,
+		"Unexpected mailbox write {line:?}"
+	);
+}
+
+async fn reply_to_commands<'a>(
+	stream: &mut BufReader<TcpStream>,
+	commands: impl IntoIterator<Item = (&'a str, &'a str)>,
+) {
 	let mut line = String::new();
 	for (command, data) in commands {
 		stream.read_line(&mut line).await.unwrap();
@@ -222,11 +238,70 @@ async fn serve_replay_headers(listener: TcpListener, subject: &str) {
 			.unwrap();
 		line.clear();
 	}
-	assert_eq!(
-		stream.read_line(&mut line).await.unwrap(),
-		0,
-		"Unexpected mailbox write {line:?}"
-	);
+}
+
+#[tokio::test]
+async fn an_ineligible_reprocessing_candidate_needs_no_command_session() {
+	for (uid_validity, marked) in [(84, false), (83, true)] {
+		let mut watcher = replay_watcher().await;
+		watcher.store.set_dry_run(ACCOUNT, true).await.unwrap();
+		watcher.store.record_processed(ACCOUNT, inbox(), true).await.unwrap();
+		watcher.store.set_dry_run(ACCOUNT, false).await.unwrap();
+		let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+		watcher.mailbox = settings(listener.local_addr().unwrap().port()).mailbox;
+		let peer = tokio::spawn(serve_watcher_only(listener, uid_validity, marked));
+		let host = watcher.mailbox.imap_host();
+		let mut session = Session::connect(&watcher.mailbox.imap_settings(&host)).await.unwrap();
+		assert_eq!(session.is_marked(9), marked);
+
+		let last_scan = InboxSnapshot {
+			uid_validity,
+			uids: vec![9],
+		};
+		let mut mailbox = None;
+		let (_stop, mut stopped) = oneshot::channel();
+		let result = timeout(
+			PEER_TIMEOUT,
+			watcher.process_reprocessing(&last_scan, &mut session, &mut mailbox, &mut stopped),
+		)
+		.await
+		.unwrap();
+		assert!(
+			result.is_ok(),
+			"reprocessing opened a command session for an ineligible message"
+		);
+		assert!(watcher.store.next_dry_run_candidate(ACCOUNT).await.unwrap().is_none());
+		drop(session);
+		timeout(PEER_TIMEOUT, peer).await.unwrap().unwrap();
+	}
+}
+
+async fn serve_watcher_only(listener: TcpListener, uid_validity: u32, marked: bool) {
+	let (stream, _) = listener.accept().await.unwrap();
+	drop(listener);
+	let mut stream = BufReader::new(stream);
+	stream.write_all(b"* PREAUTH Test peer ready\r\n").await.unwrap();
+	let selected = format!("* 1 EXISTS\r\n* OK [UIDVALIDITY {uid_validity}] UIDs valid\r\n");
+	reply_to_commands(
+		&mut stream,
+		[
+			("CAPABILITY", "* CAPABILITY IMAP4rev1 IDLE MOVE\r\n"),
+			("SELECT INBOX", selected.as_str()),
+		],
+	)
+	.await;
+	let mut line = String::new();
+	stream.read_line(&mut line).await.unwrap();
+	assert!(line.ends_with(" IDLE\r\n"));
+	if marked {
+		stream
+			.write_all(b"* 1 FETCH (UID 9 FLAGS (\\Deleted))\r\n")
+			.await
+			.unwrap();
+	}
+	stream.write_all(b"+ idling\r\n").await.unwrap();
+	line.clear();
+	assert_eq!(stream.read_line(&mut line).await.unwrap(), 0);
 }
 
 #[tokio::test]
@@ -239,7 +314,7 @@ async fn a_replaced_mailbox_cannot_inherit_an_older_capture_with_the_same_uid() 
 	let old = store.replay_basis(ACCOUNT).await.unwrap().mailbox_revision;
 	store.update(ACCOUNT.to_owned(), settings(1143), true).await.unwrap();
 	store.set_state(ACCOUNT, State::Connected, None).await.unwrap();
-	store.record_processed(ACCOUNT, inbox()).await.unwrap();
+	store.record_processed(ACCOUNT, inbox(), false).await.unwrap();
 	let current = store.replay_basis(ACCOUNT).await.unwrap().mailbox_revision;
 
 	store

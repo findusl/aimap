@@ -9,12 +9,14 @@ The user wants to see which actions AIMAP intended to take on their mail and wha
 
 ## Business rules
 
-- Show one entry for each action collected from a matching rule on this connection. This applies to [incoming mail](uc-009-sort-incoming-email.md#business-rules), [inbox catch-up](uc-150-start-or-stop-imap-connection.md#mail-already-in-the-inbox), and [a saved rule applied to previously processed mail](uc-200-create-filtering-rule.md#apply-to-existing-inbox-mail-on-save). A change made by another mail client creates no separate entry.
+- Show one entry for each action collected from a matching rule on this connection. This applies to [incoming mail](uc-009-sort-incoming-email.md#business-rules), [inbox catch-up](uc-150-start-or-stop-imap-connection.md#mail-already-in-the-inbox), [a saved rule applied to previously processed mail](uc-200-create-filtering-rule.md#apply-to-existing-inbox-mail-on-save), and [dry-run reprocessing](uc-170-preview-connection-sorting.md). A change made by another mail client creates no separate entry.
 - Each entry identifies the rule by its title and the message by its subject and sender address when available. Show the intended action, the full destination folder path for a move, when the outcome was determined, and the outcome below.
 - Each entry keeps its original details, including the title of a rule later edited or deleted. The history belongs to the saved connection through [connection edits](uc-130-edit-imap-connection.md#business-rules) and can be viewed while the connection is stopped or reconnecting.
+- Identify entries from dry-run evaluations. Later previews and applied actions appear as new entries and leave earlier outcomes intact.
 
 | Outcome | What the user sees |
 | --- | --- |
+| Would perform | Dry run selected the action. No mailbox change was attempted. |
 | Performed by AIMAP | AIMAP made the requested change. |
 | Already done | AIMAP found the requested state already in place. For example, another client had already marked the message read or moved it to the intended folder. Disappearance from the inbox alone does not establish that the intended move happened. |
 | Failed | AIMAP attempted the action and it failed. Show the reason when known, including when the message disappeared during the attempt. |

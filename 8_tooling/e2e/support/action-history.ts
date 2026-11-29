@@ -10,7 +10,8 @@ export const moveTo = (folder: string) => 'Move to ' + folder;
 type Entry = {
   rule?: string;
   action: string;
-  outcome: typeof performed | 'Already done' | 'Failed' | 'Skipped';
+  outcome: typeof performed | 'Already done' | 'Failed' | 'Skipped' | 'Would perform';
+  dryRun?: boolean;
   sender?: string;
   at?: number;
   reason?: string | RegExp;
@@ -37,6 +38,10 @@ function historyRows(region: Locator) {
   return region.getByRole('list', { name: 'Recorded actions', exact: true }).getByRole('listitem');
 }
 
+export function rowsForSubject(region: Locator, subject: string) {
+  return historyRows(region).filter({ has: region.page().getByText(subject, { exact: true }) });
+}
+
 export async function expectEmptyHistory(region: Locator) {
   await expectNotice(region, 'no-recorded-actions');
   await expect(historyRows(region)).toHaveCount(0);
@@ -55,7 +60,7 @@ export async function historyTime(row: Locator) {
 
 export async function expectHistoryRows(region: Locator, subject: string, count: number) {
   const page = region.page();
-  const entries = historyRows(region).filter({ has: page.getByText(subject, { exact: true }) });
+  const entries = rowsForSubject(region, subject);
   if (count) {
     // The mail server can report an action before AIMAP has stored its outcome.
     await expect.poll(async () => {
@@ -68,13 +73,18 @@ export async function expectHistoryRows(region: Locator, subject: string, count:
 }
 
 export async function expectHistoryEntry(
-  entry: Locator, subject: string, { rule, action, outcome, sender, at, reason }: Entry,
+  entry: Locator, subject: string, { rule, action, outcome, sender, at, reason, dryRun }: Entry,
 ) {
   await expect(entry).toHaveCount(1);
   for (const value of [subject, rule, action, outcome, sender]) {
     if (value) await expect(entry.getByText(value, { exact: true })).toBeVisible();
   }
   if (at !== undefined) expect((await historyTime(entry)).millis).toBe(at);
+  if (dryRun !== undefined) {
+    const marker = entry.getByText('Dry run', { exact: true });
+    if (dryRun) await expect(marker).toBeVisible();
+    else await expect(marker).toBeHidden();
+  }
   if (reason) {
     const explanation = entry.getByTestId('action-reason');
     await expect(explanation).toBeVisible();

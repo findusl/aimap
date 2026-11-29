@@ -10,6 +10,7 @@ const connection = {
   username: 'operations',
   status: 'connected',
   hasStoredPassword: true,
+  dryRun: true,
 };
 
 test.beforeEach(async ({ page }) => {
@@ -20,6 +21,8 @@ test.beforeEach(async ({ page }) => {
 test('connections overview', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('connection-address')).toHaveText(connection.serverAddress);
+  await expect(page.getByRole('switch', { name: 'Dry run', exact: true })).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Reprocess', exact: true })).toBeEnabled();
   await expect(page).toHaveScreenshot('connections.png', { fullPage: true });
 });
 
@@ -45,33 +48,39 @@ test.describe('action history layout', () => {
     };
     await page.route('**/api/connections/operations/action-history', route => route.fulfill({ json: [
       {
+        ...message, ruleTitle: 'Preview supplier invoice filing', action: 'move',
+        destinationFolder: 'European Operations/Accounting and Procurement/Supplier Invoices/November 2026',
+        outcome: 'wouldPerform', dryRun: true,
+      },
+      {
         ...message, ruleTitle: 'Mark reviewed supplier invoices as read', action: 'markAsRead', outcome: 'skipped',
-        reason: 'An earlier move failed.',
+        reason: 'An earlier move failed.', dryRun: false,
       },
       {
         ...message, ruleTitle: 'File supplier invoices for review', action: 'move',
         destinationFolder: 'European Operations/Accounting and Procurement/Supplier Invoices/November 2026',
-        outcome: 'failed', reason: 'The mail server refused the move.',
+        outcome: 'failed', reason: 'The mail server refused the move.', dryRun: false,
       },
       {
         ruleTitle: 'File travel receipts', subject: 'Train receipt for November', action: 'move',
-        destinationFolder: 'Work/Travel receipts', outcome: 'alreadyDone', reason: advisory,
+        destinationFolder: 'Work/Travel receipts', outcome: 'alreadyDone', reason: advisory, dryRun: false,
         determinedAt: Date.UTC(2026, 10, 28, 15),
       },
       {
         ruleTitle: 'Mark internal notices as read', subject: 'Office hours in December',
-        action: 'markAsRead', outcome: 'alreadyDone', determinedAt: Date.UTC(2026, 10, 28, 12),
+        action: 'markAsRead', outcome: 'alreadyDone', determinedAt: Date.UTC(2026, 10, 28, 12), dryRun: false,
       },
       {
         ruleTitle: 'Archive weekly updates', subject: 'Weekly operations update', action: 'move',
-        destinationFolder: 'Work/Updates', outcome: 'performed', determinedAt: Date.UTC(2026, 10, 27, 15),
+        destinationFolder: 'Work/Updates', outcome: 'performed', determinedAt: Date.UTC(2026, 10, 27, 15), dryRun: false,
       },
     ] }));
     await page.goto('/');
     await page.getByRole('link', { name: 'Action history', exact: true }).click();
     const list = page.getByRole('list', { name: 'Recorded actions', exact: true });
     const actions = list.getByRole('listitem');
-    await expect(actions).toHaveCount(5);
+    await expect(actions).toHaveCount(6);
+    await expect(list.getByText('Dry run', { exact: true }).filter({ visible: true })).toHaveCount(1);
     const travel = actions.filter({ hasText: 'Train receipt for November' });
     await expect(travel.getByText('Already done', { exact: true })).toBeVisible();
     const reason = travel.getByTestId('action-reason');

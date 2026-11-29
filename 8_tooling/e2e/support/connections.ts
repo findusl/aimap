@@ -106,7 +106,7 @@ export class ConnectionScenario {
     await expect(row).toBeVisible();
     await expect(visibleValue(row, 'connection-address', serverAddress)).toBeVisible();
     await expect(visibleValue(row, 'connection-status', status)).toBeVisible({ timeout });
-    const toggle = row.getByRole('switch');
+    const toggle = row.getByRole('switch', { name: `Watch inbox for ${name}`, exact: true });
     await expect(toggle).toBeEnabled();
     await expect(toggle).toBeChecked({ checked: status !== 'Not connected' });
   }
@@ -120,7 +120,7 @@ export class ConnectionScenario {
   }
 
   async toggle(name: string) {
-    await this.row(name).getByRole('switch').click();
+    await this.row(name).getByRole('switch', { name: `Watch inbox for ${name}`, exact: true }).click();
   }
 
   async edit(name: string) {

@@ -26,12 +26,41 @@ function connectionItem(actions) {
   const status = element.querySelector('[data-testid="connection-status"]');
   const failure = element.querySelector('[data-start-failure]');
   const activity = element.querySelector('[data-activity]');
+  const dryRun = element.querySelector('[data-dry-run]');
+  const reprocess = element.querySelector('[data-reprocess]');
+  const dryRunStatus = element.querySelector('[data-dry-run-status]');
   const rules = element.querySelector('[data-rules]');
   const actionHistory = element.querySelector('[data-action-history]');
   const edit = element.querySelector('[data-edit]');
   const remove = element.querySelector('[data-delete]');
   let current;
   let busy = false;
+  let dryRunBusy = false;
+
+  function showDryRunStatus(message = '', kind = '') {
+    dryRunStatus.textContent = message;
+    dryRunStatus.className = kind ? `notice ${kind}` : 'notice';
+    dryRunStatus.hidden = !message;
+  }
+
+  function updateDryRunControls() {
+    dryRun.setAttribute('aria-checked', Boolean(current.dryRun));
+    dryRun.disabled = dryRunBusy;
+    reprocess.disabled = dryRunBusy || !current.dryRun;
+  }
+
+  async function runDryRunRequest(operation) {
+    if (dryRunBusy) return;
+    dryRunBusy = true;
+    updateDryRunControls();
+    showDryRunStatus();
+    try {
+      await operation();
+    } finally {
+      dryRunBusy = false;
+      updateDryRunControls();
+    }
+  }
 
   function update(connection) {
     if (connection.displayName !== current?.displayName) {
@@ -58,6 +87,7 @@ function connectionItem(actions) {
       actionHistory.href = actions.actionHistoryUrl(connection.id);
     }
     current = connection;
+    updateDryRunControls();
   }
 
   activity.addEventListener('click', async () => {
@@ -73,6 +103,12 @@ function connectionItem(actions) {
       edit.disabled = remove.disabled = false;
     }
   });
+  dryRun.addEventListener('click', () => runDryRunRequest(
+    () => actions.setDryRun(current, !current.dryRun, showDryRunStatus),
+  ));
+  reprocess.addEventListener('click', () => runDryRunRequest(
+    () => actions.reprocessDryRun(current, showDryRunStatus),
+  ));
   edit.addEventListener('click', () => actions.openEditor(current));
   remove.addEventListener('click', () => actions.confirmDelete(current, remove));
   followDetail(rules, () => actions.openRules(current));
@@ -120,7 +156,7 @@ export function activateOverview(root, { signal, feedback, routes }) {
     for (const connection of connections) {
       let item = items.get(connection.id);
       if (!item) {
-        item = connectionItem({ ...routes, setActivity, confirmDelete });
+        item = connectionItem({ ...routes, setActivity, setDryRun, reprocessDryRun, confirmDelete });
         items.set(connection.id, item);
       }
       item.update(connection);
@@ -193,6 +229,24 @@ export function activateOverview(root, { signal, feedback, routes }) {
       } else {
         showNotice(`Could not stop ${connection.displayName}.`, 'manual-stop-failed', 'error');
       }
+    });
+  }
+
+  function setDryRun(connection, enabled, showStatus) {
+    const path = `${connectionPath(connection.id)}/dry-run`;
+    return mutate(path, { method: 'PUT', body: { enabled } }, (updated) => {
+      items.get(updated.id)?.update(updated);
+    }, (error) => {
+      showStatus(errorMessage(error, 'Could not change dry-run mode.'), 'error');
+    });
+  }
+
+  function reprocessDryRun(connection, showStatus) {
+    const path = `${connectionPath(connection.id)}/dry-run/reprocess`;
+    return mutate(path, { method: 'POST', emptyAccepted: true }, () => {
+      showStatus('Reprocessing requested.', 'success');
+    }, (error) => {
+      showStatus(errorMessage(error, 'Could not request reprocessing.'), 'error');
     });
   }
 

@@ -172,6 +172,24 @@ h2 {
   color: #674900;
 }
 
+.action-outcomes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.action-outcome[data-outcome="wouldPerform"] {
+  background: #e8eff9;
+  color: #214c78;
+}
+
+.action-preview {
+  background: transparent;
+  color: var(--muted);
+  padding-inline: 0.25rem;
+}
+
 .action-details {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -209,7 +227,13 @@ h2 {
   text-underline-offset: 0.18em;
 }
 
-.watch-toggle {
+.dry-run-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.switch-button {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -234,7 +258,7 @@ h2 {
   content: "";
 }
 
-.watch-toggle[aria-checked="true"] .toggle-track {
+.switch-button[aria-checked="true"] .toggle-track {
   justify-content: end;
   background: var(--primary);
 }
