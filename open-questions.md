@@ -1,14 +1,5 @@
 # Open questions
 
-## When does a reversible IMAP deletion flag stop sorting?
-
-[UC 009](1_features/uc-009-sort-incoming-email.md#the-email-was-deleted-during-sorting) covers an email deleted during sorting. IMAP also permits marking a message `\Deleted` while it remains fetchable and can still be restored before expunge.
-
-- Stop when AIMAP observes `\Deleted`. Continue the current behavior so the user's deletion intent also prevents sending the body to the AI provider.
-- Stop when the message has been expunged. A flagged email would still be eligible for AI evaluation while another client can undo the flag.
-
-Prefer treating the flag as a stop signal. Decide separately whether clearing the flag later makes the same message eligible again.
-
 ## What should an opted-in rule save show if its mailbox changes during the inbox check?
 
 [UC 200](1_features/uc-200-create-filtering-rule.md#apply-to-existing-inbox-mail-on-save) scopes the saved run to the inbox that was checked. A change to a different mailbox during capture can invalidate that check.

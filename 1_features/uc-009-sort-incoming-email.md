@@ -27,6 +27,12 @@ Sorting starts immediately when a new email arrives in the inbox.
 
 Record the email as processed.
 
+### The email is marked for deletion
+
+When the service observes the IMAP `\Deleted` flag, it skips the email and continues with other arrivals. While the flag is set, it sends no further questions about the email to the AI provider and takes no further rule actions. If the service observes the flag while waiting for an AI answer, it continues sorting other arrivals without waiting for that answer.
+
+If another mail client clears the flag while the email is still in the inbox, an active connection automatically sorts it if that connection has no processing outcome for it. A connection keeps any outcome it recorded before the flag was set.
+
 ### The email was deleted during sorting
 
 The service stops processing that email and continues with other arrivals.

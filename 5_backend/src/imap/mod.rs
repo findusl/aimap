@@ -1,6 +1,7 @@
 mod folders;
 #[cfg(test)]
 mod idle_notification_tests;
+mod inbox;
 mod mailbox;
 mod protocol;
 mod tls;
@@ -18,11 +19,11 @@ use imap_next::{
 };
 use tokio::time::{Instant, timeout, timeout_at};
 
-use self::protocol::Protocol;
 pub(crate) use self::{
 	folders::list_folders,
 	mailbox::{Mailbox, MessageLocation, MoveResult, inbox_snapshot},
 };
+use self::{inbox::Inbox, protocol::Protocol};
 
 pub(crate) const INBOX: &str = "INBOX";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
@@ -135,6 +136,7 @@ pub(crate) struct InboxSnapshot {
 pub(crate) struct Session {
 	protocol: Protocol,
 	idle: Idle,
+	inbox: Inbox,
 }
 
 struct Idle {
@@ -157,56 +159,71 @@ impl Session {
 		}
 		select_inbox(&mut protocol).await?;
 		protocol.inbox_changed = false;
-		let idle = enter_idle(&mut protocol).await?;
-		Ok(Self { protocol, idle })
+		let mut inbox = Inbox::default();
+		let idle = enter_idle(&mut protocol, &mut inbox).await?;
+		Ok(Self { protocol, idle, inbox })
 	}
 
-	/// Read the current UIDs and reenter IDLE. Drop the session after an error or cancellation.
+	/// Read eligible UIDs and reenter IDLE. Drop the session after an error or cancellation.
 	pub(crate) async fn scan_inbox(&mut self) -> Result<InboxSnapshot, Failure> {
 		timeout(COMMAND_TIMEOUT, self.scan())
 			.await
 			.map_err(|_| Failure::Timeout)?
 	}
 
+	#[expect(
+		clippy::too_many_lines,
+		reason = "Include flag updates through IDLE acknowledgement in the live snapshot"
+	)]
 	async fn scan(&mut self) -> Result<InboxSnapshot, Failure> {
 		self.protocol.finish_idle(&self.idle.tag).await?;
 		self.protocol.inbox_changed = false;
-		let uids = fetch_uids(&mut self.protocol).await?;
-		self.idle = enter_idle(&mut self.protocol).await?;
+		self.inbox = Inbox::default();
+		let fetch = CommandBody::fetch("1:*", vec![MessageDataItemName::Uid, MessageDataItemName::Flags], true)
+			.expect("valid UID range");
+		self.protocol
+			.command(fetch, Failure::Scan, |event| {
+				self.inbox.observe(&event);
+			})
+			.await?;
+		self.idle = enter_idle(&mut self.protocol, &mut self.inbox).await?;
 		let uid_validity = self.protocol.uid_validity.ok_or(Failure::InboxIdentity)?.get();
-		Ok(InboxSnapshot { uid_validity, uids })
+		Ok(InboxSnapshot {
+			uid_validity,
+			uids: self.inbox.eligible_uids(),
+		})
+	}
+
+	pub(crate) fn is_marked(&self, uid: u32) -> bool {
+		self.inbox.is_marked(uid)
 	}
 
 	/// Wake on an inbox change or when IDLE needs renewal. Follow either wakeup with a scan.
 	pub(crate) async fn wait_for_change(&mut self) -> Result<(), Failure> {
 		while !self.protocol.inbox_changed {
-			let Ok(event) = timeout_at(self.idle.renew_at, self.protocol.next()).await else {
+			let Ok(update) = timeout_at(self.idle.renew_at, self.read_update()).await else {
 				break;
 			};
-			if let Event::IdleRejected { .. }
-			| Event::StatusReceived {
-				status: Status::Tagged(_),
-			} = event?
-			{
-				return Err(Failure::LostContact);
-			}
+			update?;
 		}
 		Ok(())
 	}
 
-	/// Keep receiving while sorting uses a separate session. The next scan still sees changes.
-	pub(crate) async fn wait_for_contact_loss(&mut self) {
-		loop {
-			match self.protocol.next().await {
-				Ok(
-					Event::IdleRejected { .. }
-					| Event::StatusReceived {
-						status: Status::Tagged(_),
-					},
-				)
-				| Err(_) => return,
-				Ok(_) => (),
-			}
+	/// Observe the inbox while a separate command session sorts one email.
+	pub(crate) async fn wait_during_sorting(&mut self, mut skip: impl FnMut(&Self) -> bool) -> Result<(), Failure> {
+		while !skip(self) {
+			self.read_update().await?;
+		}
+		Ok(())
+	}
+
+	async fn read_update(&mut self) -> Result<(), Failure> {
+		match idle_event(&mut self.protocol, &mut self.inbox).await? {
+			Event::IdleRejected { .. }
+			| Event::StatusReceived {
+				status: Status::Tagged(_),
+			} => Err(Failure::LostContact),
+			_ => Ok(()),
 		}
 	}
 }
@@ -252,10 +269,10 @@ fn reported_uid_validity(event: Event) -> Option<NonZeroU32> {
 	}
 }
 
-async fn enter_idle(protocol: &mut Protocol) -> Result<Idle, Failure> {
+async fn enter_idle(protocol: &mut Protocol, inbox: &mut Inbox) -> Result<Idle, Failure> {
 	let tag = protocol.enqueue(CommandBody::Idle);
 	loop {
-		match protocol.next().await? {
+		match idle_event(protocol, inbox).await? {
 			Event::IdleAccepted { .. } => {
 				return Ok(Idle {
 					tag,
@@ -266,6 +283,12 @@ async fn enter_idle(protocol: &mut Protocol) -> Result<Idle, Failure> {
 			_ => {}
 		}
 	}
+}
+
+async fn idle_event(protocol: &mut Protocol, inbox: &mut Inbox) -> Result<Event, Failure> {
+	let event = protocol.next().await?;
+	protocol.inbox_changed |= inbox.observe(&event);
+	Ok(event)
 }
 
 async fn fetch_uids(protocol: &mut Protocol) -> Result<Vec<u32>, Failure> {

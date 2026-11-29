@@ -382,3 +382,25 @@ chainCase('037-06', '015', { timeout: 150_000 }, async ({ chain, step }) => {
   await expectMessage(mailbox, earlier, receipts, true);
   await expectSortingState(account, [fileAndRead]);
 });
+
+chainCase('003-05', '014', {}, async ({ chain, scenario, step }) => {
+  const account = chain.first;
+  const { mailbox, ui } = account;
+  step(1);
+  const [flagged, ordinary] = await mailbox.deliverBatch([
+    { subject: 'invoice marked for deletion', deleted: true },
+    { subject: 'ordinary invoice' },
+  ]);
+  await scenario.toggle(account.name);
+  await scenario.expectState(account, 'Connected');
+
+  step(2);
+  await ui.create(readInvoices, { applyExisting: true });
+  await expectMessage(mailbox, ordinary, 'INBOX', true, { deleted: false });
+  await expectMessage(mailbox, flagged, 'INBOX', false, { deleted: true });
+
+  step(3);
+  await mailbox.setDeleted(flagged, false);
+  await expectMessage(mailbox, flagged, 'INBOX', true, { deleted: false });
+  await expectSortingState(account, [readInvoices]);
+});

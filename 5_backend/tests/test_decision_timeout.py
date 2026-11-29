@@ -1,36 +1,13 @@
 """Verifies BT 003 in 2_backend-tests/bt-003-ai-decision-timeout.md."""
 
 import json
-import os
 from pathlib import Path
 import sqlite3
-import subprocess
 import tempfile
 import unittest
 from urllib.request import urlopen
 
-from backend_support import Fixture, PASSWORD, ROOT, USERNAME, post_json, start_backend, wait_for
-
-
-class DeciderFixture(Fixture):
-    def __init__(self):
-        binary = ROOT / '8_tooling/e2e/fixtures/target/debug' / (
-            'aimap-ai-fixture.exe' if os.name == 'nt' else 'aimap-ai-fixture'
-        )
-        self.process = subprocess.Popen(
-            [binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-            env={**os.environ, 'AIMAP_DECIDER_BIND_HOST': '127.0.0.1', 'AIMAP_DECIDER_PORT': '0'},
-        )
-        try:
-            ready = self.process.stdout.readline()
-            if not ready:
-                raise RuntimeError('Decision fixture exited before reporting readiness')
-            port = json.loads(ready)['ready']['port']
-        except BaseException:
-            self.close()
-            raise
-        self.url = f'http://127.0.0.1:{port}/v1/systemone'
-        self.next_id = 1
+from backend_support import DeciderFixture, Fixture, PASSWORD, USERNAME, post_json, start_backend, wait_for
 
 
 class DecisionTimeoutTest(unittest.TestCase):

@@ -28,6 +28,8 @@ Read message data for the requested UID and BODY section. A text rule requests a
 
 If the server reports a different UIDVALIDITY while a mailbox selection is already established, end the current operation with an identity failure. Abandon that command session so a flag recheck cannot use the old UID on it. [IMAP message identifiers](https://www.rfc-editor.org/rfc/rfc9051.html#section-2.3.1.1)
 
+For live arrival scans, read UIDs with their flags and exclude messages marked `\Deleted` before fetching rule inputs. Apply unsolicited flag updates in wire order, using the selected mailbox's sequence-to-UID mapping when an update omits the UID. A flag update received during the scan or before IDLE is acknowledged affects the resulting snapshot. [UC 009 — The email is marked for deletion](../1_features/uc-009-sort-incoming-email.md#the-email-is-marked-for-deletion) · [IMAP FETCH updates](https://www.rfc-editor.org/rfc/rfc3501.html#section-7.4.2)
+
 ### IMAP move actions
 
 Use native `UID MOVE` to move a message between folders. It is available through the advertised `MOVE` extension or in an active IMAP4rev2 session. A server that advertises both revisions operates in IMAP4rev1 compatibility mode until IMAP4rev2 is explicitly enabled. If native move is unavailable, report an action failure before changing the mailbox. IDLE, folder lookup and read actions can still use the connection. [IMAP MOVE](https://www.rfc-editor.org/rfc/rfc6851.html#section-3.3) · [IMAP4rev2 compatibility](https://www.rfc-editor.org/rfc/rfc9051.html#appendix-A)

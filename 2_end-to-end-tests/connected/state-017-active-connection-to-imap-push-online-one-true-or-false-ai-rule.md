@@ -67,3 +67,17 @@ The connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 1. Deliver an identified unread email whose complete encoded size is 100 MiB (104,857,600 bytes), including a short readable message and a large CSV attachment. Give it the subject “Document delivery” and put “Payment received for order NW-903” only in its readable body. Arrange a yes answer when the provider receives that evidence for this message's receipt question.
 2. Verify that the provider receives the receipt question for this message and returns the scripted answer. Verify that the sole copy is read in Work/Receipts and still measures 100 MiB.
 3. Deliver an identified ordinary-size unread follow-up. Give it separate receipt evidence in its body and arrange a yes answer for it. Verify a successful receipt decision for the follow-up and that its sole copy is read in Work/Receipts. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).
+
+## TC 017-09 — Skip mail marked for deletion and sort the next arrival
+
+**Use case** — [UC 009 — The email is marked for deletion](../../1_features/uc-009-sort-incoming-email.md#the-email-is-marked-for-deletion).
+
+1. Deliver two identified unread messages together in order. Deliver the first with the reversible IMAP `\Deleted` flag set. Arrange a yes answer for either message.
+2. Verify that the later message is read in Work/Receipts. The flagged message is still present once in the inbox, unread and marked for deletion, and the provider received no question about it. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).
+
+## TC 017-10 — Clearing the deletion flag retries only mail the connection has yet to process
+
+**Use case** — [UC 009 — The email is marked for deletion](../../1_features/uc-009-sort-incoming-email.md#the-email-is-marked-for-deletion).
+
+1. Deliver three identified unread messages together in order. Arrange no answers for the first and third. Arrange a yes answer for the second and deliver it marked for deletion. Verify that the provider answers the third message's question, the first stays unread in the inbox after its decision, and the second stays unread and marked in the inbox with no provider request.
+2. Mark the first message for deletion and verify the flag is set. Arrange a yes answer if asked again. With the connection still active, clear the first message's deletion flag, then the second's. Verify that the second now receives exactly one question and is read in Work/Receipts, with no other mail delivered to trigger sorting. The first remains unread in the inbox with the flag cleared, and the provider received only its original question. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).

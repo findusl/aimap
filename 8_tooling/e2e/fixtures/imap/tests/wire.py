@@ -267,6 +267,35 @@ class ImapWireTest(unittest.TestCase):
         self.assertTrue(fixture.request('clearedReadDuringStore', message=invoice))
         self.assertEqual(fixture.request('inspect', ids=[invoice])[invoice][0]['read'], False)
 
+    def test_idle_reports_reversible_deletion_without_changing_uid_or_read_flag(self):
+        fixture = Fixture()
+        self.addCleanup(fixture.close)
+        message = 'reversible-deletion@example.test'
+        fixture.request('deliver', messages=[
+            {'id': message, 'subject': 'Invoice', 'deleted': True, 'read': True},
+        ])
+        with imaplib.IMAP4('127.0.0.1', fixture.port, timeout=5) as client:
+            client.login(USERNAME, PASSWORD)
+            self.assertEqual(client.select('INBOX'), ('OK', [b'1']))
+            flags, = client.uid('FETCH', '1', '(UID FLAGS)')[1]
+            self.assertIn(rb'UID 1 FLAGS (\Deleted \Seen)', flags)
+
+        with socket.create_connection(('127.0.0.1', fixture.port), timeout=5) as watcher:
+            with watcher.makefile('rb') as stream:
+                self.assertTrue(stream.readline().startswith(b'* OK'))
+                watcher.sendall(f'a1 LOGIN {USERNAME} {PASSWORD}\r\na2 SELECT INBOX\r\na3 IDLE\r\n'.encode())
+                while True:
+                    line = stream.readline()
+                    self.assertTrue(line, 'Client disconnected before IDLE')
+                    if line.startswith(b'+'):
+                        break
+                fixture.request('setDeleted', message=message, deleted=False)
+                self.assertEqual(stream.readline(), b'* 1 FETCH (UID 1 FLAGS (\\Seen))\r\n')
+                fixture.request('setDeleted', message=message, deleted=True)
+                self.assertEqual(stream.readline(), b'* 1 FETCH (UID 1 FLAGS (\\Deleted \\Seen))\r\n')
+        copy, = fixture.request('inspect', ids=[message])[message]
+        self.assertEqual((copy['folder'], copy['read'], copy['deleted']), ('INBOX', True, True))
+
     def test_idle_and_scoped_mutation_refusals(self):
         fixture = Fixture()
         self.addCleanup(fixture.close)

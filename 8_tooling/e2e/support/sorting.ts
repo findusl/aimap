@@ -5,9 +5,10 @@ import { fileReceipts, receipts, RuleUI, text, textExamples, textFields, type Ru
 
 export async function expectMessage(
   mailbox: ImapMailbox, id: string, folder: string, read: boolean,
-  options: { sizeBytes?: number; timeout?: number } = {},
+  options: { deleted?: boolean; sizeBytes?: number; timeout?: number } = {},
 ) {
   const expected: Partial<StoredMessage> = { folder, read };
+  if (options.deleted !== undefined) expected.deleted = options.deleted;
   if (options.sizeBytes !== undefined) expected.sizeBytes = options.sizeBytes;
   // Compare the complete set of copies, including any left in the inbox.
   await expect.poll(() => mailbox.inspectAll(id), {

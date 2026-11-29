@@ -161,6 +161,13 @@ enum Command {
 		message: String,
 		read: bool,
 	},
+	SetDeleted {
+		message: String,
+		deleted: bool,
+	},
+	MarkDeletedAfterBody {
+		message: String,
+	},
 	Move {
 		message: String,
 		folder: String,
@@ -220,6 +227,8 @@ fn control(state: &mut State, command: Command, changes: &watch::Sender<()>) -> 
 		Command::Rejections { message, action } => return Ok(json!(mailbox.rejections(message, action))),
 		Command::AddFolder { folder } => mailbox.add_folder(&folder),
 		Command::SetRead { message, read } => mailbox.set_read(&message, read)?,
+		Command::SetDeleted { message, deleted } => mailbox.set_deleted(&message, deleted)?,
+		Command::MarkDeletedAfterBody { message } => mailbox.schedule_deleted_after_body(message),
 		Command::Move { message, folder } => mailbox.move_message(&message, &folder)?,
 		Command::Remove { message } => mailbox.remove(&message)?,
 		Command::Reject {

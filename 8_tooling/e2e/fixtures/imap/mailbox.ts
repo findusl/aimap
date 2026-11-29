@@ -36,6 +36,7 @@ export interface Delivery {
   body?: string;
   folder?: string;
   read?: boolean;
+  deleted?: boolean;
   sizeBytes?: number;
   padWithAttachment?: boolean;
 }
@@ -43,6 +44,7 @@ export interface Delivery {
 export interface StoredMessage {
   folder: string;
   read: boolean;
+  deleted: boolean;
   sizeBytes: number;
 }
 
@@ -149,6 +151,7 @@ export class ImapMailbox {
   }
 
   async setRead(message: string, read: boolean) { await this.process.request({ command: 'setRead', message, read }); }
+  async setDeleted(message: string, deleted: boolean) { await this.process.request({ command: 'setDeleted', message, deleted }); }
   async move(message: string, folder: string) { await this.process.request({ command: 'move', message, folder }); }
   async remove(message: string) { await this.process.request({ command: 'remove', message }); }
 

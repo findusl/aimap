@@ -12,33 +12,37 @@ use self::{
 	message::{Email, Headers},
 };
 
+/// Return whether the message finished evaluation and any applicable actions.
 pub(crate) async fn sort_message_with_moves(
 	mailbox: &mut Mailbox,
 	location: &MessageLocation,
 	filters: &[Filter],
 	on_move: impl FnMut(&MessageLocation),
 	on_actions: impl FnOnce(),
-) -> Result<(), Error> {
-	let actions = evaluate_message(mailbox, location, filters).await?;
-	if !actions.is_empty() {
-		on_actions();
-		apply_actions(mailbox, location, &actions, on_move).await?;
+	is_marked: impl Fn() -> bool,
+) -> Result<bool, Error> {
+	let Some(actions) = evaluate_message(mailbox, location, filters).await? else {
+		return Ok(false);
+	};
+	if actions.is_empty() {
+		return Ok(true);
 	}
-	Ok(())
+	on_actions();
+	apply_actions(mailbox, location, &actions, on_move, is_marked).await
 }
 
 pub(crate) async fn evaluate_message<'a>(
 	mailbox: &mut Mailbox,
 	location: &MessageLocation,
 	filters: &'a [Filter],
-) -> Result<Vec<&'a Actions>, Error> {
+) -> Result<Option<Vec<&'a Actions>>, Error> {
 	let mut evaluation = Evaluation {
 		mailbox,
 		location,
 		headers: None,
 		state: None,
 	};
-	Ok(evaluation.matching_actions(filters).await?.unwrap_or_default())
+	evaluation.matching_actions(filters).await
 }
 
 struct Evaluation<'a> {
@@ -133,7 +137,7 @@ impl Evaluation<'_> {
 
 	#[expect(
 		clippy::too_many_lines,
-		reason = "Fetch the body once and recheck the message after the remote decision"
+		reason = "Fetch the body once and check the message before and after each remote decision"
 	)]
 	async fn ask(&mut self, question: Question<'_>, minimum_confidence_percent: f64) -> Result<Option<bool>, Error> {
 		if self.state.is_none() {
@@ -143,6 +147,9 @@ impl Evaluation<'_> {
 			let Email { headers, state } = tokio::task::spawn_blocking(move || Email::parse(&raw)).await??;
 			self.headers = Some(headers);
 			self.state = Some(state);
+		}
+		if self.mailbox.flags(self.location).await?.is_none() {
+			return Ok(None);
 		}
 		let state = self.state.as_ref().expect("the email was fetched");
 		let probability = DecisionClient::configured()?.probability(state, question).await;
@@ -183,12 +190,16 @@ pub(crate) async fn apply_actions(
 	location: &MessageLocation,
 	actions: &[&Actions],
 	mut on_move: impl FnMut(&MessageLocation),
-) -> Result<(), Error> {
+	is_marked: impl Fn() -> bool,
+) -> Result<bool, Error> {
 	let mut location = location.clone();
 	let mut actions = ordered_actions(actions).peekable();
 	while let Some(action) = actions.next() {
+		if is_marked() {
+			return Ok(false);
+		}
 		match action {
-			Action::Move(destination) => match mailbox.move_message(&location, destination).await? {
+			Action::Move(destination) => match mailbox.move_message(&location, destination, &is_marked).await? {
 				MoveResult::Moved(moved) => {
 					if moved != location {
 						on_move(&moved);
@@ -196,11 +207,12 @@ pub(crate) async fn apply_actions(
 					location = moved;
 				}
 				MoveResult::Unlocated if actions.peek().is_some() => return Err(imap::Failure::MoveMessage.into()),
-				MoveResult::Missing | MoveResult::Unlocated => break,
+				MoveResult::Missing => return Ok(false),
+				MoveResult::Unlocated => return Ok(true),
 			},
-			Action::MarkRead if !mailbox.mark_read(&location).await? => break,
+			Action::MarkRead if !mailbox.mark_read(&location, &is_marked).await? => return Ok(false),
 			Action::MarkRead => {}
 		}
 	}
-	Ok(())
+	Ok(true)
 }

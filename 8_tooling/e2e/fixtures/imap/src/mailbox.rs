@@ -73,6 +73,7 @@ pub struct Mailbox {
 	delivered: BTreeSet<String>,
 	refusals: BTreeSet<(String, Action)>,
 	read_before_refusal: BTreeSet<String>,
+	deleted_after_body: BTreeSet<String>,
 	unread_during_store: BTreeMap<String, bool>,
 	rejections: BTreeMap<(String, Action), Vec<Vec<String>>>,
 }
@@ -87,6 +88,7 @@ pub struct Delivery {
 	body: Option<String>,
 	folder: Option<String>,
 	read: Option<bool>,
+	deleted: Option<bool>,
 	size_bytes: Option<usize>,
 	#[serde(default)]
 	pad_with_attachment: bool,
@@ -97,6 +99,7 @@ pub struct Delivery {
 pub struct StoredMessage<'a> {
 	pub folder: &'a str,
 	pub read: bool,
+	pub deleted: bool,
 	pub size_bytes: usize,
 }
 
@@ -110,6 +113,7 @@ impl Mailbox {
 			delivered: BTreeSet::new(),
 			refusals: BTreeSet::new(),
 			read_before_refusal: BTreeSet::new(),
+			deleted_after_body: BTreeSet::new(),
 			unread_during_store: BTreeMap::new(),
 			rejections: BTreeMap::new(),
 		};
@@ -177,6 +181,7 @@ impl Mailbox {
 					locations.entry(id).or_default().push(StoredMessage {
 						folder: path,
 						read: message.flags.contains(SEEN),
+						deleted: message.flags.contains(DELETED),
 						size_bytes: message.raw.len(),
 					});
 				}
@@ -200,14 +205,30 @@ impl Mailbox {
 	}
 
 	pub fn set_read(&mut self, id: &str, read: bool) -> Result<(), String> {
+		self.set_flag(id, SEEN, read)
+	}
+
+	pub fn set_deleted(&mut self, id: &str, deleted: bool) -> Result<(), String> {
+		self.set_flag(id, DELETED, deleted)
+	}
+
+	fn set_flag(&mut self, id: &str, flag: &str, enabled: bool) -> Result<(), String> {
 		let (path, index) = self.locate(id)?;
 		let flags = &mut self.folders.get_mut(&path).unwrap().messages[index].flags;
-		if read {
-			flags.insert(SEEN.to_owned());
+		if enabled {
+			flags.insert(flag.to_owned());
 		} else {
-			flags.remove(SEEN);
+			flags.remove(flag);
 		}
 		Ok(())
+	}
+
+	pub fn schedule_deleted_after_body(&mut self, id: String) {
+		self.deleted_after_body.insert(id);
+	}
+
+	pub fn take_deleted_after_body(&mut self, message: &Message) -> bool {
+		message.id.as_ref().is_some_and(|id| self.deleted_after_body.remove(id))
 	}
 
 	pub fn move_message(&mut self, id: &str, target: &str) -> Result<(), String> {
@@ -348,11 +369,10 @@ impl Delivery {
 			raw.extend_from_slice(body);
 		}
 		raw.extend_from_slice(ending);
-		let flags = self
-			.read
-			.unwrap_or(false)
-			.then(|| SEEN.to_owned())
+		let flags = [(self.read, SEEN), (self.deleted, DELETED)]
 			.into_iter()
+			.filter(|(enabled, _)| enabled.unwrap_or(false))
+			.map(|(_, flag)| flag.to_owned())
 			.collect();
 		let mut message = Message::new(raw, flags, date);
 		message.id = Some(self.id.clone());

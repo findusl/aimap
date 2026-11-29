@@ -30,3 +30,10 @@ The connected account and its saved rule meet [State 017 — Active connection t
 1. Keep the original reply on hold. Arrange for any further receipt question about that message to return true. Open **Edit rule** for **File AI receipts**, select the option to apply it to previously processed inbox mail, and save.
 2. Release the original reply as false. Deliver a fresh unread message for which the provider answers true.
 3. Verify the fresh message is read in Work/Receipts. The earlier one remains unread in the inbox, and the provider received only its original question for it. The destination is [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).
+
+## TC 024-05 — A deletion flag lets the next receipt proceed while the original answer is held
+
+**Use case** — [UC 009 — The email is marked for deletion](../../1_features/uc-009-sort-incoming-email.md#the-email-is-marked-for-deletion).
+
+1. While the provider holds the original answer, mark the pending message for deletion in the inbox. Verify that its only copy is unread and has the reversible deletion flag.
+2. Deliver a later unread receipt and arrange a yes answer for it. With the original reply still withheld, verify that the later receipt is read in Work/Receipts. The first stays unread and marked in the inbox, and the provider received only its original question. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).

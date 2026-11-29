@@ -39,3 +39,11 @@
 1. Reopen **Edit** and check that the expected server and username are saved. The editor indicates a stored password and the replacement field is empty. [UC 130](../../1_features/uc-130-edit-imap-connection.md#business-rules)
 2. Select **Test connection** without entering a password. The saved endpoint accepts the login and the editor reports success.
 3. Return to **Connections**. The toggle is still off and the destination is [State 003](state-003-manually-stopped-connection-to-imap-push-online-no-rules.md).
+
+## TC 003-05 — Mail marked for deletion during catch-up can be sorted after restoration
+
+**Use case** — [UC 009 — The email is marked for deletion](../../1_features/uc-009-sort-incoming-email.md#the-email-is-marked-for-deletion). [UC 150 — Mail already in the inbox](../../1_features/uc-150-start-or-stop-imap-connection.md#mail-already-in-the-inbox) · [UC 200 — Apply to existing inbox mail on save](../../1_features/uc-200-create-filtering-rule.md#apply-to-existing-inbox-mail-on-save).
+
+1. Deliver two identified unread invoices to the inbox while the connection is stopped. Deliver the first with the reversible IMAP `\Deleted` flag set. Start the connection and verify **Connected**.
+2. Save a rule that marks invoices as read and select **Apply to previously processed mail still in the inbox**. Verify that the second invoice becomes read and the first stays unread and marked for deletion.
+3. Clear the first invoice's deletion flag without restarting the connection or delivering any more mail. Verify that the invoice becomes read in the inbox and the connection reaches [State 014 — Active connection to IMAP_PUSH (online), one mark-as-read rule](../connected/state-014-active-connection-to-imap-push-online-one-mark-as-read-rule.md).

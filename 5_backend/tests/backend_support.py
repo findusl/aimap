@@ -16,6 +16,27 @@ sys.path.insert(1, str(ROOT / '8_tooling/e2e/fixtures/ai/tests'))
 from wire import Fixture, PASSWORD, USERNAME
 
 
+class DeciderFixture(Fixture):
+    def __init__(self):
+        binary = ROOT / '8_tooling/e2e/fixtures/target/debug' / (
+            'aimap-ai-fixture.exe' if os.name == 'nt' else 'aimap-ai-fixture'
+        )
+        self.process = subprocess.Popen(
+            [binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+            env={**os.environ, 'AIMAP_DECIDER_BIND_HOST': '127.0.0.1', 'AIMAP_DECIDER_PORT': '0'},
+        )
+        try:
+            ready = self.process.stdout.readline()
+            if not ready:
+                raise RuntimeError('Decision fixture exited before reporting readiness')
+            port = json.loads(ready)['ready']['port']
+        except BaseException:
+            self.close()
+            raise
+        self.url = f'http://127.0.0.1:{port}/v1/systemone'
+        self.next_id = 1
+
+
 def post_json(url, data):
     return send_json('POST', url, data)
 

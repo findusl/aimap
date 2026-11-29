@@ -1,8 +1,12 @@
-use std::time::Duration;
+use std::{
+	sync::atomic::{AtomicBool, Ordering},
+	time::Duration,
+};
 
 use tokio::{
 	io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
 	net::{TcpListener, TcpStream},
+	sync::oneshot,
 	task::JoinHandle,
 	time::timeout,
 };
@@ -31,8 +35,8 @@ async fn uidplus_without_native_move_leaves_the_mailbox_untouched() {
 	for capabilities in ["IMAP4rev1 IDLE UIDPLUS", "IMAP4rev1 IMAP4rev2 IDLE UIDPLUS ENABLE"] {
 		let (mut mailbox, peer) = connect_peer(capabilities, &[FLAGS, mark_read]).await;
 		let source = MessageLocation::inbox(7, 9);
-		let moved = mailbox.move_message(&source, "Archive").await;
-		let read = mailbox.mark_read(&source).await;
+		let moved = mailbox.move_message(&source, "Archive", || false).await;
+		let read = mailbox.mark_read(&source, || false).await;
 		peer.await.unwrap();
 		assert_eq!(moved, Err(Failure::MoveUnsupported), "{capabilities}");
 		assert!(read.unwrap());
@@ -45,7 +49,8 @@ async fn uses_native_move_when_the_active_protocol_provides_it() {
 	let move_uid = ("UID MOVE 9 Archive", MOVED);
 	for capabilities in ["IMAP4rev1 IDLE UIDPLUS MOVE", "IMAP4rev2"] {
 		let (mut mailbox, peer) = connect_peer(capabilities, &[move_uid]).await;
-		let moved = mailbox.move_message(&MessageLocation::inbox(7, 9), "Archive").await;
+		let source = MessageLocation::inbox(7, 9);
+		let moved = mailbox.move_message(&source, "Archive", || false).await;
 		peer.await.unwrap();
 		assert_eq!(
 			moved.unwrap(),
@@ -60,13 +65,18 @@ async fn uses_native_move_when_the_active_protocol_provides_it() {
 
 // BT 004 — 2_backend-tests/bt-004-imap-rev2-quoted-folder-paths.md
 #[tokio::test]
+#[expect(
+	clippy::too_many_lines,
+	reason = "Check both the native command and returned legacy destination"
+)]
 async fn moves_to_a_legacy_folder_in_a_dual_revision_session() {
 	let capabilities = "IMAP4rev1 IMAP4rev2 IDLE ENABLE UIDPLUS MOVE";
 	let list = ("LIST \"\" *", "* LIST () \"/\" Work/R&-D/&ZeVnLIqe-\r\n");
 	let move_uid = ("UID MOVE 9 Work/R&-D/&ZeVnLIqe-", MOVED);
 	let (mut mailbox, peer) = connect_peer(capabilities, &[list, move_uid]).await;
 	let destination = "Work/R&D/日本語";
-	let moved = mailbox.move_message(&MessageLocation::inbox(7, 9), destination).await;
+	let source = MessageLocation::inbox(7, 9);
+	let moved = mailbox.move_message(&source, destination, || false).await;
 	peer.await.unwrap();
 	assert_eq!(
 		moved.unwrap(),
@@ -128,7 +138,7 @@ async fn move_with_reply(mapping: Option<&str>, status: &'static str) -> (Result
 	let peer = tokio::spawn(serve_move_reply(listener, response, status));
 	let mut mailbox = Mailbox::connect(&settings).await.unwrap();
 	let source = MessageLocation::inbox(7, 9);
-	let result = timeout(PEER_TIMEOUT, mailbox.move_message(&source, "Archive"))
+	let result = timeout(PEER_TIMEOUT, mailbox.move_message(&source, "Archive", || false))
 		.await
 		.unwrap();
 	drop(mailbox);
@@ -152,7 +162,9 @@ async fn selected_validity_change_stops_mark_read_without_rechecking_flags() {
 		let peer = tokio::spawn(serve_read_reply(listener, response));
 		let mut mailbox = Mailbox::connect(&settings).await.unwrap();
 		let source = MessageLocation::inbox(7, 9);
-		let result = timeout(PEER_TIMEOUT, mailbox.mark_read(&source)).await.unwrap();
+		let result = timeout(PEER_TIMEOUT, mailbox.mark_read(&source, || false))
+			.await
+			.unwrap();
 		drop(mailbox);
 		let rechecked = timeout(PEER_TIMEOUT, peer).await.unwrap().unwrap();
 		assert_eq!((result, rechecked), (expected, false), "UIDVALIDITY {validity}");
@@ -209,6 +221,10 @@ async fn supported_peers_acknowledge_idle_again_after_an_inbox_scan() {
 	}
 }
 
+#[expect(
+	clippy::too_many_lines,
+	reason = "Verify the scan runs between two different IDLE commands"
+)]
 async fn serve_idle_scan(listener: TcpListener, capabilities: &str) {
 	let mut stream = preauthenticated_peer(listener, capabilities).await;
 	reply_to(&mut stream, SELECT_INBOX.0, SELECT_INBOX.1).await;
@@ -219,7 +235,12 @@ async fn serve_idle_scan(listener: TcpListener, capabilities: &str) {
 	assert_eq!(done, "DONE\r\n");
 	let completed = format!("{first} OK Idle finished\r\n");
 	stream.write_all(completed.as_bytes()).await.unwrap();
-	reply_to(&mut stream, "UID FETCH 1:* UID", "* 1 FETCH (UID 9)\r\n").await;
+	reply_to(
+		&mut stream,
+		"UID FETCH 1:* (UID FLAGS)",
+		"* 1 FETCH (UID 9 FLAGS ())\r\n",
+	)
+	.await;
 	let second = read_command(&mut stream, "IDLE").await;
 	assert_ne!(first, second);
 	stream.write_all(b"+ Idling again\r\n").await.unwrap();
@@ -380,4 +401,66 @@ async fn answer_optional_flag_recheck(stream: &mut BufReader<TcpStream>, flags: 
 		.await
 		.unwrap();
 	true
+}
+
+// BT 044 — 2_backend-tests/bt-044-imap-deletion-before-mailbox-action.md
+#[tokio::test]
+async fn deletion_observed_during_a_stale_flags_reply_stops_the_pending_write() {
+	for move_action in [false, true] {
+		verify_deletion_during_action_preflight(move_action).await;
+	}
+}
+
+#[expect(
+	clippy::too_many_lines,
+	reason = "Coordinate the command reply with a deletion learned from the notification session"
+)]
+async fn verify_deletion_during_action_preflight(move_action: bool) {
+	let (listener, settings) = listen_loopback(None).await;
+	let (requested, preflight_started) = oneshot::channel();
+	let (release_reply, held_reply) = oneshot::channel();
+	let peer = tokio::spawn(serve_stale_flags(listener, requested, held_reply));
+	let mut mailbox = Mailbox::connect(&settings).await.unwrap();
+	let source = MessageLocation::inbox(7, 9);
+	let marked = AtomicBool::new(false);
+	let is_marked = || marked.load(Ordering::Relaxed);
+	timeout(PEER_TIMEOUT, async {
+		tokio::join!(
+			async {
+				preflight_started.await.unwrap();
+				marked.store(true, Ordering::Relaxed);
+				release_reply.send(()).unwrap();
+			},
+			async {
+				if move_action {
+					assert_eq!(
+						mailbox.move_message(&source, "Archive", is_marked).await,
+						Ok(MoveResult::Missing)
+					);
+				} else {
+					assert_eq!(mailbox.mark_read(&source, is_marked).await, Ok(false));
+				}
+			},
+		);
+		drop(mailbox);
+		peer.await.unwrap();
+	})
+	.await
+	.unwrap();
+}
+
+async fn serve_stale_flags(listener: TcpListener, requested: oneshot::Sender<()>, held_reply: oneshot::Receiver<()>) {
+	let mut stream = preauthenticated_peer(listener, BASIC_CAPABILITIES).await;
+	reply_to(&mut stream, SELECT_INBOX.0, SELECT_INBOX.1).await;
+	let tag = read_command(&mut stream, FLAGS.0).await;
+	requested.send(()).unwrap();
+	held_reply.await.unwrap();
+	let reply = format!("{}{tag} OK Flags read\r\n", FLAGS.1);
+	stream.write_all(reply.as_bytes()).await.unwrap();
+	let mut command = String::new();
+	assert_eq!(
+		stream.read_line(&mut command).await.unwrap(),
+		0,
+		"Unexpected mailbox write {command:?}"
+	);
 }

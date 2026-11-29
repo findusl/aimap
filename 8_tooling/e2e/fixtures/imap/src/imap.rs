@@ -762,8 +762,25 @@ impl Session {
 						}
 					}
 				}
-				for (index, message) in messages {
+				let full_body = items.iter().any(|item| {
+					matches!(
+						item,
+						MessageDataItemName::BodyExt {
+							section: None,
+							partial: None,
+							peek: true
+						}
+					)
+				});
+				for (index, mut message) in messages {
 					fetch::message_data(response, index, &message, &items);
+					if full_body
+						&& mailbox.take_deleted_after_body(&message)
+						&& message.flags.insert(DELETED.to_owned())
+					{
+						set_flags(mailbox, selection, index, &message);
+						changed = true;
+					}
 				}
 				Completion::new("OK FETCH completed", changed)
 			}

@@ -6,7 +6,7 @@ use std::{
 	future::{Future, pending},
 	pin::pin,
 	slice,
-	sync::atomic::{AtomicBool, Ordering},
+	sync::atomic::{AtomicBool, AtomicU32, Ordering},
 };
 
 use tokio::{
@@ -113,29 +113,25 @@ impl Watcher {
 			Halt::storage(self.store.unprocessed_inbox(&self.id, snapshot).await)?;
 		let mut waiting = VecDeque::from(uids);
 		while let Some(uid) = waiting.pop_front() {
+			if session.is_marked(uid) {
+				continue;
+			}
 			let filters = self.arrival_filters().await?;
 			if filters.is_empty() {
 				waiting.push_front(uid);
+				let uids = waiting.into_iter().filter(|uid| !session.is_marked(*uid)).collect();
 				return Halt::storage(
 					self.store
-						.record_processed(
-							&self.id,
-							InboxSnapshot {
-								uid_validity,
-								uids: waiting.into(),
-							},
-						)
+						.record_processed(&self.id, InboxSnapshot { uid_validity, uids })
 						.await,
 				);
 			}
-			let command_session = self.command_session(mailbox, stopped).await?;
 			let location = MessageLocation::inbox(uid_validity, uid);
-			let sorted = self
-				.sort(command_session, location, &filters, Some(session), stopped)
-				.await?;
-			self.persist_sorting(&sorted, stopped).await?;
-			if let Some(halt) = sorted.interruption {
-				return Err(halt);
+			if let Some(sorted) = self.sort(mailbox, location, &filters, session, stopped).await? {
+				self.persist_sorting(&sorted, stopped).await?;
+				if let Some(halt) = sorted.interruption {
+					return Err(halt);
+				}
 			}
 		}
 		Ok(())
@@ -218,7 +214,9 @@ impl Watcher {
 		let evaluation = evaluate_message(mailbox, &replay.location, slice::from_ref(&replay.filter));
 		// Evaluation can be abandoned safely. Keep its candidate durable until it settles.
 		match until_stopped(stopped, evaluation).await.ok_or(Halt::Cancelled)? {
-			Ok(actions) if !actions.is_empty() => self.apply_replay_actions(mailbox, replay, &actions, stopped).await,
+			Ok(Some(actions)) if !actions.is_empty() => {
+				self.apply_replay_actions(mailbox, replay, &actions, stopped).await
+			}
 			Err(error) if evaluation_interrupted(&error) => Err(Halt::interrupted(Interruption::ContactLost)),
 			result => self.finish_replay_evaluation(replay, result.map(drop), stopped).await,
 		}
@@ -254,9 +252,9 @@ impl Watcher {
 		if !self.claim_replay_actions(replay, stopped).await? {
 			return Ok(());
 		}
-		let operation = apply_actions(mailbox, &replay.location, actions, |_| {});
-		let (result, interruption) = self.await_sorting(operation, || true, None, stopped).await?;
-		let (outcome, interruption) = self.sorting_outcome(&replay.location, result, interruption);
+		let operation = apply_actions(mailbox, &replay.location, actions, |_| {}, || false);
+		let (result, interruption) = self.await_sorting(operation, || true, pending(), stopped).await?;
+		let (outcome, interruption) = self.sorting_outcome(&replay.location, result.map(drop), interruption);
 		if outcome == Outcome::Failed {
 			let sorted = SortedMessage {
 				location: replay.location.clone(),
@@ -315,38 +313,58 @@ impl Watcher {
 	)]
 	async fn sort(
 		&self,
-		mailbox: &mut Mailbox,
+		mailbox: &mut Option<Mailbox>,
 		location: MessageLocation,
 		filters: &[Filter],
-		watcher: Option<&mut Session>,
+		watcher: &mut Session,
 		stopped: &mut oneshot::Receiver<()>,
-	) -> Result<SortedMessage, Halt> {
+	) -> Result<Option<SortedMessage>, Halt> {
+		let command_session = self.command_session(mailbox, stopped).await?;
 		let mut aliases = Vec::new();
 		let actions_started = AtomicBool::new(false);
+		let deletion_observed = AtomicBool::new(false);
+		let inbox_uid = AtomicU32::new(location.uid);
+		let is_marked = || deletion_observed.load(Ordering::Relaxed);
+		let in_action_phase = || actions_started.load(Ordering::Relaxed);
 		let operation = sort_message_with_moves(
-			mailbox,
+			command_session,
 			&location,
 			filters,
 			|new_location: &MessageLocation| {
-				if new_location.folder == INBOX && *new_location != location {
+				let in_inbox = new_location.folder == INBOX;
+				inbox_uid.store(if in_inbox { new_location.uid } else { 0 }, Ordering::Relaxed);
+				if in_inbox && *new_location != location {
 					aliases.push(new_location.clone());
 				}
 			},
 			|| actions_started.store(true, Ordering::Relaxed),
+			is_marked,
 		);
-		let (result, interruption) = self
-			.await_sorting(operation, || actions_started.load(Ordering::Relaxed), watcher, stopped)
-			.await?;
+		let watch = watcher.wait_during_sorting(|session| {
+			if session.is_marked(inbox_uid.load(Ordering::Relaxed)) {
+				deletion_observed.store(true, Ordering::Relaxed);
+			}
+			is_marked() && !in_action_phase()
+		});
+		let (result, interruption) = self.await_sorting(operation, in_action_phase, watch, stopped).await?;
+		if is_marked() && !in_action_phase() {
+			// Evaluation may have been cancelled in the middle of an IMAP command.
+			*mailbox = None;
+		}
+
 		if !actions_started.load(Ordering::Relaxed) && result.as_ref().is_err_and(evaluation_interrupted) {
 			return Err(Halt::interrupted(Interruption::ContactLost));
 		}
-		let (outcome, interruption) = self.sorting_outcome(&location, result, interruption);
-		Ok(SortedMessage {
+		if matches!(result, Ok(false)) {
+			return interruption.map_or(Ok(None), Err);
+		}
+		let (outcome, interruption) = self.sorting_outcome(&location, result.map(drop), interruption);
+		Ok(Some(SortedMessage {
 			location,
 			aliases,
 			outcome,
 			interruption,
-		})
+		}))
 	}
 
 	#[expect(
@@ -355,16 +373,19 @@ impl Watcher {
 	)]
 	async fn await_sorting(
 		&self,
-		operation: impl Future<Output = Result<(), Error>>,
+		operation: impl Future<Output = Result<bool, Error>>,
 		actions_started: impl FnOnce() -> bool,
-		watcher: Option<&mut Session>,
+		watch: impl Future<Output = Result<(), Failure>>,
 		stopped: &mut oneshot::Receiver<()>,
-	) -> Result<(Result<(), Error>, Option<Halt>), Halt> {
+	) -> Result<(Result<bool, Error>, Option<Halt>), Halt> {
 		let mut operation = pin!(operation);
 		let interrupted = tokio::select! {
 			biased;
 			_ = stopped => Halt::Cancelled,
-			() = watch_contact(watcher) => Halt::interrupted(Interruption::ContactLost),
+			update = watch => match update {
+				Ok(()) => return Ok((Ok(false), None)),
+				Err(_) => Halt::interrupted(Interruption::ContactLost),
+			},
 			result = &mut operation => return Ok((result, None)),
 		};
 		if !actions_started() {
@@ -446,12 +467,5 @@ async fn retry_outcome_write<T, Operation: Future<Output = Result<T, Error>>>(
 		until_stopped(stopped, sleep(STORAGE_RETRY_DELAY))
 			.await
 			.ok_or(Halt::Cancelled)?;
-	}
-}
-
-async fn watch_contact(watcher: Option<&mut Session>) {
-	match watcher {
-		Some(watcher) => watcher.wait_for_contact_loss().await,
-		None => pending().await,
 	}
 }

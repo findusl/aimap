@@ -102,8 +102,12 @@ impl Mailbox {
 			.map_err(|_| Failure::Timeout)?
 	}
 
-	pub(crate) async fn mark_read(&mut self, message: &MessageLocation) -> Result<bool, Failure> {
-		timeout(COMMAND_TIMEOUT, self.apply_read(message))
+	pub(crate) async fn mark_read(
+		&mut self,
+		message: &MessageLocation,
+		is_marked: impl Fn() -> bool,
+	) -> Result<bool, Failure> {
+		timeout(COMMAND_TIMEOUT, self.apply_read(message, is_marked))
 			.await
 			.map_err(|_| Failure::Timeout)?
 	}
@@ -112,8 +116,9 @@ impl Mailbox {
 		&mut self,
 		message: &MessageLocation,
 		destination: &str,
+		is_marked: impl Fn() -> bool,
 	) -> Result<MoveResult, Failure> {
-		timeout(COMMAND_TIMEOUT, self.apply_move(message, destination))
+		timeout(COMMAND_TIMEOUT, self.apply_move(message, destination, is_marked))
 			.await
 			.map_err(|_| Failure::Timeout)?
 	}
@@ -219,10 +224,13 @@ impl Mailbox {
 		clippy::too_many_lines,
 		reason = "Verify the current location, preserve flags and reconcile concurrent reads"
 	)]
-	async fn apply_read(&mut self, message: &MessageLocation) -> Result<bool, Failure> {
+	async fn apply_read(&mut self, message: &MessageLocation, is_marked: impl Fn() -> bool) -> Result<bool, Failure> {
 		let Some(current) = self.read_flags(message).await? else {
 			return Ok(false);
 		};
+		if is_marked() {
+			return Ok(false);
+		}
 		if current.read {
 			return Ok(true);
 		}
@@ -250,8 +258,13 @@ impl Mailbox {
 		clippy::too_many_lines,
 		reason = "Validate source, execute one atomic move and handle possible outcomes"
 	)]
-	async fn apply_move(&mut self, message: &MessageLocation, destination: &str) -> Result<MoveResult, Failure> {
-		if self.read_flags(message).await?.is_none() {
+	async fn apply_move(
+		&mut self,
+		message: &MessageLocation,
+		destination: &str,
+		is_marked: impl Fn() -> bool,
+	) -> Result<MoveResult, Failure> {
+		if self.read_flags(message).await?.is_none() || is_marked() {
 			return Ok(MoveResult::Missing);
 		}
 		let destination = if destination.eq_ignore_ascii_case(INBOX) {
@@ -266,6 +279,9 @@ impl Mailbox {
 			return Err(Failure::MoveUnsupported);
 		}
 		let mailbox = self.mailbox_name(destination).await?;
+		if is_marked() {
+			return Ok(MoveResult::Missing);
+		}
 		let command = CommandBody::r#move(message.uid, mailbox, true).map_err(|_| Failure::MoveMessage)?;
 		let mut moved = None;
 		let result = self
