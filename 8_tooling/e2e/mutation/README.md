@@ -166,6 +166,7 @@ remain in the sidecar, independent of the native ordinary totals.
 
 ## Campaign reports
 
+- [November 29, 2026 move confirmation after concurrent deletion](reports/2026-11-29-uc160-concurrent-deletion.md).
 - [November 29, 2026 connection Action history verification](reports/2026-11-29-uc160.md) and its [286-candidate index](reports/2026-11-29-uc160-candidates.tsv).
 - [November 26–27, 2026 backend mutation campaign](reports/2026-11-26-campaign.md) and its [826-candidate index](reports/2026-11-26-candidates.tsv).
 
