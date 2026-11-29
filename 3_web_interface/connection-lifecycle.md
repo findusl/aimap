@@ -12,7 +12,7 @@ Within each item, the test identifiers `connection-name`, `connection-address` a
 
 ## Dry run
 
-Each saved connection item has a **Dry run** switch that shows the saved mode. The adjacent **Reprocess** button is disabled when the switch is off. The item shows a status notice when a reprocessing request is accepted and explains when a switch change or request fails. [UC 170](../1_features/uc-170-preview-connection-sorting.md)
+Each saved connection item has a **Dry run** switch that shows the saved mode. The adjacent **Reprocess** button is disabled when the switch is off. The **Dry run status** notice acknowledges a reprocessing request and explains when a switch change or request fails. [UC 170](../1_features/uc-170-preview-connection-sorting.md)
 
 ## Action history
 

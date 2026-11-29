@@ -26,3 +26,12 @@ The connection, rule and fixtures meet [State 017](state-017-active-connection-t
 1. Stop the connection while **Dry run** is on. Deliver an identified unread third message with a fresh subject, arrange a yes answer, and verify the message waits unread in the inbox.
 2. Start the connection and verify **Connected** with **Dry run** still on. The provider answers once for the third message. Verify two preview entries for the third message in **Action history** and that it stays unread in the inbox. The original two messages still have only their initial AI calls and action histories.
 3. Turn off **Dry run** with the original answers still arranged and yes for the third message. Verify the second and third messages are each read in Work/Receipts and the first remains unread in the inbox. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).
+
+## TC 044-04 — Queue a new preview while stopped after turning dry run off and back on
+
+**Use case** — [UC 170 — Sorting is stopped or interrupted](../../1_features/uc-170-preview-connection-sorting.md#sorting-is-stopped-or-interrupted).
+
+1. Stop the connection and verify **Not connected** with **Dry run** on. Request another preview and verify the acknowledgement. The provider receives no new questions and both messages stay unread in the inbox.
+2. Turn off **Dry run**, then turn it back on while the connection remains stopped. Arrange yes for the first message and no for the second. Choose **Reprocess** again and verify the acknowledgement. The provider still has just its original question for each message.
+3. Start the connection in dry run. Verify the provider answers one new question per message. The first message gains previews of the move and read actions, and the second keeps its original entries. Both remain unread in the inbox.
+4. Turn off **Dry run**. With the same answers arranged, verify the first message becomes read in Work/Receipts and the second stays unread in the inbox. Verify the first has new performed entries in the history and the provider has answered exactly three times for each message in [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).
