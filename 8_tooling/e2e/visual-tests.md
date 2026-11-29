@@ -4,7 +4,7 @@ Capture four full-page views in Chromium at 375 × 900 and 1280 × 900 CSS pixel
 
 - The saved connections overview shows a long name and server address. Check wrapping and whether all actions fit.
 - The connection editor shows login credentials and a port validation error. Check field alignment and whether the error stays associated with Port.
-- The action history shows all four outcomes along with a long subject, sender address, and destination path. Check wrapping and the association between each outcome and its action.
+- The action history shows all four outcomes along with a long subject, sender address, and destination path. A move marked **Already done** shows the concurrent-change advisory. Check wrapping and the association between each outcome, its action and any reason or advisory.
 - The rule editor shows a group containing a text condition. Check the nested controls, their labels and the available width.
 
 Run `npm run test:visual` from this directory after installing the locked dependencies and Playwright Chromium. References and failure images live under the repository's ignored `.local/visual-tests/`. On a fresh checkout, generate missing references from a known-good revision with `npm run test:visual -- --update-snapshots=missing`, inspect all new images, then run the comparison. Use the same OS, fonts and locked browser version for subsequent runs.

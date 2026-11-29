@@ -213,8 +213,17 @@ impl<'a> SortingProgress<'a> {
 		};
 		if !is_marked() {
 			match self.in_destination(mailbox, location, folder).await {
-				Ok(true) if !is_marked() => {
-					self.record(ActionOutcome::AlreadyDone, None);
+				Ok(true) => {
+					let marked_during_confirmation = is_marked();
+					let reason = marked_during_confirmation.then(|| {
+						"A matching message was found in the destination folder, and the inbox copy was marked for deletion during confirmation. Check both folders."
+							.to_owned()
+					});
+					self.record(ActionOutcome::AlreadyDone, reason);
+					if marked_during_confirmation {
+						self.skip_blocked(ActionBlock::Deletion);
+						return Ok(false);
+					}
 					if acknowledged && self.has_actions() {
 						let unavailable = Failure::MovedLocationUnknown;
 						self.skip_remaining(unavailable.message());

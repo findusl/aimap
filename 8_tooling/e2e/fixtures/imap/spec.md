@@ -74,6 +74,8 @@ The scripted peer is compiled with the Rust backend tests because they drive the
 
 The peer can send repeated selectable LIST rows and invalid rev1 name shifts. The mailbox transcripts can send an extra FETCH section, selected UIDVALIDITY updates and different COPYUID mappings or MOVE completion statuses. The notification transcript can omit rev1 IDLE support or acknowledge a scan followed by a new IDLE command. The peer uses an ephemeral loopback port and records unexpected commands for cases that require the client to stop.
 
+The mailbox transcript can finish a MOVE without a mapping, omit the source UID on the subsequent flag read, and respond to a Message-ID lookup in Archive with a matching or distinct message. The test can supply an independent notification observation after the peer receives the destination FETCH and before it sends its reply.
+
 ## IMAP_COMMAND_RELAY
 
 Backend tests for timing-sensitive IMAP interactions can route an unencrypted session through a relay in front of IMAP_PUSH. It forwards the exchange and can interrupt the first header-fetch connection while leaving the IDLE session in place. The relay reports when it made the interruption.

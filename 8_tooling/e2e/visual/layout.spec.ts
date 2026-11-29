@@ -37,6 +37,7 @@ test.describe('action history layout', () => {
   test.use({ locale: 'en-US', timezoneId: 'UTC' });
 
   test('shows message details and outcomes', async ({ page }) => {
+    const advisory = 'A matching message was found in the destination folder, and the inbox copy was marked for deletion during confirmation. Check both folders.';
     const message = {
       subject: 'November invoice for the European Operations and Customer Support shared mailbox',
       senderAddress: 'billing@european-operations.customer-support.example.org',
@@ -53,6 +54,11 @@ test.describe('action history layout', () => {
         outcome: 'failed', reason: 'The mail server refused the move.',
       },
       {
+        ruleTitle: 'File travel receipts', subject: 'Train receipt for November', action: 'move',
+        destinationFolder: 'Work/Travel receipts', outcome: 'alreadyDone', reason: advisory,
+        determinedAt: Date.UTC(2026, 10, 28, 15),
+      },
+      {
         ruleTitle: 'Mark internal notices as read', subject: 'Office hours in December',
         action: 'markAsRead', outcome: 'alreadyDone', determinedAt: Date.UTC(2026, 10, 28, 12),
       },
@@ -64,7 +70,14 @@ test.describe('action history layout', () => {
     await page.goto('/');
     await page.getByRole('link', { name: 'Action history', exact: true }).click();
     const list = page.getByRole('list', { name: 'Recorded actions', exact: true });
-    await expect(list.getByRole('listitem')).toHaveCount(4);
+    const actions = list.getByRole('listitem');
+    await expect(actions).toHaveCount(5);
+    const travel = actions.filter({ hasText: 'Train receipt for November' });
+    await expect(travel.getByText('Already done', { exact: true })).toBeVisible();
+    const reason = travel.getByTestId('action-reason');
+    await expect(reason).toBeVisible();
+    await expect(reason).toHaveText(advisory);
+    await expect(actions.filter({ hasText: 'Office hours in December' }).getByTestId('action-reason')).toBeHidden();
     await expect(page).toHaveScreenshot('action-history.png', { fullPage: true });
   });
 });

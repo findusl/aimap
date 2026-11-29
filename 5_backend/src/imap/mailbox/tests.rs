@@ -1,5 +1,8 @@
 use std::{
-	sync::atomic::{AtomicBool, Ordering},
+	sync::{
+		Arc,
+		atomic::{AtomicBool, Ordering},
+	},
 	time::Duration,
 };
 
@@ -12,7 +15,12 @@ use tokio::{
 };
 
 use super::{Failure, Mailbox, MessageLocation, MoveResult, ReadResult, Settings};
-use crate::imap::{Credentials, Security, Session};
+use crate::{
+	action_history::{Action, ActionOutcome, RecordedAction},
+	imap::{Credentials, Security, Session},
+	rules::Filter,
+	sorting::{ActionBlock, SortingProgress, sort_message_with_moves},
+};
 
 const FLAGS: (&str, &str) = ("UID FETCH 9 (UID FLAGS)", "* 1 FETCH (UID 9 FLAGS ())\r\n");
 const READ_FLAGS: &str = "* 1 FETCH (UID 9 FLAGS (\\Seen))\r\n";
@@ -27,6 +35,8 @@ const SELECT_INBOX: (&str, &str) = (
 		"* 2 FETCH (UID 10 FLAGS (\\Deleted))\r\n",
 	),
 );
+const SELECT_ARCHIVE: (&str, &str) = ("SELECT Archive", "* 1 EXISTS\r\n* OK [UIDVALIDITY 17] UIDs valid\r\n");
+const DESTINATION_HEADERS: &str = "UID FETCH 1:* (UID BODY.PEEK[HEADER.FIELDS (Message-ID)])";
 
 // BT 005 — 2_backend-tests/bt-005-imap-move-capability.md
 #[tokio::test]
@@ -159,24 +169,147 @@ async fn verify_destination_fetch_ignores_extra_section(section: &'static str, d
 async fn serve_destination_fetch(listener: TcpListener, section: &str, data: &str) {
 	const REQUESTED_HEADERS: &str = "Message-ID: <other@example.test>\r\n\r\n";
 	let mut stream = preauthenticated_peer(listener, BASIC_CAPABILITIES).await;
-	reply_to(
-		&mut stream,
-		"SELECT Archive",
-		"* 1 EXISTS\r\n* OK [UIDVALIDITY 17] UIDs valid\r\n",
-	)
-	.await;
+	reply_to(&mut stream, SELECT_ARCHIVE.0, SELECT_ARCHIVE.1).await;
 	let response = format!(
 		"* 1 FETCH (UID 9 BODY[HEADER.FIELDS (MESSAGE-ID)] {{{}}}\r\n{REQUESTED_HEADERS} BODY[{section}] {{{}}}\r\n{data})\r\n",
 		REQUESTED_HEADERS.len(),
 		data.len()
 	);
+	reply_to(&mut stream, DESTINATION_HEADERS, &response).await;
+	answer_optional_flag_recheck(&mut stream, FLAGS.1).await;
+}
+
+// BT 051 — 2_backend-tests/bt-051-deletion-during-move-confirmation.md
+#[tokio::test]
+async fn a_confirmed_destination_with_inbox_deletion_keeps_an_advisory() {
+	let (sorted, actions) = sort_with_destination_reply(true, "invoice@example.test").await;
+	let [moved, read] = actions.as_slice() else {
+		panic!("expected two action outcomes")
+	};
+	assert!(matches!(&moved.action, Action::Move { destination_folder } if destination_folder == "Archive"));
+	assert!(
+		matches!(moved.outcome, ActionOutcome::AlreadyDone),
+		"the move needs Already done"
+	);
+	assert_eq!(
+		moved.reason.as_deref(),
+		Some(concat!(
+			"A matching message was found in the destination folder, and the inbox copy was marked for deletion during confirmation. ",
+			"Check both folders."
+		))
+	);
+	assert!(matches!(read.action, Action::MarkAsRead));
+	assert!(matches!(read.outcome, ActionOutcome::Skipped));
+	assert_eq!(read.reason.as_deref(), Some("The message was marked for deletion."));
+	assert!(
+		!sorted.unwrap(),
+		"the flagged inbox copy must remain eligible for sorting"
+	);
+}
+
+#[tokio::test]
+async fn only_a_confirmed_destination_with_concurrent_deletion_gets_the_advisory() {
+	let (ordinary_result, ordinary) = sort_with_destination_reply(false, "invoice@example.test").await;
+	assert!(matches!(ordinary[0].outcome, ActionOutcome::AlreadyDone));
+	assert_eq!(ordinary[0].reason, None);
+	assert_eq!(
+		ordinary_result.unwrap_err().downcast_ref(),
+		Some(&Failure::MovedLocationUnknown)
+	);
+	let (missing_result, missing) = sort_with_destination_reply(true, "different@example.test").await;
+	assert!(matches!(missing[0].outcome, ActionOutcome::Failed));
+	assert_eq!(missing[0].reason.as_deref(), Some(Failure::MoveUnconfirmed.message()));
+	assert_eq!(
+		missing_result.unwrap_err().downcast_ref(),
+		Some(&Failure::MoveUnconfirmed)
+	);
+}
+
+#[expect(
+	clippy::too_many_lines,
+	reason = "Sort a matching invoice against the scripted confirmation exchange"
+)]
+async fn sort_with_destination_reply(
+	marked_during_lookup: bool,
+	id: &'static str,
+) -> (Result<bool, crate::Error>, Vec<RecordedAction>) {
+	let (listener, settings) = listen_loopback(None).await;
+	let deleted = Arc::new(AtomicBool::new(false));
+	let peer = tokio::spawn(serve_move_confirmation(
+		listener,
+		Arc::clone(&deleted),
+		marked_during_lookup,
+		id,
+	));
+	let mut mailbox = Mailbox::connect(&settings).await.unwrap();
+	let source = MessageLocation::inbox(7, 9);
+	let filters = [serde_json::from_value::<Filter>(serde_json::json!({
+		"title": "File invoices", "continueAfterMatch": false, "match": "all",
+		"conditions": [{"kind": "text", "field": "subject", "comparison": "contains", "value": "Invoice"}],
+		"actions": {"moveToFolder": "Archive", "markAsRead": true}
+	}))
+	.unwrap()];
+	let mut progress = SortingProgress::default();
+	let sorted = timeout(
+		PEER_TIMEOUT,
+		sort_message_with_moves(
+			&mut mailbox,
+			&source,
+			&filters,
+			&mut progress,
+			|_| {},
+			|| {},
+			|| deleted.load(Ordering::Acquire).then_some(ActionBlock::Deletion),
+		),
+	)
+	.await
+	.unwrap();
+	drop(mailbox);
+	timeout(PEER_TIMEOUT, peer).await.unwrap().unwrap();
+	(sorted, progress.recorded)
+}
+
+#[expect(
+	clippy::too_many_lines,
+	reason = "Coordinate the late deletion with the actual destination lookup"
+)]
+async fn serve_move_confirmation(
+	listener: TcpListener,
+	deleted: Arc<AtomicBool>,
+	marked_during_lookup: bool,
+	id: &str,
+) {
+	const SOURCE_HEADERS: &str = "Message-ID: <invoice@example.test>\r\nSubject: Invoice\r\n\r\n";
+	let mut stream = selected_peer(listener).await;
+	let source = format!(
+		"* 1 FETCH (UID 9 FLAGS () BODY[HEADER.FIELDS (FROM SUBJECT MESSAGE-ID)] {{{}}}\r\n{SOURCE_HEADERS})\r\n",
+		SOURCE_HEADERS.len()
+	);
 	reply_to(
 		&mut stream,
-		"UID FETCH 1:* (UID BODY.PEEK[HEADER.FIELDS (Message-ID)])",
-		&response,
+		"UID FETCH 9 (UID FLAGS BODY.PEEK[HEADER.FIELDS (From Subject Message-ID)])",
+		&source,
 	)
 	.await;
-	answer_optional_flag_recheck(&mut stream, FLAGS.1).await;
+	reply_to(&mut stream, FLAGS.0, FLAGS.1).await;
+	reply_to(&mut stream, "UID MOVE 9 Archive", "").await;
+	reply_to(&mut stream, FLAGS.0, "").await;
+	reply_to(&mut stream, SELECT_ARCHIVE.0, SELECT_ARCHIVE.1).await;
+	let tag = read_command(&mut stream, DESTINATION_HEADERS).await;
+	deleted.store(marked_during_lookup, Ordering::Release);
+	let headers = format!("Message-ID: <{id}>\r\n\r\n");
+	let response = format!(
+		"* 1 FETCH (UID 9 BODY[HEADER.FIELDS (MESSAGE-ID)] {{{}}}\r\n{headers})\r\n{tag} OK Completed\r\n",
+		headers.len()
+	);
+	stream.write_all(response.as_bytes()).await.unwrap();
+	if id == "invoice@example.test" {
+		reply_to(&mut stream, FLAGS.0, FLAGS.1).await;
+	}
+	assert!(
+		next_command(&mut stream).await.is_none(),
+		"unexpected command after the destination check"
+	);
 }
 
 // BT 027 — 2_backend-tests/bt-027-imap-move-result-mapping.md
