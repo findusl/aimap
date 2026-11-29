@@ -123,3 +123,12 @@ The connection and its **Read invoices** rule meet [State 014 — Active connect
 3. Enable **Dry run** and start the connection. Verify the approval question is now pending and the invoice is still unread in the inbox.
 4. Turn off **Dry run** while the approval reply is held. Verify the invoice is read in the inbox by the first rule. The history keeps the earlier entries and gains exactly one performed read under the first rule. The provider has received only the held approval question for this run.
 5. Delete the added rule and verify the original rule stays in place. Deliver a fresh unread invoice and verify it becomes read in the inbox in [State 037](state-037-active-connection-to-imap-push-online-invoice-marked-read-by-rule.md).
+
+## TC 037-14 — Keep an opted-in preview when enforcement has yet to begin
+
+**Use case** — [UC 170 — Sorting is stopped or interrupted](../../1_features/uc-170-preview-connection-sorting.md#sorting-is-stopped-or-interrupted) · [UC 220 — Edit a filtering rule](../../1_features/uc-220-edit-filtering-rule.md).
+
+1. Note the title of the only saved rule and the action history for the identified invoice. Enable **Dry run**, mark the earlier invoice unread as another client, and save the same rule with **Apply to previously processed mail still in the inbox** selected.
+2. Verify the earlier invoice gains a **Would perform** read entry and stays unread. Stop the connection. Turn **Dry run** off and back on while stopped and choose **Reprocess**. The invoice stays unread and its history stays the same.
+3. Start the connection. Verify the invoice receives exactly one new **Would perform** read entry and stays unread. Turn off **Dry run** and verify the invoice becomes read. Its earlier entries are preserved, and it gains one performed read under the saved rule.
+4. Deliver a fresh unread invoice and verify the unchanged rule marks it read in the inbox. Use the fresh invoice for [State 037](state-037-active-connection-to-imap-push-online-invoice-marked-read-by-rule.md).
