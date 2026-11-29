@@ -249,6 +249,30 @@ class ImapWireTest(unittest.TestCase):
         self.assertEqual(lines[-1], b'a3 BAD IDLE is unavailable\r\n')
         self.assertEqual(fixture.request('counters')['watchers'], 0)
 
+    def test_removes_only_the_identified_message_when_store_arrives(self):
+        fixture = Fixture()
+        self.addCleanup(fixture.close)
+        target = 'gone-at-store@example.test'
+        other = 'another-store@example.test'
+        fixture.request('removeDuringStore', message=target)
+        fixture.request('deliver', messages=[
+            {'id': target, 'subject': 'Target', 'folder': 'Archive'},
+            {'id': other, 'subject': 'Other', 'folder': 'Archive'},
+        ])
+        with imaplib.IMAP4('127.0.0.1', fixture.port, timeout=5) as client:
+            client.login(USERNAME, PASSWORD)
+            self.assertEqual(client.select('Archive'), ('OK', [b'2']))
+            self.assertEqual(client.uid('FETCH', '1', '(FLAGS)')[0], 'OK')
+            self.assertEqual(fixture.request('rejections', message=target, action='read'), [])
+            status, text = client.uid('STORE', '1', '+FLAGS', r'(\Seen)')
+            self.assertEqual(status, 'NO')
+            self.assertIn(b'Message no longer exists', b' '.join(text))
+            self.assertEqual(fixture.request('rejections', message=target, action='read'), [['Archive']])
+            self.assertEqual(client.uid('STORE', '2', '+FLAGS', r'(\Seen)')[0], 'OK')
+        locations = fixture.request('inspect', ids=[target, other])
+        self.assertEqual(locations.get(target, []), [])
+        self.assertTrue(locations[other][0]['read'])
+
     def test_reports_a_read_then_a_concurrent_unread_in_the_same_store_reply(self):
         fixture = Fixture()
         self.addCleanup(fixture.close)

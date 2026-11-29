@@ -161,6 +161,9 @@ export class ImapMailbox {
   async readBeforeRefusal(message: string) {
     await this.process.request({ command: 'readBeforeRefusal', message });
   }
+  async removeDuringStore(message: string) {
+    await this.process.request({ command: 'removeDuringStore', message });
+  }
   async unreadDuringStore(message: string) {
     await this.process.request({ command: 'unreadDuringStore', message });
   }

@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { chainCase } from '../chain/cases';
+import { expectEntries, freshMail, markAsRead, moveTo, openActionHistory, performed } from '../support/action-history';
 import { deliverForDecision, expectDecisionStatus, expectQuestion, prepareMail, receiptQuestion } from '../support/ai';
 import { fileAiReceipts, receipts } from '../support/rules';
 import { expectMessage, expectSortingState } from '../support/sorting';
@@ -8,7 +9,7 @@ chainCase('017-02', '024', {}, async ({ chain, ai, step, testInfo }) => {
   const account = chain.first;
   const { mailbox } = account;
   step(1);
-  const mail = prepareMail(mailbox, 'Receipt awaiting a decision');
+  const mail = freshMail(mailbox, 'Receipt awaiting a decision');
   const hold = await ai.hold(mail.id, receiptQuestion);
   const delivered = Date.now();
   await mailbox.deliver(mail);
@@ -68,14 +69,19 @@ chainCase('024-04', '017', {}, async ({ chain, ai, step }) => {
   expect(await ai.count(id, receiptQuestion)).toBe(1);
 });
 
-chainCase('025-02', '017', {}, async ({ chain, step }) => {
+chainCase('025-02', '017', {}, async ({ chain, scenario, step }) => {
   const account = chain.first;
   const { id, hold } = chain.getMail('pending');
   step(1);
   expect(await hold.pending()).toBe(true);
   await hold.release(true);
-  step(2);
   await expectMessage(account.mailbox, id, receipts, true);
+
+  step(2);
+  await expectEntries(await openActionHistory(scenario, account.name), chain.messageSubject(account.mailbox, id), [
+    { rule: fileAiReceipts.title, action: moveTo(receipts), outcome: performed },
+    { rule: fileAiReceipts.title, action: markAsRead, outcome: 'Already done' },
+  ]);
   await expectSortingState(account, [fileAiReceipts]);
   await expectMessage(account.mailbox, id, receipts, true);
 });
@@ -86,7 +92,7 @@ for (const [change, answer, caseId] of [
   ['move', true, '026-02'],
   ['delete', true, '027-01'],
 ] as const) {
-  chainCase(caseId, '017', {}, async ({ chain, ai, step }) => {
+  chainCase(caseId, '017', {}, async ({ chain, scenario, ai, step }) => {
     const account = chain.first;
     const { mailbox } = account;
     const { id, hold } = chain.getMail('pending');
@@ -95,12 +101,22 @@ for (const [change, answer, caseId] of [
     // Releasing a closed hold is a no-op in the fixture.
     if (change === 'read') expect(await hold.pending()).toBe(true);
     await hold.release(answer);
-    const next = await deliverForDecision(mailbox, ai, 'New receipt', { [receiptQuestion]: true });
+    const next = freshMail(mailbox, 'New receipt');
+    await ai.answer(next.id, receiptQuestion, true);
+    await mailbox.deliver(next);
     step(2);
-    await expectMessage(mailbox, next, receipts, true);
-    await expectSortingState(account, [fileAiReceipts]);
+    await expectMessage(mailbox, next.id, receipts, true);
     if (change === 'delete') await expect.poll(() => mailbox.inspectAll(id)).toEqual([]);
     else await expectMessage(mailbox, id, change === 'move' ? 'Personal/Keep' : 'INBOX', change === 'read');
+    if (caseId === '025-01') {
+      const history = await openActionHistory(scenario, account.name);
+      await expectEntries(history, next.subject, [
+        { rule: fileAiReceipts.title, action: moveTo(receipts), outcome: performed },
+        { rule: fileAiReceipts.title, action: markAsRead, outcome: performed },
+      ]);
+      await expectEntries(history, chain.messageSubject(mailbox, id), []);
+    }
+    await expectSortingState(account, [fileAiReceipts]);
   });
 }
 

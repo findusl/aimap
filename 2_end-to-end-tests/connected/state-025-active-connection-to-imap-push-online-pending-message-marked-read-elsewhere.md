@@ -7,11 +7,11 @@ The rule and held reply are those of [State 024 — Active connection to IMAP_PU
 **Use case** — [UC 009](../../1_features/uc-009-sort-incoming-email.md#no-rule-matches).
 
 1. Release the held answer as false. Deliver another unread message and answer true for it.
-2. Verify the new message is read in Work/Receipts. The original is still read in the inbox. Verify [State 017 — Active connection to IMAP_PUSH (online), one true or false AI rule](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).
+2. Verify the new message is read in Work/Receipts. The original is still read in the inbox. Open the connection's history. The original has no entries. The new message has two entries under **File AI receipts**, the move and **Mark as read**, both performed by AIMAP. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md). [UC 160](../../1_features/uc-160-view-connection-action-history.md#business-rules)
 
 ## TC 025-02 — A matching rule moves mail already marked read by another client
 
 **Use case** — [UC 009](../../1_features/uc-009-sort-incoming-email.md).
 
-1. Release the held true decision for the original message. Let its move and mark-as-read actions succeed at the server.
-2. Verify that the original is read in Work/Receipts, appears there exactly once and is absent from the inbox. Verify [State 017 — Active connection to IMAP_PUSH (online), one true or false AI rule](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md).
+1. Release the held true decision for the original message. Verify the fixture finds it read in Work/Receipts, present once and absent from the inbox.
+2. Open the connection's history. Verify exactly two entries for that message under **File AI receipts**. The move to Work/Receipts shows **Performed by AIMAP**. **Mark as read** shows **Already done**, reflecting the read flag the other client had already set. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md). [UC 160](../../1_features/uc-160-view-connection-action-history.md#business-rules)

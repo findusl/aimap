@@ -33,6 +33,42 @@ test('connection editor', async ({ page }) => {
   await expect(page).toHaveScreenshot('connection-editor.png', { fullPage: true });
 });
 
+test.describe('action history layout', () => {
+  test.use({ locale: 'en-US', timezoneId: 'UTC' });
+
+  test('shows message details and outcomes', async ({ page }) => {
+    const message = {
+      subject: 'November invoice for the European Operations and Customer Support shared mailbox',
+      senderAddress: 'billing@european-operations.customer-support.example.org',
+      determinedAt: Date.UTC(2026, 10, 29, 14, 35),
+    };
+    await page.route('**/api/connections/operations/action-history', route => route.fulfill({ json: [
+      {
+        ...message, ruleTitle: 'Mark reviewed supplier invoices as read', action: 'markAsRead', outcome: 'skipped',
+        reason: 'An earlier move failed.',
+      },
+      {
+        ...message, ruleTitle: 'File supplier invoices for review', action: 'move',
+        destinationFolder: 'European Operations/Accounting and Procurement/Supplier Invoices/November 2026',
+        outcome: 'failed', reason: 'The mail server refused the move.',
+      },
+      {
+        ruleTitle: 'Mark internal notices as read', subject: 'Office hours in December',
+        action: 'markAsRead', outcome: 'alreadyDone', determinedAt: Date.UTC(2026, 10, 28, 12),
+      },
+      {
+        ruleTitle: 'Archive weekly updates', subject: 'Weekly operations update', action: 'move',
+        destinationFolder: 'Work/Updates', outcome: 'performed', determinedAt: Date.UTC(2026, 10, 27, 15),
+      },
+    ] }));
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Action history', exact: true }).click();
+    const list = page.getByRole('list', { name: 'Recorded actions', exact: true });
+    await expect(list.getByRole('listitem')).toHaveCount(4);
+    await expect(page).toHaveScreenshot('action-history.png', { fullPage: true });
+  });
+});
+
 test('nested rule editor', async ({ page }) => {
   await page.goto('/?view=add-rule&connection=operations');
   await page.getByLabel('Title', { exact: true }).fill('Sort invoices');

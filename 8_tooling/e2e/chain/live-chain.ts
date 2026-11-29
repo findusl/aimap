@@ -3,7 +3,7 @@ import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import { startDeployment, type Deployment } from '../deployment';
 import { DeciderFixture } from '../fixtures/ai/decider';
-import { imapFixtureHost, ImapMailbox, type ImapKind, type MailboxOptions } from '../fixtures/imap/mailbox';
+import { imapFixtureHost, ImapMailbox, type Delivery, type ImapKind, type MailboxOptions } from '../fixtures/imap/mailbox';
 import type { FixtureCommand } from '../fixtures/process';
 import { expectEmptyOverview } from '../support/connection-editor';
 import { ConnectionScenario, type SavedConnection } from '../support/connections';
@@ -14,7 +14,7 @@ type Hold = Awaited<ReturnType<DeciderFixture['hold']>>;
 export type FixtureEvent = { fixture: string; step: number; input: FixtureCommand };
 
 const mutationCommands = new Set([
-  'start', 'deliver', 'setOnline', 'addFolder', 'setRead', 'move', 'remove', 'reject', 'readBeforeRefusal', 'unreadDuringStore',
+  'start', 'deliver', 'setOnline', 'addFolder', 'setRead', 'move', 'remove', 'reject', 'readBeforeRefusal', 'unreadDuringStore', 'removeDuringStore',
   'answer', 'hold', 'release', 'setWallTime', 'advanceRetries',
 ]);
 
@@ -33,7 +33,7 @@ export class LiveChain {
 
   private fixtureCount = 0;
   private readonly fixtures = new Map<ImapMailbox, string>();
-  private readonly messages = new Map<string, string[]>();
+  private readonly messages = new Map<string, Map<string, string>>();
   private readonly answers = new Set<string>();
   private readonly namespace: string;
   private record?: (fixture: string, input: FixtureCommand) => void;
@@ -117,7 +117,7 @@ export class LiveChain {
       ? options.tlsCertificate ? 'untrusted' : 'trusted'
       : undefined;
     this.record?.(name, { command: 'start', kind, ...input, certificate });
-    this.messages.set(name, []);
+    this.messages.set(name, new Map());
     let messages = 0;
     const mailbox = await ImapMailbox.create(kind, settings, {
       decisionMarkers: true,
@@ -131,8 +131,8 @@ export class LiveChain {
 
   private observe(fixture: string, input: FixtureCommand) {
     if (input.command === 'deliver') {
-      const messages = input.messages as { id: string }[];
-      this.messages.get(fixture)!.push(...messages.map(message => message.id));
+      const messages = input.messages as Required<Pick<Delivery, 'id' | 'subject'>>[];
+      for (const { id, subject } of messages) this.messages.get(fixture)!.set(id, subject);
     }
     // A hold applies to one request. Only an answer is reusable by an opted-in save.
     if (input.command === 'answer') {
@@ -141,11 +141,17 @@ export class LiveChain {
     if (mutationCommands.has(input.command)) this.record?.(fixture, input);
   }
 
+  messageSubject(mailbox: ImapMailbox, id: string) {
+    const subject = this.messages.get(this.fixtures.get(mailbox)!)?.get(id);
+    if (subject === undefined) throw new Error('No delivered subject for ' + id);
+    return subject;
+  }
+
   // An opted-in save also sees older processed messages left by preceding cases.
   // Keep their scripted answers and supply a negative answer for unconfigured mail.
   async answerForCarriedInbox(mailbox: ImapMailbox, question: string) {
     const fixture = this.fixtures.get(mailbox)!;
-    const ids = this.messages.get(fixture)!.filter(id => !this.answers.has(JSON.stringify([id, question])));
+    const ids = [...this.messages.get(fixture)!.keys()].filter(id => !this.answers.has(JSON.stringify([id, question])));
     if (!ids.length) return;
     for (const [id, copies] of await mailbox.inspectMany(ids)) {
       if (copies.some(copy => copy.folder === 'INBOX')) await this.ai.answer(id, question, false);

@@ -83,8 +83,6 @@ test('precomputes numbered chains with the same ordinary history in both groups'
   expect(full.chains.filter(chain => chain.ordinary.length).map(chain => chain.ordinary))
     .toEqual(ordinaryOnly.chains.map(chain => chain.ordinary));
 
-  const crossing = full.chains.filter(chain => chain.ordinary.length && chain.scale.length);
-  expect(crossing).toHaveLength(1);
   const covered = new Set<string>();
   for (const chain of full.chains) {
     expect(chain.ordinary.some(entry => entry.testCase.scale)).toBe(false);
@@ -93,6 +91,16 @@ test('precomputes numbered chains with the same ordinary history in both groups'
     for (const testCase of route) covered.add(testCase.key);
   }
   expect(covered).toEqual(new Set(cases.map(testCase => testCase.key)));
+});
+
+test('keeps an eligible ordinary chain for the scale phase', () => {
+  const create = byKey('002-09/Subject / Contains');
+  const scale = byKey('013-09/default');
+  const plan = planChains([create, scale], ordinary, 'scale-continuation');
+  expect(plan.unreachable).toEqual([]);
+  expect(plan.chains).toHaveLength(1);
+  expect(plan.chains[0].ordinary.at(-1)?.testCase).toBe(create);
+  expect(plan.chains[0].scale.map(entry => entry.testCase)).toEqual([scale]);
 });
 
 test('recovery uses fresh numbered chains and can exclude failed prerequisites', () => {

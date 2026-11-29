@@ -6,7 +6,7 @@ The connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 
 **Use case** — [UC 009](../../1_features/uc-009-sort-incoming-email.md).
 
-1. Deliver an unread inbox message with subject “your invoice” and one with subject “your order”.
+1. Deliver an unread inbox message with a fresh subject containing “your invoice” and one with subject “your order”.
 2. The first becomes read in the inbox. The second stays unread there. Keep the first message as the identified invoice in [State 037 — Active connection to IMAP_PUSH (online), invoice marked read by rule](state-037-active-connection-to-imap-push-online-invoice-marked-read-by-rule.md).
 
 ## TC 014-02 — Edit a saved rule and add a move action

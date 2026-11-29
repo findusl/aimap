@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chainCase } from '../chain/cases';
+import { expectEmptyHistory, openActionHistory } from '../support/action-history';
 import { prepareMail } from '../support/ai';
 import type { ImapMailbox } from '../fixtures/imap/mailbox';
 import {
@@ -9,6 +10,8 @@ import {
 import {
   alternateAddress, expectNotice, reconnectionTimeout, type ConnectionScenario, type ConnectionStatus, type SavedConnection,
 } from '../support/connections';
+import { receipts } from '../support/rules';
+import { expectMessage } from '../support/sorting';
 
 const notificationError = 'This server cannot notify the service when new mail arrives, so automatic sorting is unavailable.';
 
@@ -142,7 +145,7 @@ chainCase('001-15', '001', {}, async ({ scenario, page, step }) => {
   await expectEmptyOverview(page);
 });
 
-chainCase('001-07', '008', {}, async ({ chain, scenario, step }) => {
+chainCase('001-07', '008', { produces: { initialUnreadPair: true } }, async ({ chain, scenario, step }) => {
   const mailbox = await scenario.mailbox();
   const earlier = await deliverInvoices(mailbox);
   step(1);
@@ -466,6 +469,23 @@ chainCase('008-01', '008', {}, async ({ chain, scenario, step }) => {
   step(2);
   await expectActiveWithoutRules(scenario, saved);
   await expectUnreadInbox(saved.mailbox, [...earlier, next]);
+});
+
+chainCase('008-05', '002', { requires: { initialUnreadPair: true } }, async ({ chain, scenario, step }) => {
+  const saved = chain.first;
+  const { mailbox, name } = saved;
+  const [changed, unchanged] = chain.getMail('earlier');
+  step(1);
+  await expectEmptyHistory(await openActionHistory(scenario, name));
+  step(2);
+  await mailbox.setRead(changed, true);
+  await mailbox.move(changed, receipts);
+  await expectMessage(mailbox, changed, receipts, true);
+  await expectMessage(mailbox, unchanged, 'INBOX', false);
+  step(3);
+  await expectEmptyHistory(await openActionHistory(scenario, name));
+  await scenario.overview();
+  await expectActiveWithoutRules(scenario, saved);
 });
 
 for (const afterStop of [true, false]) {

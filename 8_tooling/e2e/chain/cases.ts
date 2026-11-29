@@ -11,6 +11,7 @@ export type RouteState = {
   id: StateId;
   textRule?: string;
   failure?: SortingFailure;
+  initialUnreadPair?: true;
   failureSource?: 'arrival' | 'opted-in-save';
   passwordEdit?: PasswordEdit | 'none';
   reordered?: true;
@@ -102,6 +103,7 @@ export function destination(state: RouteState, testCase: ChainCase): RouteState 
     next.failure = details.failure;
     next.failureSource = details.failureSource;
   }
+  if (id === '008' && details.initialUnreadPair) next.initialUnreadPair = true;
   if (id === '003') next.passwordEdit = details.passwordEdit ?? 'none';
   if (id === '021' && details.reordered) next.reordered = true;
   return next;

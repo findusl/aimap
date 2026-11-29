@@ -75,6 +75,7 @@ pub struct Mailbox {
 	read_before_refusal: BTreeSet<String>,
 	deleted_after_body: BTreeSet<String>,
 	unread_during_store: BTreeMap<String, bool>,
+	remove_during_store: BTreeSet<String>,
 	rejections: BTreeMap<(String, Action), Vec<Vec<String>>>,
 }
 
@@ -115,6 +116,7 @@ impl Mailbox {
 			read_before_refusal: BTreeSet::new(),
 			deleted_after_body: BTreeSet::new(),
 			unread_during_store: BTreeMap::new(),
+			remove_during_store: BTreeSet::new(),
 			rejections: BTreeMap::new(),
 		};
 		mailbox.add_folder("INBOX");
@@ -270,6 +272,25 @@ impl Mailbox {
 			return false;
 		};
 		self.record_rejection((id.clone(), Action::Read));
+		true
+	}
+
+	pub fn schedule_remove_during_store(&mut self, id: String) {
+		self.remove_during_store.insert(id);
+	}
+
+	pub fn remove_during_store(&mut self, message: &Message) -> bool {
+		let Some(id) = message.id.as_ref().filter(|id| self.remove_during_store.remove(*id)) else {
+			return false;
+		};
+		let Ok((folder, index)) = self.locate(id) else {
+			return false;
+		};
+		self.folders.get_mut(&folder).unwrap().messages.remove(index);
+		self.rejections
+			.entry((id.clone(), Action::Read))
+			.or_default()
+			.push(vec![folder]);
 		true
 	}
 

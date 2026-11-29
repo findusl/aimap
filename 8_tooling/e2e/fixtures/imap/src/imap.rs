@@ -863,6 +863,9 @@ fn store(
 			StoreType::Remove => message.flags.difference(flags).cloned().collect(),
 			StoreType::Replace => flags.clone(),
 		};
+		if !message.flags.contains(SEEN) && next.contains(SEEN) && mailbox.remove_during_store(&message) {
+			return Completion::new("NO [NONEXISTENT] Message no longer exists", true);
+		}
 		if !message.flags.contains(SEEN) && next.contains(SEEN) && mailbox.take_read_before_refusal(&message) {
 			message.flags.insert(SEEN.to_owned());
 			set_flags(mailbox, selection, sequence, &message);

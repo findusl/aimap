@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { chainCase } from '../chain/cases';
+import { expectEntries, freshMail, markAsRead, moveTo, openActionHistory, performed } from '../support/action-history';
 import { deliverForDecision, prepareMail, receiptQuestion } from '../support/ai';
 import { connectionsOverview } from '../support/connection-editor';
 import {
@@ -61,7 +62,7 @@ chainCase('013-12', '013', { managedOnly: true }, async ({ chain, scenario, page
 chainCase('014-01', '037', {}, async ({ chain, step }) => {
   const account = chain.first;
   step(1);
-  const [invoice, order] = await account.mailbox.deliverBatch([{ subject: 'your invoice' }, { subject: 'your order' }]);
+  const [invoice, order] = await account.mailbox.deliverBatch([freshMail(account.mailbox, 'your invoice'), { subject: 'your order' }]);
   step(2);
   await expectMessage(account.mailbox, invoice, 'INBOX', true);
   await expectMessage(account.mailbox, order, 'INBOX', false);
@@ -110,7 +111,7 @@ chainCase('020-01', '020', {}, async ({ chain, step }) => {
 });
 
 for (const [id, clearsRead] of [['020-06', false], ['020-07', true]] as const) {
-  chainCase(id, '020', {}, async ({ chain, step }) => {
+  chainCase(id, '020', {}, async ({ chain, scenario, step }) => {
     const account = chain.first;
     const { ui, mailbox } = account;
     step(1);
@@ -121,7 +122,7 @@ for (const [id, clearsRead] of [['020-06', false], ['020-07', true]] as const) {
     await ui.save('edit');
 
     step(2);
-    const invoice = prepareMail(mailbox, 'invoice with concurrent read change');
+    const invoice = freshMail(mailbox, 'invoice with concurrent read change');
     if (clearsRead) {
       await mailbox.unreadDuringStore(invoice.id);
       await mailbox.deliver(invoice);
@@ -133,11 +134,24 @@ for (const [id, clearsRead] of [['020-06', false], ['020-07', true]] as const) {
     }
 
     step(3);
-    const next = await mailbox.deliver({ subject: 'invoice with an ordinary read action' });
-    await expectMessage(mailbox, next, review, true);
+    const next = freshMail(mailbox, 'invoice with an ordinary read action');
+    await mailbox.deliver(next);
+    await expectMessage(mailbox, next.id, review, true);
     await expectMessage(mailbox, invoice.id, clearsRead ? 'INBOX' : review, !clearsRead);
 
-    step(4);
+    if (!clearsRead) {
+      step(4);
+      const history = await openActionHistory(scenario, account.name);
+      const move = { rule: reviewInvoices.title, action: moveTo(review), outcome: performed };
+      await expectEntries(history, invoice.subject, [
+        { rule: fileReceipts.title, action: markAsRead, outcome: 'Already done' }, move,
+      ]);
+      await expectEntries(history, next.subject, [
+        { rule: fileReceipts.title, action: markAsRead, outcome: performed }, move,
+      ]);
+    }
+
+    step(clearsRead ? 4 : 5);
     await ui.edit(fileReceipts.title);
     await ui.chooseFolder(receipts);
     await ui.markRead.uncheck();
@@ -184,15 +198,21 @@ chainCase('021-01', '021', { requires: { reordered: true } }, async ({ chain, st
   await expectSortingState(account, reordered);
 });
 
-chainCase('022-01', '022', {}, async ({ chain, step }) => {
+chainCase('022-01', '022', {}, async ({ chain, scenario, step }) => {
   const account = chain.first;
   const stopAtReceipts = { ...fileReceipts, continueAfter: false };
   step(1);
-  const id = await account.mailbox.deliver({ subject: 'invoice' });
+  const invoice = freshMail(account.mailbox, 'invoice');
+  await account.mailbox.deliver(invoice);
   step(2);
-  await expectMessage(account.mailbox, id, receipts, false);
+  await expectMessage(account.mailbox, invoice.id, receipts, false);
+  step(3);
+  const history = await openActionHistory(scenario, account.name);
+  await expectEntries(history, invoice.subject, [
+    { rule: fileReceipts.title, action: moveTo(receipts), outcome: performed },
+  ]);
   await expectSortingState(account, [stopAtReceipts, reviewInvoices]);
-  await expectMessage(account.mailbox, id, receipts, false);
+  await expectMessage(account.mailbox, invoice.id, receipts, false);
 });
 
 chainCase('035-01', '035', {}, async ({ chain, scenario, step }) => {

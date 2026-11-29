@@ -183,6 +183,9 @@ enum Command {
 	ReadBeforeRefusal {
 		message: String,
 	},
+	RemoveDuringStore {
+		message: String,
+	},
 	UnreadDuringStore {
 		message: String,
 	},
@@ -237,6 +240,7 @@ fn control(state: &mut State, command: Command, changes: &watch::Sender<()>) -> 
 			reject,
 		} => mailbox.reject(message, action, reject),
 		Command::ReadBeforeRefusal { message } => mailbox.schedule_read_before_refusal(message),
+		Command::RemoveDuringStore { message } => mailbox.schedule_remove_during_store(message),
 		Command::UnreadDuringStore { message } => mailbox.schedule_unread_during_store(message),
 		Command::ClearedReadDuringStore { message } => return Ok(json!(mailbox.cleared_read_during_store(&message))),
 		Command::Deliver { messages } => {

@@ -38,3 +38,13 @@
 1. Add **File receipts** with subject contains `invoice`, a move to Work/Receipts, and continue after a match. Select the option to apply it to previously processed inbox mail and save.
 2. Verify the fixture rejected the move for the designated invoice, which stays unread in the inbox. The other invoice is unread in Work/Receipts and absent from the inbox. [UC 009 — An action fails](../../1_features/uc-009-sort-incoming-email.md#an-action-fails)
 3. Clear the fixture refusal. Reopen the rule list and verify the new rule is saved in [State 013](state-013-active-connection-to-imap-push-online-one-text-move-rule.md).
+
+## TC 008-05 — Another client's changes leave the action history empty
+
+**Use case** — [UC 160 — The connection has no actions yet](../../1_features/uc-160-view-connection-action-history.md#the-connection-has-no-actions-yet).
+
+**Starting condition** — No rule has ever been saved on this connection, as in [TC 001-07](../no-connections/state-001-no-saved-connections.md#tc-001-07--first-start-without-rules-leaves-existing-inbox-mail-unread).
+
+1. Open the saved connection's action history. Verify it shows the connection's display name and explains that no rule actions have been selected.
+2. As another mail client, mark one of the two messages read and move it to Work/Receipts. Verify it is read there and the other message is still unread in the inbox.
+3. Reopen the history. Verify it still shows the empty notice and zero entries. The connection now meets [State 002](state-002-active-connection-to-imap-push-online-no-rules.md).

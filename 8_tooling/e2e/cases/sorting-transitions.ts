@@ -1,5 +1,9 @@
 import { expect } from '@playwright/test';
 import { chainCase } from '../chain/cases';
+import {
+  expectEntries, expectHistoryEntry, expectHistoryRows, expectSameRead, freshMail, historyTime,
+  moveTo, openActionHistory, performed, performedRead, readSnapshot,
+} from '../support/action-history';
 import { prepareMail, receiptQuestion } from '../support/ai';
 import { alternateAddress, reconnectionTimeout } from '../support/connections';
 import { connectionEditor, fillConnectionEditor } from '../support/connection-editor';
@@ -119,7 +123,7 @@ chainCase('037-01', '037', {}, async ({ chain, scenario, step }) => {
   await expectMessage(mailbox, invoice, 'INBOX', true);
   step(2);
   await mailbox.setRead(invoice, false);
-  const next = await mailbox.deliver({ subject: 'second invoice' });
+  const next = await mailbox.deliver(freshMail(mailbox, 'second invoice'));
   await expectMessage(mailbox, invoice, 'INBOX', false);
   await expectMessage(mailbox, next, 'INBOX', false);
   step(3);
@@ -208,7 +212,7 @@ chainCase('037-05', '037', { requires: { tls: null } }, async ({ chain, scenario
   await expectMessage(mailbox, invoice, 'INBOX', false);
 
   step(3);
-  const next = await mailbox.deliver({ subject: 'new invoice at the updated address' });
+  const next = await mailbox.deliver(freshMail(mailbox, 'new invoice at the updated address'));
   await expectMessage(mailbox, next, 'INBOX', true);
   await expectMessage(mailbox, invoice, 'INBOX', false);
   await ui.edit(renamedRule);
@@ -252,6 +256,87 @@ chainCase('037-07', '017', {}, async ({ chain, scenario, page, ai, step }) => {
   await expectSortingState({ ...edited, ui: new RuleUI(scenario, renamed) }, [fileAiReceipts]);
 });
 
+chainCase('037-08', '037', {}, async ({ chain, scenario, page, step }) => {
+  const account = chain.first;
+  const { mailbox, name, serverAddress } = account;
+  const invoice = chain.getMail('processed');
+  const subject = chain.messageSubject(mailbox, invoice);
+  step(1);
+  const snapshot = await readSnapshot(await openActionHistory(scenario, name), subject, 'sender@example.test');
+
+  step(2);
+  await scenario.overview();
+  await mailbox.setOnline(false);
+  await scenario.expectState(account, 'Reconnecting');
+  await page.reload();
+  await scenario.expectState(account, 'Reconnecting');
+  const reconnecting = await openActionHistory(scenario, name);
+  await expectSameRead(await expectHistoryRows(reconnecting, subject, 1), snapshot);
+
+  step(3);
+  await scenario.overview();
+  await scenario.toggle(name);
+  await scenario.expectState(account, 'Not connected');
+  await scenario.edit(name);
+  const renamed = name + ' renamed';
+  await connectionEditor(page).getByLabel('Display name', { exact: true }).fill(renamed);
+  const edited = await scenario.save(mailbox, renamed, true, serverAddress, name);
+  const stopped = await openActionHistory(scenario, renamed);
+  await expectSameRead(await expectHistoryRows(stopped, subject, 1), snapshot);
+  await scenario.overview();
+  await scenario.expectState(edited, 'Not connected');
+
+  step(4);
+  await mailbox.setOnline(true);
+  await scenario.toggle(renamed);
+  await expectSortingState({ ...edited, ui: new RuleUI(scenario, renamed) }, [readInvoices]);
+  await expectMessage(mailbox, invoice, 'INBOX', true);
+});
+
+chainCase('037-09', '002', { managedOnly: true }, async ({ chain, scenario, step }) => {
+  const account = chain.first;
+  const { name, ui, mailbox } = account;
+  const invoice = chain.getMail('processed');
+  const subject = chain.messageSubject(mailbox, invoice);
+  const time = chain.time!;
+  const replayTime = Date.UTC(2100, 0, 2, 12);
+  const viewingTime = Date.UTC(2100, 0, 10, 12);
+  const replayRule = 'Read billing mail';
+  step(1);
+  const snapshot = await readSnapshot(await openActionHistory(scenario, name), subject);
+  const expected = { ...performedRead, rule: replayRule, at: replayTime };
+  try {
+    step(2);
+    await time.setWallTime(replayTime);
+    await mailbox.setRead(invoice, false);
+    await expectMessage(mailbox, invoice, 'INBOX', false);
+    await ui.edit(readInvoices.title);
+    await ui.title.fill(replayRule);
+    await ui.applyExisting.check();
+    await ui.save('edit');
+    await expectMessage(mailbox, invoice, 'INBOX', true);
+
+    step(3);
+    const rows = await expectHistoryRows(await openActionHistory(scenario, name), subject, 2);
+    await expectHistoryEntry(rows.nth(0), subject, expected);
+    await expectSameRead(rows.nth(1), snapshot);
+    const replayStamp = await historyTime(rows.nth(0));
+    expect(replayStamp.label).not.toBe(snapshot.label);
+
+    step(4);
+    await time.setWallTime(viewingTime);
+    await ui.delete(replayRule);
+    const retained = await expectHistoryRows(await openActionHistory(scenario, name), subject, 2);
+    await expectHistoryEntry(retained.nth(0), subject, expected);
+    expect(await historyTime(retained.nth(0))).toEqual(replayStamp);
+    await expectSameRead(retained.nth(1), snapshot);
+    await expectSortingState(account, []);
+    await expectMessage(mailbox, invoice, 'INBOX', true);
+  } finally {
+    await time.setWallTime(null);
+  }
+});
+
 chainCase('043-01', '043', {}, async ({ chain, scenario, step }) => {
   const { first: reader, second: filer } = chain;
   const fileInvoices = { ...fileReceipts, title: 'File invoices', continueAfter: false };
@@ -260,14 +345,21 @@ chainCase('043-01', '043', {}, async ({ chain, scenario, step }) => {
   await scenario.expectState(filer, 'Not connected');
   await scenario.expectState(reader, 'Connected');
   step(2);
-  const invoice = await reader.mailbox.deliver({ subject: 'invoice' });
-  await expectMessage(reader.mailbox, invoice, 'INBOX', true);
+  const invoice = freshMail(reader.mailbox, 'invoice');
+  await reader.mailbox.deliver(invoice);
+  await expectMessage(reader.mailbox, invoice.id, 'INBOX', true);
   step(3);
   await scenario.toggle(filer.name);
-  await expectMessage(filer.mailbox, invoice, receipts, true);
+  await expectMessage(filer.mailbox, invoice.id, receipts, true);
   await scenario.expectState(filer, 'Connected');
   await scenario.expectState(reader, 'Connected');
   await scenario.expectCount(2);
+  step(4);
+  await expectEntries(await openActionHistory(scenario, filer.name), invoice.subject, [
+    { rule: fileInvoices.title, action: moveTo(receipts), outcome: performed },
+  ]);
+  await expectEntries(await openActionHistory(scenario, reader.name), invoice.subject, [{ ...performedRead, rule: readInvoices.title }]);
   await expectSavedRules(reader.ui, readInvoices);
   await expectSavedRules(filer.ui, fileInvoices);
+  await scenario.expectAllConnected();
 });

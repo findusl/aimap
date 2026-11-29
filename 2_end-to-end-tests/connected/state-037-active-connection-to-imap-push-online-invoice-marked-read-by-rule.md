@@ -59,3 +59,23 @@ The connection and its **Read invoices** rule meet [State 014 — Active connect
 1. Edit **Read invoices** to match the rule in [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md). Select **Apply to previously processed mail still in the inbox** and save. Verify the save confirmation and that the AI reply is pending. The invoice is still read in the inbox.
 2. Arrange the same true receipt answer if the service asks about the invoice again. Edit the connection, append “ renamed” to its display name, and save. Verify the connection shows its new name and is **Connected**.
 3. Release the held receipt reply as true if the request is still open. Verify the invoice is read in Work/Receipts and absent from the inbox. Verify [State 017](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md) under the new connection name.
+
+## TC 037-08 — Read a connection's history while its mailbox is offline
+
+**Use case** — [UC 160 — View a connection's action history](../../1_features/uc-160-view-connection-action-history.md#business-rules).
+
+1. Open the saved connection's history. Find the **Mark as read** entry for the identified invoice. Verify it reports that AIMAP marked it read and note its subject, sender, rule title and time.
+2. Return to the overview and take the IMAP server offline. When the connection shows **Reconnecting**, reload the overview and open the history. Verify the entry still shows the same details.
+3. Stop the reconnecting connection. Rename it while the server is still offline. Open its history from the overview and verify the new display name and the same invoice entry. Return to the overview and verify the connection is still **Not connected**. [UC 130](../../1_features/uc-130-edit-imap-connection.md#business-rules)
+4. Bring the server online and start the connection. Verify **Connected** and that the identified invoice is still read in the inbox in [State 037](state-037-active-connection-to-imap-push-online-invoice-marked-read-by-rule.md).
+
+## TC 037-09 — Keep both outcomes when an edited rule runs on the same invoice
+
+**Use case** — [UC 160 — View a connection's action history](../../1_features/uc-160-view-connection-action-history.md#business-rules).
+
+**Fixture** — [TIME](../../8_tooling/e2e/fixtures/time/spec.md#time).
+
+1. Open the history for the identified invoice. Locate the entry for the rule that marked it read and note the original rule title and time.
+2. Set the backend wall clock to 12:00 UTC on 2 January 2100. As another mail client, mark the invoice unread again. Rename **Read invoices** to **Read billing mail**, select **Apply to previously processed mail still in the inbox**, and save. Verify the same invoice becomes read again. [UC 200 — Apply to existing inbox mail on save](../../1_features/uc-200-create-filtering-rule.md#apply-to-existing-inbox-mail-on-save)
+3. Reopen the history. For this invoice, verify exactly one new entry before the original. It names **Read billing mail**, reports **Mark as read** performed by AIMAP, and shows the newly set wall time. The two entries show different visible outcome times, and the earlier entry retains its original title, time and outcome.
+4. Set the backend wall clock to 12:00 UTC on 10 January 2100. Delete the renamed rule and reopen the history. Verify both entries retain their titles, times, actions, and outcomes. The connection now has no rules in [State 002](state-002-active-connection-to-imap-push-online-no-rules.md).
