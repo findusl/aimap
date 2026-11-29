@@ -415,6 +415,59 @@ chainCase('037-12', '037', {}, async ({ chain, scenario, ai, step }) => {
   chain.mail.processed = next;
 });
 
+chainCase('037-13', '037', {}, async ({ chain, scenario, ai, step }) => {
+  const account = chain.first;
+  const { mailbox, name, ui } = account;
+  const invoice = chain.getMail('processed');
+  const subject = chain.messageSubject(mailbox, invoice);
+  const question = 'Was this invoice approved for filing?';
+  const approvalRule = {
+    ...fileAiReceipts, title: 'File approved invoices', position: 2, markRead: false,
+    conditions: [{ ...receiptCondition, question }],
+  };
+
+  step(1);
+  const title = await existingRule(ui);
+  const priorEntries = await existingHistory(scenario, name, subject);
+  await scenario.overview();
+  await expectMode(scenario, name, false);
+  await scenario.toggle(name);
+  await scenario.expectState(account, 'Not connected');
+  await mailbox.setRead(invoice, false);
+
+  step(2);
+  await ui.create(approvalRule, { applyExisting: true });
+  await chain.answerForCarriedInbox(mailbox, question);
+  await ai.answer(invoice, question, true);
+  const held = await ai.hold(invoice, question);
+  await scenario.overview();
+  await scenario.expectState(account, 'Not connected');
+  expect(await ai.count(invoice, question)).toBe(0);
+
+  step(3);
+  await setMode(scenario, name, true);
+  await scenario.toggle(name);
+  await scenario.expectState(account, 'Connected');
+  await expect.poll(() => held.pending()).toBe(true);
+  await expectMessage(mailbox, invoice, 'INBOX', false);
+
+  step(4);
+  await setMode(scenario, name, false);
+  await held.release(true);
+  await expectMessage(mailbox, invoice, 'INBOX', true);
+  const history = await openActionHistory(scenario, name);
+  const rows = await expectPreservedHistory(history, subject, priorEntries, 1);
+  await expectHistoryEntry(rows.first(), subject, { ...performedByAimap, action: markAsRead, rule: title });
+  expect(await ai.count(invoice, question)).toBe(1);
+
+  step(5);
+  await ui.delete(approvalRule.title);
+  await expectSortingState(account, [{ ...readInvoices, title }]);
+  const next = await mailbox.deliver(freshMail(mailbox, 'invoice after previewing an ordinary rule run'));
+  await expectMessage(mailbox, next, 'INBOX', true);
+  chain.mail.processed = next;
+});
+
 chainCase('044-01', '017', {}, async ({ chain, scenario, ai, step }) => {
   const account = chain.first;
   const { mailbox, name } = account;
