@@ -468,6 +468,61 @@ chainCase('037-13', '037', {}, async ({ chain, scenario, ai, step }) => {
   chain.mail.processed = next;
 });
 
+chainCase('037-14', '037', {}, async ({ chain, scenario, step }) => {
+  const account = chain.first;
+  const { mailbox, name, ui } = account;
+  const invoice = chain.getMail('processed');
+  const subject = chain.messageSubject(mailbox, invoice);
+
+  step(1);
+  const title = await existingRule(ui);
+  const original = await existingHistory(scenario, name, subject);
+  const read = { action: markAsRead, rule: title };
+  await setMode(scenario, name, true);
+  await mailbox.setRead(invoice, false);
+  await ui.edit(title);
+  await ui.applyExisting.check();
+  await ui.save('edit');
+
+  step(2);
+  let history = await openActionHistory(scenario, name);
+  const firstPreview = await expectPreservedHistory(history, subject, original, 1);
+  await expectHistoryEntry(firstPreview.first(), subject, { ...read, ...preview });
+  const previous = await snapshots(firstPreview);
+  await expectMessage(mailbox, invoice, 'INBOX', false);
+  await scenario.overview();
+  await scenario.toggle(name);
+  await scenario.expectState(account, 'Not connected');
+  await setMode(scenario, name, false);
+  await setMode(scenario, name, true);
+  await reprocess(scenario, name);
+  await scenario.expectState(account, 'Not connected');
+  await expectMessage(mailbox, invoice, 'INBOX', false);
+  history = await openActionHistory(scenario, name);
+  await expectPreservedHistory(history, subject, previous);
+
+  step(3);
+  await scenario.overview();
+  await scenario.toggle(name);
+  await scenario.expectState(account, 'Connected');
+  history = await openActionHistory(scenario, name);
+  const secondPreview = await expectPreservedHistory(history, subject, previous, 1);
+  await expectHistoryEntry(secondPreview.first(), subject, { ...read, ...preview });
+  const bothPreviews = await snapshots(secondPreview);
+  await expectMessage(mailbox, invoice, 'INBOX', false);
+  await setMode(scenario, name, false);
+  await expectMessage(mailbox, invoice, 'INBOX', true);
+  history = await openActionHistory(scenario, name);
+  const enforced = await expectPreservedHistory(history, subject, bothPreviews, 1);
+  await expectHistoryEntry(enforced.first(), subject, { ...read, ...performedByAimap });
+
+  step(4);
+  await expectSortingState(account, [{ ...readInvoices, title }]);
+  const next = await mailbox.deliver(freshMail(mailbox, 'invoice after restoring the preview cohort'));
+  await expectMessage(mailbox, next, 'INBOX', true);
+  chain.mail.processed = next;
+});
+
 chainCase('044-01', '017', {}, async ({ chain, scenario, ai, step }) => {
   const account = chain.first;
   const { mailbox, name } = account;
