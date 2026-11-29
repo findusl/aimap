@@ -79,3 +79,24 @@ The connection and its **Read invoices** rule meet [State 014 — Active connect
 2. Set the backend wall clock to 12:00 UTC on 2 January 2100. As another mail client, mark the invoice unread again. Rename **Read invoices** to **Read billing mail**, select **Apply to previously processed mail still in the inbox**, and save. Verify the same invoice becomes read again. [UC 200 — Apply to existing inbox mail on save](../../1_features/uc-200-create-filtering-rule.md#apply-to-existing-inbox-mail-on-save)
 3. Reopen the history. For this invoice, verify exactly one new entry before the original. It names **Read billing mail**, reports **Mark as read** performed by AIMAP, and shows the newly set wall time. The two entries show different visible outcome times, and the earlier entry retains its original title, time and outcome.
 4. Set the backend wall clock to 12:00 UTC on 10 January 2100. Delete the renamed rule and reopen the history. Verify both entries retain their titles, times, actions, and outcomes. The connection now has no rules in [State 002](state-002-active-connection-to-imap-push-online-no-rules.md).
+
+## TC 037-10 — Enforce edited rules on previewed mail and keep prior processing history
+
+**Use case** — [UC 170](../../1_features/uc-170-preview-connection-sorting.md) · [UC 160](../../1_features/uc-160-view-connection-action-history.md).
+
+1. Open the connection's only saved rule and note its title and settings. In **Action history**, note the entries for the earlier invoice.
+2. As another mail client, mark the earlier invoice unread again. Enable **Dry run** and deliver an identified unread invoice with a fresh subject. Verify the new invoice has exactly one entry, a **Dry run** preview of **Mark as read** under the starting rule title. Both invoices are still unread in the inbox, and the earlier invoice's entries are unchanged.
+3. Edit the rule. Append “ for filing” to its title and replace **Mark as read** with a move to Work/Receipts. Save with **Apply to previously processed mail still in the inbox** unchecked. Both invoices remain unread in the inbox.
+4. Turn off **Dry run**. Verify the new invoice appears once in Work/Receipts and is still unread. The earlier invoice remains unread in the inbox. The new invoice's preview retains the starting rule title and its one new entry shows the move performed by AIMAP under the edited title. The earlier invoice's entries are unchanged.
+5. Restore the starting rule settings, including the starting title, and save with the option to apply it to existing mail unchecked. Reopen the rule and verify the restored settings. Deliver a fresh unread invoice and verify it becomes read in the inbox. Use this invoice for [State 037](state-037-active-connection-to-imap-push-online-invoice-marked-read-by-rule.md).
+
+## TC 037-11 — Preview an opted-in rule edit for both ordinary and dry-run processed mail
+
+**Use case** — [UC 200 — Apply to existing inbox mail on save](../../1_features/uc-200-create-filtering-rule.md#apply-to-existing-inbox-mail-on-save) · [UC 170](../../1_features/uc-170-preview-connection-sorting.md).
+
+1. Open the connection's only saved rule and note its title and settings. In **Action history**, note the entries for the earlier invoice.
+2. Enable **Dry run**. Deliver an identified unread invoice with a fresh subject. Its sole history entry is a **Would perform** preview of **Mark as read** under the starting rule title. The earlier invoice's entries are unchanged. Both invoices are still in the inbox, with the earlier one read and the new one unread.
+3. Edit the rule. Append “ for filing” to its title and replace **Mark as read** with a move to Work/Receipts. Save with **Apply to previously processed mail still in the inbox** checked.
+4. Verify each invoice gains exactly one **Would perform** entry for **Move to Work/Receipts** under the edited rule title. Both invoices stay in the inbox and keep their respective read flags.
+5. Turn off **Dry run**. Verify each invoice is now in Work/Receipts with its original read flag. In the history, each gains exactly one entry for the move performed by AIMAP under the edited rule title, and its earlier entries keep their original details.
+6. Restore the starting rule settings, including the starting title, and save with the option to apply it to existing mail unchecked. Reopen the rule and verify the restored settings. Deliver a fresh unread invoice and verify it becomes read in the inbox. Use this invoice for [State 037](state-037-active-connection-to-imap-push-online-invoice-marked-read-by-rule.md).

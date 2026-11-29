@@ -75,3 +75,11 @@ One connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 1. Deliver an unread invoice with a fresh subject and hold the later rule's approval reply. Verify the provider has received the question. Stop the connection from the overview and verify **Not connected** and that the invoice remains unread in the inbox.
 2. Open the history. Verify the only entry for this invoice is the move to Work/Receipts by **File receipts**, marked **Skipped** with an explanation that sorting stopped.
 3. Arrange a true approval reply and restart. Verify the invoice becomes read in Work/Receipts. Reopen the history and verify the skipped entry remains alongside two new performed entries for the move and **Mark as read**. Verify [State 023](state-023-active-connection-to-imap-push-online-text-move-rule-before-ai-read-rule.md).
+
+## TC 023-09 — Reprocess a preview that skipped an action after an AI error
+
+**Use case** — [UC 170](../../1_features/uc-170-preview-connection-sorting.md) · [UC 160](../../1_features/uc-160-view-connection-action-history.md).
+
+1. Turn on **Dry run**. Deliver an identified unread invoice with a fresh subject and have the provider reject its approval question. Verify the invoice remains unread in the inbox. Its sole history entry is the move to Work/Receipts by **File receipts**, marked **Dry run** and **Skipped** with the rule evaluation failure given as the reason.
+2. Arrange a yes answer and choose **Reprocess**. Verify the provider receives a second question for the same invoice. The history adds **Would perform** entries for the move and **Mark as read** under the respective rules and retains the skipped entry with its reason. The invoice remains unread in the inbox.
+3. Turn off **Dry run** and verify the invoice is now read in Work/Receipts. Verify [State 023](state-023-active-connection-to-imap-push-online-text-move-rule-before-ai-read-rule.md).
