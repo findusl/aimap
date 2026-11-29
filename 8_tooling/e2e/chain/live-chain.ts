@@ -28,6 +28,7 @@ export class LiveChain {
     processed: undefined as string | undefined,
     failed: undefined as string | undefined,
     pending: undefined as { id: string; hold: Hold } | undefined,
+    dryRun: undefined as [string, string] | undefined,
   };
   previousMailbox?: ImapMailbox;
 
