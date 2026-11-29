@@ -15,4 +15,6 @@ Identify the feature's base revision, use cases and expected acceptance cases. S
 
 If a mutation executes in one case and its consequence becomes visible in the next state, does an existing case already check that consequence on the same inputs? When the pair needs to run together, specify a [required next case](../../../8_tooling/e2e/test-chains.md#required-next-case). Replay the selected source case with its successor against clean and mutated builds to confirm detection.
 
+If a timed check fails while the machine sleeps or a browser fails to launch, preserve the trace and reproduce the case on an active host. Once the cause is understood, rerun the interrupted stage with its original selection. Label any smaller diagnostic run with the cases it actually exercised.
+
 After a fix or review change, return to the earliest stage its inputs or behavior could affect. Reuse passing evidence for unchanged inputs. Regenerate the inventory after backend source changes and repeat affected mutant checks after test changes. Report the verified revision, suite results, screenshot decisions, mutation evidence and outstanding gaps.
