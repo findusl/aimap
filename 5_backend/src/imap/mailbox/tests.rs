@@ -221,7 +221,7 @@ async fn selected_validity_change_stops_mark_read_without_rechecking_flags() {
 	] {
 		let response = format!("* OK [UIDVALIDITY {validity}] Selected identity\r\n{flags}");
 		let (listener, settings) = listen_loopback(None).await;
-		let peer = tokio::spawn(serve_read_reply(listener, response));
+		let peer = tokio::spawn(serve_read_reply(listener, response, READ_FLAGS));
 		let mut mailbox = Mailbox::connect(&settings).await.unwrap();
 		let source = MessageLocation::inbox(7, 9);
 		let result = timeout(PEER_TIMEOUT, mailbox.mark_read(&source, || false))
@@ -237,11 +237,26 @@ async fn selected_validity_change_stops_mark_read_without_rechecking_flags() {
 	}
 }
 
-async fn serve_read_reply(listener: TcpListener, response: String) -> bool {
+// BT 050 — 2_backend-tests/bt-050-confirmed-read-before-later-change.md
+#[tokio::test]
+async fn a_confirmed_read_stays_performed_after_a_later_flag_change() {
+	let (listener, settings) = listen_loopback(None).await;
+	let peer = tokio::spawn(serve_read_reply(listener, READ_FLAGS.to_owned(), FLAGS.1));
+	let mut mailbox = Mailbox::connect(&settings).await.unwrap();
+	let source = MessageLocation::inbox(7, 9);
+	let result = timeout(PEER_TIMEOUT, mailbox.mark_read(&source, || false))
+		.await
+		.unwrap();
+	drop(mailbox);
+	timeout(PEER_TIMEOUT, peer).await.unwrap().unwrap();
+	assert_eq!(result, Ok(ReadResult::MarkedRead));
+}
+
+async fn serve_read_reply(listener: TcpListener, response: String, rechecked_flags: &str) -> bool {
 	let mut stream = selected_peer(listener).await;
 	reply_to(&mut stream, FLAGS.0, FLAGS.1).await;
 	reply_to(&mut stream, "UID STORE 9 +FLAGS (\\Seen)", &response).await;
-	answer_optional_flag_recheck(&mut stream, READ_FLAGS).await
+	answer_optional_flag_recheck(&mut stream, rechecked_flags).await
 }
 
 // BT 029 — 2_backend-tests/bt-029-imap-idle-capability.md
