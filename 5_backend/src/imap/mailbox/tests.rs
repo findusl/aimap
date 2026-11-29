@@ -181,7 +181,7 @@ async fn move_result_uses_only_a_single_uid_mapping_and_preserves_completion() {
 		(None, "NO", MoveResult::SourceDisappeared, true),
 	] {
 		let response = mapping.map_or_else(String::new, |mapping| format!("* OK [COPYUID 17 {mapping}] Moved\r\n"));
-		let actual = move_with_reply(response, status).await;
+		let actual = move_with_reply(response, status, "").await;
 		assert_eq!(actual, (Ok(expected), recheck), "{mapping:?} {status}");
 	}
 }
@@ -189,12 +189,28 @@ async fn move_result_uses_only_a_single_uid_mapping_and_preserves_completion() {
 #[tokio::test]
 async fn ignores_copyuid_from_another_tag() {
 	let response = "A999 OK [COPYUID 81 9 22] Unrelated command\r\n".to_owned();
-	assert_eq!(move_with_reply(response, "OK").await, (Ok(MoveResult::Unlocated), true));
+	assert_eq!(
+		move_with_reply(response, "OK", "").await,
+		(Ok(MoveResult::Unlocated), true)
+	);
 }
 
-async fn move_with_reply(response: String, status: &'static str) -> (Result<MoveResult, Failure>, bool) {
+// BT 027 — 2_backend-tests/bt-027-imap-move-result-mapping.md
+#[tokio::test]
+async fn an_unmapped_move_with_the_source_still_present_reports_the_failure_reason() {
+	for (status, failure) in [("OK", Failure::MoveNotApplied), ("NO", Failure::MoveMessage)] {
+		let actual = move_with_reply(String::new(), status, FLAGS.1).await;
+		assert_eq!(actual, (Err(failure), true), "MOVE completion {status}");
+	}
+}
+
+async fn move_with_reply(
+	response: String,
+	status: &'static str,
+	rechecked_flags: &'static str,
+) -> (Result<MoveResult, Failure>, bool) {
 	let (listener, settings) = listen_loopback(None).await;
-	let peer = tokio::spawn(serve_move_reply(listener, response, status));
+	let peer = tokio::spawn(serve_move_reply(listener, response, status, rechecked_flags));
 	let mut mailbox = Mailbox::connect(&settings).await.unwrap();
 	let source = MessageLocation::inbox(7, 9);
 	let result = timeout(PEER_TIMEOUT, mailbox.move_message(&source, "Archive", || false))
@@ -205,11 +221,11 @@ async fn move_with_reply(response: String, status: &'static str) -> (Result<Move
 	(result.map_err(|error| error.failure), rechecked)
 }
 
-async fn serve_move_reply(listener: TcpListener, response: String, status: &str) -> bool {
+async fn serve_move_reply(listener: TcpListener, response: String, status: &str, rechecked_flags: &str) -> bool {
 	let mut stream = selected_peer(listener).await;
 	reply_to(&mut stream, FLAGS.0, FLAGS.1).await;
 	reply_with_status(&mut stream, "UID MOVE 9 Archive", &response, status).await;
-	answer_optional_flag_recheck(&mut stream, "").await
+	answer_optional_flag_recheck(&mut stream, rechecked_flags).await
 }
 
 // BT 028 — 2_backend-tests/bt-028-imap-selected-identity-during-read.md
@@ -486,9 +502,12 @@ async fn answer_optional_flag_recheck(stream: &mut BufReader<TcpStream>, flags: 
 
 // BT 044 — 2_backend-tests/bt-044-imap-deletion-before-mailbox-action.md
 #[tokio::test]
-async fn deletion_observed_during_a_stale_flags_reply_stops_the_pending_write() {
+async fn a_deleted_or_missing_message_stops_the_pending_write() {
+	let deleted = "* 1 FETCH (UID 9 FLAGS (\\Deleted))\r\n";
 	for move_action in [false, true] {
-		verify_deletion_during_action_preflight(move_action).await;
+		for (reply, deleted_on_watch) in [(FLAGS.1, true), (deleted, false), ("", false)] {
+			verify_deletion_during_action_preflight(move_action, reply, deleted_on_watch).await;
+		}
 	}
 }
 
@@ -496,11 +515,11 @@ async fn deletion_observed_during_a_stale_flags_reply_stops_the_pending_write() 
 	clippy::too_many_lines,
 	reason = "Coordinate the command reply with a deletion learned from the notification session"
 )]
-async fn verify_deletion_during_action_preflight(move_action: bool) {
+async fn verify_deletion_during_action_preflight(move_action: bool, flags: &'static str, deleted_on_watch: bool) {
 	let (listener, settings) = listen_loopback(None).await;
 	let (requested, preflight_started) = oneshot::channel();
 	let (release_reply, held_reply) = oneshot::channel();
-	let peer = tokio::spawn(serve_stale_flags(listener, requested, held_reply));
+	let peer = tokio::spawn(serve_preflight_flags(listener, requested, held_reply, flags));
 	let mut mailbox = Mailbox::connect(&settings).await.unwrap();
 	let source = MessageLocation::inbox(7, 9);
 	let marked = AtomicBool::new(false);
@@ -509,7 +528,7 @@ async fn verify_deletion_during_action_preflight(move_action: bool) {
 		tokio::join!(
 			async {
 				preflight_started.await.unwrap();
-				marked.store(true, Ordering::Relaxed);
+				marked.store(deleted_on_watch, Ordering::Relaxed);
 				release_reply.send(()).unwrap();
 			},
 			async {
@@ -530,13 +549,18 @@ async fn verify_deletion_during_action_preflight(move_action: bool) {
 	.unwrap();
 }
 
-async fn serve_stale_flags(listener: TcpListener, requested: oneshot::Sender<()>, held_reply: oneshot::Receiver<()>) {
+async fn serve_preflight_flags(
+	listener: TcpListener,
+	requested: oneshot::Sender<()>,
+	held_reply: oneshot::Receiver<()>,
+	flags: &str,
+) {
 	let mut stream = preauthenticated_peer(listener, BASIC_CAPABILITIES).await;
 	reply_to(&mut stream, SELECT_INBOX.0, SELECT_INBOX.1).await;
 	let tag = read_command(&mut stream, FLAGS.0).await;
 	requested.send(()).unwrap();
 	held_reply.await.unwrap();
-	let reply = format!("{}{tag} OK Flags read\r\n", FLAGS.1);
+	let reply = format!("{flags}{tag} OK Flags read\r\n");
 	stream.write_all(reply.as_bytes()).await.unwrap();
 	let mut command = String::new();
 	assert_eq!(
