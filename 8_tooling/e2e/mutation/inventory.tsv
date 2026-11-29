@@ -17,6 +17,7 @@
 03e53643aa00d438	5_backend/src/supervisor.rs	relational-operator
 03f218ff819c9119	5_backend/src/supervisor/worker/processing.rs	negate-condition
 0406bb8c5d25e54f	5_backend/src/sorting/decision.rs	negate-condition
+043f669c4c40c38c	5_backend/src/sorting/progress.rs	return-value
 044b0fbbacbd0c51	5_backend/src/imap/folders.rs	relational-operator
 047ed70c998c285a	5_backend/src/imap/folders.rs	return-value
 04c2c07cf5ea806d	5_backend/src/rules.rs	return-value
@@ -246,6 +247,7 @@
 4469eab658669273	5_backend/src/clock.rs	return-value
 44b47b7cbabd539b	5_backend/src/store/rule_repository.rs	relational-operator
 44c5153f9a0f91ef	5_backend/src/model.rs	return-value
+44c67bf3cab4a664	5_backend/src/sorting/progress.rs	deleted-match-arm
 45170420bab0b9cb	5_backend/src/http/input.rs	negate-condition
 4531496027507d49	5_backend/src/sorting/progress.rs	match-guard
 4547eb00c381857f	5_backend/src/imap/mailbox.rs	return-value
@@ -512,7 +514,6 @@
 82e83cb6a5344fa0	5_backend/src/sorting/decision.rs	return-value
 83394a7f55e84623	5_backend/src/supervisor.rs	return-value
 83623a082143da8d	5_backend/src/clock/fixture.rs	relational-operator
-838e2084da003fa5	5_backend/src/sorting/progress.rs	deleted-match-arm
 839d6f475f2a3d4b	5_backend/src/sorting/message.rs	return-value
 845f7d78fa2f0753	5_backend/src/clock/fixture.rs	return-value
 84a12f82b72d4f97	5_backend/src/imap/protocol.rs	return-value
@@ -554,7 +555,6 @@
 8caa3a0ddcfa525f	5_backend/src/sorting/decision.rs	return-value
 8cb7ad45b925ae39	5_backend/src/rules.rs	return-value
 8d285bbc5e1d034d	5_backend/src/store.rs	return-value
-8d31c33102529c05	5_backend/src/sorting/progress.rs	unary-operator
 8d4e5ca31cee5f4f	5_backend/src/sorting.rs	return-value
 8dcdf9b9dfcbd45d	5_backend/src/http/rules/input.rs	logical-operator
 8e0b49e0ec3fb0d8	5_backend/src/imap/mod.rs	return-value
@@ -749,6 +749,7 @@ c5defecacf8782f9	5_backend/src/clock.rs	return-value
 c5ea6d7e0f836bf6	5_backend/src/imap/mailbox.rs	relational-operator
 c61694942156c0db	5_backend/src/sorting.rs	return-value
 c62eb2e0f9b47a0b	5_backend/src/imap/folders.rs	logical-operator
+c64c5160ddb807d6	5_backend/src/sorting/progress.rs	return-value
 c68aca14aed407c1	5_backend/src/sorting/decision.rs	return-value
 c70f35ab8b513105	5_backend/src/imap/mailbox.rs	unary-operator
 c71d4e86b083a519	5_backend/src/supervisor/worker/processing.rs	negate-condition
@@ -771,7 +772,6 @@ cba10ab9e08767fe	5_backend/src/imap/mod.rs	arithmetic-operator
 cbafa2d0dd191ae6	5_backend/src/http/rules/input.rs	relational-operator
 cc3e9cc7be3fa4e9	5_backend/src/imap/mailbox.rs	relational-operator
 cc4d71d8cb69ea78	5_backend/src/imap/protocol.rs	return-value
-cc556521ea334e4f	5_backend/src/sorting/progress.rs	return-value
 cc971f8ce8ad798d	5_backend/src/sorting/progress.rs	return-value
 ccb701b75db0e1aa	5_backend/src/store.rs	return-value
 cd90f28812e69936	5_backend/src/store/rule_repository.rs	return-value
@@ -827,7 +827,6 @@ da9585450df6b031	5_backend/src/sorting/decision.rs	return-value
 dae4b1a68735ef48	5_backend/src/sorting/decision.rs	return-value
 dafe6f1dbfdead6f	5_backend/src/http/rules/input.rs	return-value
 db035c69b7e52f61	5_backend/src/store/rule_repository.rs	return-value
-db4ceae96d76e193	5_backend/src/sorting/progress.rs	return-value
 db5dccd7dd3081fc	5_backend/src/sorting/progress.rs	return-value
 db780ea9e433f409	5_backend/src/sorting/decision.rs	return-value
 dbb6dc023fa9cd5c	5_backend/src/supervisor/reconnect.rs	arithmetic-operator
@@ -864,10 +863,8 @@ e1f127bda5586a5f	5_backend/src/supervisor/worker/processing.rs	return-value
 e22ddc397099dc9a	5_backend/src/imap/mod.rs	return-value
 e2327911c3aae644	5_backend/src/imap/mailbox.rs	return-value
 e238a2a42557e502	5_backend/src/imap/folders.rs	return-value
-e26e46f077ecd746	5_backend/src/sorting/progress.rs	match-guard
 e28ec2abb11e73ff	5_backend/src/store/rule_repository/replays.rs	return-value
 e2c3d1c647852751	5_backend/src/imap/protocol.rs	relational-operator
-e3156766137ac4e6	5_backend/src/sorting/progress.rs	match-guard
 e31912eb36d11364	5_backend/src/supervisor/worker/processing.rs	return-value
 e33d20a43f77375c	5_backend/src/imap/mailbox.rs	return-value
 e35f932a903bbe0c	5_backend/src/supervisor/worker.rs	return-value
@@ -984,5 +981,6 @@ fe31be8b456ddc02	5_backend/src/sorting/progress.rs	match-guard
 fe924f591fc70fed	5_backend/src/http/rules/input.rs	return-value
 fee54f36a67c123a	5_backend/src/supervisor/worker/processing.rs	return-value
 ff2473da38e6a398	5_backend/src/clock/fixture.rs	return-value
+ff94292259846391	5_backend/src/sorting/progress.rs	negate-condition
 ffdceb6763d00fcd	5_backend/src/imap/mailbox.rs	match-guard
 ffe5cf751a6fc644	5_backend/src/imap/folders.rs	return-value
