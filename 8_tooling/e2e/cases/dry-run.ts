@@ -6,7 +6,7 @@ import {
 } from '../support/action-history';
 import { approvalQuestion, expectDecisionStatus, receiptQuestion } from '../support/ai';
 import type { ConnectionScenario } from '../support/connections';
-import { fileAiReceipts, fileReceipts, readApproved, readInvoices, receipts, type RuleUI } from '../support/rules';
+import { fileAiReceipts, fileReceipts, readApproved, readInvoices, receiptCondition, receipts, type RuleUI } from '../support/rules';
 import { expectFilingPair, expectMessage, expectSortingState, invoiceTextRule } from '../support/sorting';
 
 const wouldPerform = 'Would perform' as const;
@@ -358,6 +358,60 @@ chainCase('037-11', '037', {}, async ({ chain, scenario, page, step }) => {
   await expectMessage(mailbox, next, 'INBOX', true);
   await expectSortingState(account, [{ ...readInvoices, title }]);
   await expectMode(scenario, name, false);
+  chain.mail.processed = next;
+});
+
+chainCase('037-12', '037', {}, async ({ chain, scenario, ai, step }) => {
+  const account = chain.first;
+  const { mailbox, name, ui } = account;
+  const first = freshMail(mailbox, 'first invoice awaiting a saved rule preview');
+  const second = freshMail(mailbox, 'second invoice awaiting a saved rule preview');
+  const probeQuestion = 'Should this invoice be moved now?';
+  const addedRule = {
+    ...fileAiReceipts, title: 'File approved invoices', position: 2, markRead: false,
+    conditions: [{ ...receiptCondition, question: approvalQuestion }],
+  };
+  step(1);
+  const currentTitle = await existingRule(ui);
+  await setMode(scenario, name, true);
+  await mailbox.deliverBatch([first, second]);
+  const read = { action: markAsRead, rule: currentTitle };
+  const original = await openActionHistory(scenario, name);
+  await expectEntries(original, second.subject, [{ ...read, ...preview }]);
+  await expectEntries(original, first.subject, [{ ...read, ...preview }]);
+  for (const member of [first, second]) await expectMessage(mailbox, member.id, 'INBOX', false);
+
+  step(2);
+  await chain.answerForCarriedInbox(mailbox, approvalQuestion);
+  await ai.answer(first.id, approvalQuestion, true);
+  await ai.answer(second.id, approvalQuestion, true);
+  const decision = await ai.hold(first.id, approvalQuestion);
+  await ui.create(addedRule, { applyExisting: true });
+  await expect.poll(() => decision.pending()).toBe(true);
+  expect(await ai.count(second.id, approvalQuestion)).toBe(0);
+
+  step(3);
+  await setMode(scenario, name, false);
+  await decision.release(true);
+  for (const member of [first, second]) await expectMessage(mailbox, member.id, 'INBOX', true);
+  const history = await openActionHistory(scenario, name);
+  for (const member of [first, second]) {
+    await expectEntries(history, member.subject, [{ ...read, ...preview }, { ...read, ...performedByAimap }]);
+  }
+
+  step(4);
+  await chain.answerForCarriedInbox(mailbox, probeQuestion);
+  await ui.edit(addedRule.title);
+  await ui.condition('1').getByLabel('Question', { exact: true }).fill(probeQuestion);
+  await ui.applyExisting.check();
+  await ui.save('edit');
+  await expectDecisionStatus(ai, second.id, probeQuestion, 200);
+  expect(await ai.count(second.id, approvalQuestion)).toBe(0);
+  for (const member of [first, second]) await expectMessage(mailbox, member.id, 'INBOX', true);
+  await ui.delete(addedRule.title);
+  const next = await mailbox.deliver(freshMail(mailbox, 'invoice after deleting the opted-in rule'));
+  await expectMessage(mailbox, next, 'INBOX', true);
+  await expectSortingState(account, [{ ...readInvoices, title: currentTitle }]);
   chain.mail.processed = next;
 });
 
