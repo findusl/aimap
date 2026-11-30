@@ -31,30 +31,38 @@
     </template>
 
     <template id="connection-item">
-      <li class="panel connection">
-        <div class="connection-heading">
-          <div>
-            <h2 data-testid="connection-name"></h2>
-            <p data-testid="connection-address"></p>
+      <li class="connection">
+        <div class="connection-identity">
+          <h2 data-testid="connection-name"></h2>
+          <div class="connection-state">
+            <span class="connection-status" role="status" data-testid="connection-status"></span>
+            <span class="connection-mode" data-mode-preview hidden>Dry run</span>
           </div>
-          <span class="connection-status" role="status" data-testid="connection-status"></span>
         </div>
+        <button class="connection-manage" type="button" aria-expanded="false" data-manage hidden>Manage</button>
         <p class="notice error" data-start-failure hidden></p>
-        <div class="connection-actions">
-          <button class="switch-button" type="button" role="switch" aria-checked="false" data-activity>
-            <span class="toggle-track" aria-hidden="true"></span>
-            Watch inbox
-          </button>
-          <a data-rules>Filtering rules</a>
-          <a data-action-history>Action history</a>
-          <button type="button" data-edit>Edit</button>
-          <button type="button" data-delete>Delete</button>
-          <div class="dry-run-actions">
-            <button class="switch-button" type="button" role="switch" aria-checked="false" data-dry-run>
+        <div class="connection-settings" data-connection-settings>
+          <p class="connection-address" data-testid="connection-address"></p>
+          <div class="connection-destinations">
+            <a data-rules>Filtering rules</a>
+            <a data-action-history>Action history</a>
+          </div>
+          <div class="connection-operations">
+            <button class="switch-button" type="button" role="switch" aria-checked="false" data-activity>
               <span class="toggle-track" aria-hidden="true"></span>
-              Dry run
+              Watch inbox
             </button>
-            <button type="button" data-reprocess disabled>Reprocess</button>
+            <div class="connection-preview">
+              <button class="switch-button" type="button" role="switch" aria-checked="false" data-dry-run>
+                <span class="toggle-track" aria-hidden="true"></span>
+                Dry run
+              </button>
+              <button type="button" data-reprocess disabled>Reprocess</button>
+            </div>
+            <div class="connection-administration">
+              <button type="button" data-edit>Edit</button>
+              <button type="button" data-delete>Delete</button>
+            </div>
           </div>
         </div>
         <p class="notice" role="status" aria-label="Dry run status" data-dry-run-status hidden></p>

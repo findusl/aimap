@@ -1,6 +1,7 @@
 import { connectionPath, errorMessage, request } from './api.js';
 
 const refreshDelay = 1000;
+const compactConnectionRows = '(max-width: 40rem)';
 const statusLabels = {
   connected: 'Connected',
   notConnected: 'Not connected',
@@ -24,7 +25,10 @@ function connectionItem(actions) {
   const name = element.querySelector('[data-testid="connection-name"]');
   const address = element.querySelector('[data-testid="connection-address"]');
   const status = element.querySelector('[data-testid="connection-status"]');
+  const previewMode = element.querySelector('[data-mode-preview]');
   const failure = element.querySelector('[data-start-failure]');
+  const manage = element.querySelector('[data-manage]');
+  const settings = element.querySelector('[data-connection-settings]');
   const activity = element.querySelector('[data-activity]');
   const dryRun = element.querySelector('[data-dry-run]');
   const reprocess = element.querySelector('[data-reprocess]');
@@ -36,6 +40,26 @@ function connectionItem(actions) {
   let current;
   let busy = false;
   let dryRunBusy = false;
+  let expanded = false;
+
+  function showSettings(visible) {
+    if (!visible && settings.contains(document.activeElement)) manage.focus({ preventScroll: true });
+    settings.hidden = !visible;
+    manage.setAttribute('aria-expanded', visible);
+  }
+
+  function setCompact(compact) {
+    if (compact && settings.contains(document.activeElement)) expanded = true;
+    const manageHadFocus = document.activeElement === manage;
+    manage.hidden = !compact;
+    showSettings(!compact || expanded);
+    if (!compact && manageHadFocus) activity.focus({ preventScroll: true });
+  }
+
+  manage.addEventListener('click', () => {
+    expanded = !expanded;
+    showSettings(expanded);
+  });
 
   function showDryRunStatus(message = '', kind = '') {
     dryRunStatus.textContent = message;
@@ -45,8 +69,10 @@ function connectionItem(actions) {
 
   function updateDryRunControls() {
     dryRun.setAttribute('aria-checked', Boolean(current.dryRun));
-    dryRun.disabled = dryRunBusy;
-    reprocess.disabled = dryRunBusy || !current.dryRun;
+    dryRun.setAttribute('aria-disabled', dryRunBusy);
+    reprocess.setAttribute('aria-disabled', dryRunBusy);
+    if (!current.dryRun && document.activeElement === reprocess) dryRun.focus({ preventScroll: true });
+    reprocess.disabled = !current.dryRun;
   }
 
   async function runDryRunRequest(operation) {
@@ -65,6 +91,7 @@ function connectionItem(actions) {
   function update(connection) {
     if (connection.displayName !== current?.displayName) {
       name.textContent = connection.displayName;
+      manage.setAttribute('aria-label', `Manage ${connection.displayName}`);
       activity.setAttribute('aria-label', `Watch inbox for ${connection.displayName}`);
     }
     if (connection.serverAddress !== current?.serverAddress) address.textContent = connection.serverAddress;
@@ -83,9 +110,12 @@ function connectionItem(actions) {
       else delete failure.dataset.testid;
     }
     if (!current) {
+      settings.id = `connection-settings-${encodeURIComponent(connection.id)}`;
+      manage.setAttribute('aria-controls', settings.id);
       rules.href = actions.rulesUrl(connection.id);
       actionHistory.href = actions.actionHistoryUrl(connection.id);
     }
+    if (connection.dryRun !== current?.dryRun) previewMode.hidden = !connection.dryRun;
     current = connection;
     updateDryRunControls();
   }
@@ -110,11 +140,11 @@ function connectionItem(actions) {
     () => actions.reprocessDryRun(current, showDryRunStatus),
   ));
   edit.addEventListener('click', () => actions.openEditor(current));
-  remove.addEventListener('click', () => actions.confirmDelete(current, remove));
+  remove.addEventListener('click', () => actions.confirmDelete(current, () => settings.hidden ? manage : remove));
   followDetail(rules, () => actions.openRules(current));
   followDetail(actionHistory, () => actions.openActionHistory(current));
 
-  return { element, update };
+  return { element, setCompact, update };
 }
 
 export function activateOverview(root, { signal, feedback, routes }) {
@@ -126,6 +156,7 @@ export function activateOverview(root, { signal, feedback, routes }) {
   const notice = root.querySelector('[data-overview-notice]');
   const add = root.querySelector('[data-add]');
   const items = new Map();
+  const compact = matchMedia(compactConnectionRows);
   let refreshTimer;
   let inFlightRefresh;
   let pendingMutations = 0;
@@ -157,6 +188,7 @@ export function activateOverview(root, { signal, feedback, routes }) {
       let item = items.get(connection.id);
       if (!item) {
         item = connectionItem({ ...routes, setActivity, setDryRun, reprocessDryRun, confirmDelete });
+        item.setCompact(compact.matches);
         items.set(connection.id, item);
       }
       item.update(connection);
@@ -250,7 +282,7 @@ export function activateOverview(root, { signal, feedback, routes }) {
     });
   }
 
-  function confirmDelete(connection, trigger) {
+  function confirmDelete(connection, focusAfterClose) {
     showNotice();
     const dialog = document.getElementById('delete-connection').content.firstElementChild.cloneNode(true);
     const confirm = dialog.querySelector('[data-confirm]');
@@ -266,7 +298,12 @@ export function activateOverview(root, { signal, feedback, routes }) {
     });
     dialog.addEventListener('close', () => {
       dialog.remove();
-      if (!signal.aborted && !trigger.isConnected && document.activeElement === document.body) {
+      if (signal.aborted) return;
+      const target = focusAfterClose();
+      if (target.isConnected) {
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      } else if (document.activeElement === document.body) {
         add.focus({ preventScroll: true });
       }
     }, { once: true });
@@ -303,6 +340,11 @@ export function activateOverview(root, { signal, feedback, routes }) {
   if (feedback) showNotice(feedback.message, feedback.id, 'success');
   add.addEventListener('click', routes.openAdd);
   root.querySelector('[data-retry]').addEventListener('click', refresh);
+  compact.addEventListener('change', ({ matches }) => {
+    for (const item of items.values()) item.setCompact(matches);
+    const focused = document.activeElement;
+    if (list.contains(focused)) focused.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, { signal });
   signal.addEventListener('abort', cancelRefresh, { once: true });
   void refresh();
 }

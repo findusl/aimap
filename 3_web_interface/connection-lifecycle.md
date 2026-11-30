@@ -1,18 +1,20 @@
 # Saved connections
 
-Each item in **Saved connections** shows its display name, server address, and connection status. It contains a switch for starting or stopping the connection, [dry-run controls](#dry-run), **Edit** and **Delete** buttons, and links for **Filtering rules** and **Action history**. The status is **Connected**, **Not connected**, or **Reconnecting**. On a failed start the item shows the reason when known. [UC 110](../1_features/uc-110-view-imap-connections.md) · [UC 150](../1_features/uc-150-start-or-stop-imap-connection.md)
+Each item in **Saved connections** keeps the display name and connection status visible. The status is **Connected**, **Not connected**, or **Reconnecting**. On a failed start the item shows the reason when known. The item includes the server address, a switch for starting or stopping the connection, [dry-run controls](#dry-run), **Edit** and **Delete** buttons, and links for **Filtering rules** and **Action history**. On wider screens the address and controls are visible, with the destination links grouped separately from the settings. [UC 110](../1_features/uc-110-view-imap-connections.md) · [UC 150](../1_features/uc-150-start-or-stop-imap-connection.md)
 
-Within each item, the test identifiers `connection-name`, `connection-address` and `connection-status` mark the respective visible values. A value may appear inline with labels or other text. The deletion dialog uses the same name and address identifiers for the chosen connection.
+At narrow widths (40 rem and below), the address and controls start collapsed in each item. A **Manage** disclosure, with the accessible name **Manage** followed by the connection's display name, toggles the address and controls for that connection. Each disclosure exposes whether it is expanded. Refreshing the saved connection list preserves the open disclosures and keyboard focus for items that remain in the list. Switching between layouts keeps the focused control in view. If **Manage** had focus when switching to the wider layout, focus moves to the same item's **Watch inbox** switch.
+
+Within each item, the test identifiers `connection-name`, `connection-address` and `connection-status` mark the respective values. A value may appear inline with labels or other text. The deletion dialog uses the same name and address identifiers for the chosen connection.
 
 **Edit** opens the connection editor with its saved settings. The password field stays empty and a visible notice identifies an existing stored password. [UC 130](../1_features/uc-130-edit-imap-connection.md)
 
-**Delete** opens a dialog identifying the chosen connection by display name and address. Its **Delete** and **Cancel** buttons confirm or dismiss the request. [UC 120](../1_features/uc-120-delete-imap-connection.md)
+**Delete** opens a dialog identifying the chosen connection by display name and address. Its **Delete** and **Cancel** buttons confirm or dismiss the request. Dismissing the dialog returns focus to the item's **Delete** button, or **Manage** if its controls are collapsed, and keeps that control in view. [UC 120](../1_features/uc-120-delete-imap-connection.md)
 
 **Filtering rules** opens a region named **Filtering rules** for the selected connection. The region shows an empty-state notice when the connection has no rules. [UC 210](../1_features/uc-210-view-filtering-rules.md)
 
 ## Dry run
 
-Each saved connection item has a **Dry run** switch that shows the saved mode. The adjacent **Reprocess** button is disabled when the switch is off. The **Dry run status** notice acknowledges a reprocessing request and explains when a switch change or request fails. [UC 170](../1_features/uc-170-preview-connection-sorting.md)
+Each saved connection item has a **Dry run** switch that shows the saved mode. When enabled, a **Dry run** marker appears beside the connection status, including when the controls are collapsed. The adjacent **Reprocess** button is disabled when the switch is off. The **Dry run status** notice acknowledges a reprocessing request and explains when a switch change or request fails. The notice stays visible when the controls are collapsed. [UC 170](../1_features/uc-170-preview-connection-sorting.md)
 
 ## Action history
 
