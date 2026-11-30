@@ -14,12 +14,36 @@ The browser checks run at 375 × 900 and 1280 × 900, plus 320 × 900 and 768 ×
 
 A short-viewport connection check widens a scrolled overview with **Manage** focused, then narrows it while the **Delete connection?** dialog is open. It verifies that the focused control is in view after each transition, including after Escape closes the dialog.
 
-Run `npm run test:visual` from this directory after installing the locked dependencies and Playwright Chromium. References and failure images live under the repository's ignored `.local/visual-tests/`. On a fresh checkout, generate missing references from a known-good revision with `npm run test:visual -- --update-snapshots=missing`, inspect all new images, then run the comparison. Use the same OS, fonts and locked browser version for subsequent runs.
+## Compare the current UI
+
+Run these commands from `8_tooling/e2e/`.
+
+```sh
+npm ci
+npx playwright install --only-shell chromium
+npm run test:visual
+```
+
+[The baseline manifest](visual-baselines.json) records the approved Git commit for each scene and viewport. The comparison renders that commit's frontend with its own scene data and compares it with the current working tree on the same host. Start with a checkout containing the baseline commits. A fresh checkout needs no reference images. Matching screenshots keep their approved revisions.
+
+Open the `index.html` path printed by the comparison. For a changed screenshot, review the before, after and highlighted difference together. For a new or removed screenshot, inspect the available image. The command exits with 0 for a match, 1 for differences ready to review and 2 for an incomplete comparison. Resolve browser check or render failures before approving. The latest machine-readable report is `.local/visual-tests/report.json`. Git stores the manifest. Images and reports stay in `.local/`.
+
+When adding or retiring a capture, update the [scene and viewport inventory](visual/captures.json) alongside its browser test. Each run checks this inventory so a skipped capture can be distinguished from an intended removal.
+
+The comparison picks an available loopback port for both candidate and approved renders. Set `AIMAP_VISUAL_PORT` to an available TCP port to override the automatic selection.
 
 The macOS visual runner disables Chromium's `OverlayScrollbar` feature to keep native select chevrons in the approved position. Chromium uses the last `--disable-features` argument, so the visual runner carries forward Playwright's disabled Chromium features. Check that list against the locked Playwright version when upgrading it.
 
 ## Reviewing a difference
 
-Open the expected, actual and diff images from the failing test output. Inspect the entire changed view and compare its other reference width when available. Match each visible change to the requested change and the browser UI contract. For example, adding a field may move Save downward, while clipping its label violates the contract. Fix regressions and rerun. If the change is unexplained, keep the reference and investigate the data, rendering environment or implementation.
+Inspect the entire affected view and its other reference width when available. Match each visible difference to the intended change and the browser UI contract. For example, adding a field may move Save downward, while clipping its label requires a fix.
 
-When every difference in an image is intentional, update that case with e.g. `npm run test:visual -- --project=375px -g "connection editor" --update-snapshots=changed`. Record which scene and width changed and why in the work summary. Rerun the suite without update flags. Keep the PNGs local.
+Commit the rendering inputs, compare again, then approve each reviewed scene and viewport individually. This command approves the connections overview at 375 px.
+
+```sh
+npm run visual:accept -- connections 375px
+```
+
+Acceptance updates that screenshot's entry, or removes it for an intentional removal. Other screenshots keep their own baselines. Leave unresolved differences open, fix them, then rerun the full comparison. This also compares previously accepted screenshots against their approved appearance. Commit the manifest changes separately and record which views changed and why.
+
+Each approved commit must be in the history of the revision under test. Finish any planned squash or rebase before accepting screenshots, then merge in a way that preserves those commits. If history has already been rewritten, restore affected entries from the last shared manifest and compare the rewritten source before accepting again. On a pull request, the same comparison runs against the proposed merge and publishes its review report on differences.
