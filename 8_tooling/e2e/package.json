@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "test": "playwright test",
-    "test:visual": "playwright test --config=visual.config.ts"
+    "test:visual": "node visual-baseline.mjs compare",
+    "visual:accept": "node visual-baseline.mjs accept"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1"
