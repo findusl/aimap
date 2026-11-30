@@ -1,0 +1,94 @@
+name: Visual regression
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      VISUAL_LOG: ${{ github.workspace }}/.local/visual-tests/ci.log
+    steps:
+      - name: Check out the proposed merge and its history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Install Playwright and Chromium
+        working-directory: 8_tooling/e2e
+        run: |
+          mkdir -p "$(dirname "$VISUAL_LOG")"
+          npm ci 2>&1 | tee "$VISUAL_LOG"
+          npx playwright install --with-deps chromium 2>&1 | tee -a "$VISUAL_LOG"
+
+      - name: Compare with the approved visual baseline
+        working-directory: 8_tooling/e2e
+        run: npm run test:visual 2>&1 | tee -a "$VISUAL_LOG"
+
+      - name: Locate this run's evidence
+        id: report
+        if: failure() && !cancelled()
+        run: |
+          visual_dir="$(dirname "$VISUAL_LOG")"
+          if [[ ! -s "$VISUAL_LOG" ]]; then
+            mkdir -p "$visual_dir"
+            echo 'Visual setup stopped early. See the failed step logs in the workflow run.' > "$VISUAL_LOG"
+          fi
+          if [[ -f "$visual_dir/report.json" ]]; then
+            if run="$(node -e '
+              const { run } = require(process.argv[1]);
+              if (typeof run !== "string" || !/^runs\/[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(run)) process.exit(1);
+              process.stdout.write(run);
+            ' "$visual_dir/report.json")" && [[ -f "$visual_dir/$run/index.html" ]]; then
+              printf 'run=%s\n' "$run" >> "$GITHUB_OUTPUT"
+            else
+              echo 'The visual report did not point to a complete run directory.' | tee -a "$VISUAL_LOG"
+            fi
+          fi
+
+      - name: Upload visual review evidence
+        id: evidence
+        if: failure() && !cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-report-${{ github.run_attempt }}
+          path: |
+            .local/visual-tests/ci.log
+            .local/visual-tests/report.json
+            ${{ steps.report.outputs.run && format('.local/visual-tests/{0}', steps.report.outputs.run) || '' }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Link to the visual report
+        if: failure() && !cancelled() && steps.evidence.outcome == 'success'
+        env:
+          ARTIFACT_URL: ${{ steps.evidence.outputs.artifact-url }}
+          VISUAL_RUN: ${{ steps.report.outputs.run }}
+        run: |
+          {
+            printf 'Download the [visual report](%s).\n\n' "$ARTIFACT_URL"
+            if [[ -n "$VISUAL_RUN" ]]; then
+              printf 'Extract the archive and open **%s/index.html**. The archive also includes **report.json** and **ci.log**.\n' "$VISUAL_RUN"
+            else
+              echo 'Open **ci.log** in the archive and inspect the failed step logs in this workflow run.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
