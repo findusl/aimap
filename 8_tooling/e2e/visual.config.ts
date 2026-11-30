@@ -33,8 +33,15 @@ export default defineConfig({
       args: process.platform === 'darwin' ? ['--disable-features=' + macVisualDisabledFeatures.join(',')] : [],
     },
   },
-  projects: [375, 1280].map(width => ({
+  projects: [
+    { width: 320, compact: true, capture: false },
+    { width: 375, compact: true, capture: true },
+    { width: 768, compact: false, capture: false },
+    { width: 1280, compact: false, capture: true },
+  ].map(({ width, compact, capture }) => ({
     name: width + 'px',
+    grepInvert: compact ? undefined : /@compact/,
+    metadata: { compact, capture },
     use: { viewport: { width, height: 900 } },
   })),
   webServer: {

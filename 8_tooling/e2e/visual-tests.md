@@ -1,11 +1,17 @@
 # Visual regression tests
 
-Capture four full-page views in Chromium at 375 × 900 and 1280 × 900 CSS pixels, at device scale factor 1.
+Capture full-page views in Chromium at 375 × 900 and 1280 × 900 CSS pixels, at device scale factor 1.
 
-- The saved connections overview shows a long name and server address with dry run enabled. Check wrapping and whether all actions fit.
-- The connection editor shows login credentials and a port validation error. Check field alignment and whether the error stays associated with Port.
-- The action history shows all outcomes along with a long subject, sender address, and destination path. A move marked **Already done** shows the concurrent-change advisory. Check wrapping, the dry-run marker, and the association between each outcome, its action and any reason or advisory.
+- The first-visit overview shows the empty-state message and the **Add connection** button. Check that the empty state reads clearly on a phone and a desktop.
+- The saved connections overview shows a long mailbox name, a connection in dry run, a reconnecting connection, and a failed start. Check the names, statuses, and failure message. The phone reference shows all rows collapsed. A second phone reference shows the first row expanded with its full server address and controls.
+- The connection editor shows login credentials and a port validation error. Check field alignment and whether the error stays associated with **Port**.
+- The saved rules list shows three rules in evaluation order. Check that the move path, mark-as-read action, and continue-or-stop setting stay associated with their rule. Check that the first and last rules show the appropriate disabled reorder button.
+- The action history shows six records with distinct messages and all outcomes, including a failed move and its subsequent skipped action. Check the long subject, sender address and folder path, the dry-run marker, and the placement of outcomes and reasons. A move marked **Already done** carries the concurrent-change advisory.
 - The rule editor shows a group containing a text condition. Check the nested controls, their labels and the available width.
+
+The browser checks run at both reference widths plus 320 × 900 and 768 × 900. They check horizontal fit and control text at every width, the availability of collapsed and expanded controls on the phone, and keyboard focus and operation after the connection list refreshes or the viewport changes. The two additional widths use browser assertions alone.
+
+A short-viewport connection check widens a scrolled overview with **Manage** focused, then narrows it while the **Delete connection?** dialog is open. It verifies that the focused control is in view after each transition, including after Escape closes the dialog.
 
 Run `npm run test:visual` from this directory after installing the locked dependencies and Playwright Chromium. References and failure images live under the repository's ignored `.local/visual-tests/`. On a fresh checkout, generate missing references from a known-good revision with `npm run test:visual -- --update-snapshots=missing`, inspect all new images, then run the comparison. Use the same OS, fonts and locked browser version for subsequent runs.
 
@@ -13,6 +19,6 @@ The macOS visual runner disables Chromium's `OverlayScrollbar` feature to keep n
 
 ## Reviewing a difference
 
-Open the expected, actual and diff images from the failing test output. Inspect the entire changed view and its other width. Match each visible change to the requested change and the browser UI contract. For example, adding a field may move Save downward, while clipping its label violates the contract. Fix regressions and rerun. If the change is unexplained, keep the reference and investigate the data, rendering environment or implementation.
+Open the expected, actual and diff images from the failing test output. Inspect the entire changed view and compare its other reference width when available. Match each visible change to the requested change and the browser UI contract. For example, adding a field may move Save downward, while clipping its label violates the contract. Fix regressions and rerun. If the change is unexplained, keep the reference and investigate the data, rendering environment or implementation.
 
-When every difference in an image is intentional, update that case with e.g. `npm run test:visual -- --project=375px -g "connection editor" --update-snapshots=changed`. Record which scene and width changed and why in the work summary. Rerun all eight comparisons without update flags. Keep the PNGs local.
+When every difference in an image is intentional, update that case with e.g. `npm run test:visual -- --project=375px -g "connection editor" --update-snapshots=changed`. Record which scene and width changed and why in the work summary. Rerun the suite without update flags. Keep the PNGs local.
