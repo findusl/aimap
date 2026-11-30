@@ -6,6 +6,8 @@ When implementing a [browser test case](../2_end-to-end-tests/AGENTS.md), add an
 
 - Controls support keyboard operation and have accessible names, including icon-only controls. Form fields have visible labels.
 - A control’s full text fits inside it and may wrap. Exact wording matters where the specification requires it.
+- At phone widths, lists and forms fit the viewport without horizontal scrolling. Long connection names, subjects and folder paths wrap within their item.
+- The AIMAP wordmark links to Connections from every view.
 
 ## Connections
 

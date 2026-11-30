@@ -5,11 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>AIMAP</title>
     <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="./connections.css">
+    <link rel="stylesheet" href="./mail-lists.css">
     <script type="module" src="./app.js"></script>
   </head>
   <body>
     <header class="masthead">
-      <div class="page-width wordmark">AIMAP</div>
+      <div class="page-width">
+        <a class="wordmark" href="./" aria-label="AIMAP connections">
+          <span class="mailmark" aria-hidden="true"></span>AIMAP
+        </a>
+      </div>
     </header>
     <main class="page-width" id="content"></main>
 
@@ -22,7 +28,11 @@
         <p class="notice" role="status" data-overview-notice hidden></p>
         <ul class="connection-list" role="list" aria-label="Saved connections" hidden></ul>
         <p class="panel state-message" role="status" data-loading>Loading connections…</p>
-        <p class="panel state-message" role="status" data-testid="empty-connections" hidden>No saved connections.</p>
+        <div class="panel state-message empty-connections" role="status" data-testid="empty-connections" hidden>
+          <span class="empty-post" aria-hidden="true"><span class="mailmark"></span></span>
+          <strong>No saved connections.</strong>
+          <p>Add an IMAP connection to start sorting mail with your own rules.</p>
+        </div>
         <div class="panel state-message" data-load-error hidden>
           <p class="error" role="alert"></p>
           <button type="button" data-retry>Try again</button>
