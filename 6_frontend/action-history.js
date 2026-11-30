@@ -40,7 +40,8 @@ export async function activateActionHistory(root, { id, connection, loadConnecti
   const loading = root.querySelector('[data-detail-loading]');
   const errorNotice = root.querySelector('[data-detail-error]');
   const connectionName = root.querySelector('[data-testid="connection-name"]');
-  const list = root.querySelector('.action-list');
+  const history = root.querySelector('[data-action-list]');
+  const list = history.querySelector('[aria-label="Recorded actions"]');
   const empty = root.querySelector('[data-testid="no-recorded-actions"]');
   try {
     const saved = connection ?? await loadConnection(id, signal);
@@ -52,7 +53,7 @@ export async function activateActionHistory(root, { id, connection, loadConnecti
       const records = document.createDocumentFragment();
       for (const entry of entries) records.append(actionRecord(entry));
       list.append(records);
-      list.hidden = false;
+      history.hidden = false;
     } else {
       empty.hidden = false;
     }

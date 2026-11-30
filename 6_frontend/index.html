@@ -81,30 +81,33 @@
         <p class="panel state-message" role="status" data-detail-loading>Loading action history…</p>
         <p class="panel state-message error" role="alert" data-detail-error hidden></p>
         <p class="panel state-message" role="status" data-testid="no-recorded-actions" hidden>No rule actions have been selected for mail on this connection yet.</p>
-        <ol class="action-list" role="list" aria-label="Recorded actions" hidden></ol>
+        <div class="mail-list-surface history-list-surface" data-action-list hidden>
+          <div class="mail-list-head" aria-hidden="true">
+            <span>Message</span>
+            <span>Action</span>
+            <span>Outcome</span>
+            <span>Time</span>
+          </div>
+          <ol class="mail-list" role="list" aria-label="Recorded actions"></ol>
+        </div>
       </section>
     </template>
 
     <template id="action-record">
-      <li class="panel action-record">
-        <div class="action-record-heading">
-          <div>
-            <h2 data-subject></h2>
-            <p class="action-sender" data-sender></p>
-          </div>
-          <div class="action-outcomes">
-            <span class="action-outcome" data-outcome></span>
-            <span class="action-outcome action-preview" data-preview hidden>Dry run</span>
-          </div>
+      <li class="mail-list-row action-record">
+        <div class="action-message">
+          <h2 data-subject></h2>
+          <p class="mail-list-secondary" data-sender></p>
         </div>
-        <dl class="action-details">
-          <dt>Rule</dt>
-          <dd data-rule-title></dd>
-          <dt>Action</dt>
-          <dd data-action></dd>
-          <dt>Time</dt>
-          <dd><time></time></dd>
-        </dl>
+        <div class="action-intent">
+          <p class="action-name" data-action></p>
+          <p class="mail-list-secondary">Rule · <span data-rule-title></span></p>
+        </div>
+        <div class="action-outcomes">
+          <span class="action-outcome" data-outcome></span>
+          <span class="action-preview" data-preview hidden>Dry run</span>
+        </div>
+        <p class="action-time"><span class="mail-list-label">Outcome time </span><time></time></p>
         <p class="action-reason" data-testid="action-reason"></p>
       </li>
     </template>
@@ -217,18 +220,38 @@
         <p class="panel state-message" role="status" data-detail-loading>Loading filtering rules…</p>
         <p class="panel state-message error" role="alert" data-detail-error hidden></p>
         <p class="panel state-message" role="status" data-testid="no-saved-rules" hidden>No saved rules.</p>
-        <ul class="rule-list" role="list" aria-label="Saved rules" hidden></ul>
+        <div class="mail-list-surface rule-list-surface" data-saved-rules hidden>
+          <div class="mail-list-head" aria-hidden="true">
+            <span>Order</span>
+            <span>Rule</span>
+            <span>Actions</span>
+            <span>Manage</span>
+          </div>
+          <ol class="mail-list" role="list" aria-label="Saved rules"></ol>
+        </div>
       </section>
     </template>
 
     <template id="saved-rule">
-      <li class="panel saved-rule">
-        <h2 data-testid="rule-title"></h2>
-        <div class="rule-actions">
-          <button type="button" data-edit-rule>Edit rule</button>
-          <button type="button" data-delete-rule>Delete rule</button>
-          <button type="button" data-move-up>Move up</button>
-          <button type="button" data-move-down>Move down</button>
+      <li class="mail-list-row saved-rule">
+        <p class="rule-order"><span class="mail-list-label">Position </span><span data-rule-position></span></p>
+        <div class="rule-summary">
+          <h2 data-testid="rule-title"></h2>
+          <p class="mail-list-secondary" data-rule-continuation></p>
+        </div>
+        <div class="rule-effect">
+          <p data-rule-move hidden></p>
+          <p data-rule-read hidden>Mark as read</p>
+        </div>
+        <div class="rule-management">
+          <div class="rule-reorder">
+            <button type="button" data-move-up aria-label="Move up" title="Move up"></button>
+            <button type="button" data-move-down aria-label="Move down" title="Move down"></button>
+          </div>
+          <div class="rule-editing">
+            <button type="button" class="rule-edit" data-edit-rule>Edit rule</button>
+            <button type="button" data-delete-rule>Delete rule</button>
+          </div>
         </div>
       </li>
     </template>

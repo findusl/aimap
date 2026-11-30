@@ -1,7 +1,8 @@
 import { errorMessage, request, rulePath } from './api.js';
 
 export function activateRulesList(root, { connectionId, rules, signal, onAdd, onEdit }) {
-  const list = root.querySelector('[aria-label="Saved rules"]');
+  const savedRules = root.querySelector('[data-saved-rules]');
+  const list = savedRules.querySelector('[aria-label="Saved rules"]');
   const empty = root.querySelector('[data-testid="no-saved-rules"]');
   const add = root.querySelector('[data-add-rule]');
   const notice = root.querySelector('[data-rule-feedback]');
@@ -23,8 +24,18 @@ export function activateRulesList(root, { connectionId, rules, signal, onAdd, on
       const remove = row.querySelector('[data-delete-rule]');
       const up = row.querySelector('[data-move-up]');
       const down = row.querySelector('[data-move-down]');
+      const moveAction = row.querySelector('[data-rule-move]');
+      const { moveToFolder, markAsRead } = rule.actions;
       row.dataset.ruleId = id;
       row.querySelector('[data-testid="rule-title"]').textContent = rule.title;
+      row.querySelector('[data-rule-position]').textContent = index + 1;
+      row.querySelector('[data-rule-continuation]').textContent = rule.continueAfterMatch
+        ? 'Continue after match' : 'Stop after match';
+      if (moveToFolder !== undefined) {
+        moveAction.textContent = `Move to ${moveToFolder}`;
+        moveAction.hidden = false;
+      }
+      row.querySelector('[data-rule-read]').hidden = !markAsRead;
       up.disabled = index === 0;
       down.disabled = index === rules.length - 1;
       edit.onclick = () => { if (!busy) onEdit(id); };
@@ -35,7 +46,7 @@ export function activateRulesList(root, { connectionId, rules, signal, onAdd, on
     });
     list.replaceChildren(...entries);
     empty.hidden = entries.length > 0;
-    list.hidden = entries.length === 0;
+    savedRules.hidden = entries.length === 0;
   }
 
   async function refresh() {

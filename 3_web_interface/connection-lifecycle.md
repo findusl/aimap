@@ -22,7 +22,9 @@ The **Action history** link opens a region named **Action history** for the sele
 
 A populated history shows a list named **Recorded actions** in display order. Each list item shows the message subject and sender address when available, the rule title, the action as **Mark as read** or **Move to** followed by the full folder path, and one of the outcome labels from UC 160. The visible outcome time uses a `time` element whose `datetime` gives the recorded instant with its UTC offset. When a reason is present, show it in the same item with the `action-reason` test identifier. This includes the concurrent mailbox change advisory on an **Already done** move. Once an empty history has loaded, it shows a visible explanation with the `no-recorded-actions` test identifier.
 
-Entries recorded in a preview show **Dry run** alongside their outcome, including **Would perform** for actions that were ready to apply.
+On wider screens, the items align by message, action, outcome, and time. On narrow screens, these details stack within the same item. A visible **Rule** label identifies the title beside its action. A reason appears below the main details when present. Long values wrap. Keep a separate item for every recorded action, including actions for messages with the same subject.
+
+Entries recorded in a preview show **Dry run** with their outcome, including **Would perform** for actions that were ready to apply.
 
 ## Feedback
 

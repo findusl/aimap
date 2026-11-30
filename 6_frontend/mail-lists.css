@@ -1,0 +1,270 @@
+.mail-list-surface {
+  --list-gutter: clamp(0.875rem, 2.4vw, 1.25rem);
+  --list-column-gap: 1.125rem;
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  background: var(--surface);
+}
+
+.mail-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mail-list-head {
+  display: none;
+  padding: 0.75rem var(--list-gutter);
+  border-block-end: 1px solid var(--border);
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+
+.mail-list-label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.mail-list-row {
+  display: grid;
+  align-items: start;
+  gap: 0.65rem var(--list-column-gap);
+  padding: 0.95rem var(--list-gutter);
+  overflow-wrap: anywhere;
+}
+
+.mail-list-row + .mail-list-row {
+  border-block-start: 1px solid var(--border);
+}
+
+.mail-list-row h2 {
+  font-size: 1rem;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.mail-list-secondary {
+  margin-block-start: 0.18rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.saved-rule {
+  grid-template-columns: minmax(1.5rem, auto) minmax(0, 1fr);
+}
+
+.rule-order {
+  color: var(--primary-hover);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.rule-effect {
+  grid-column: 2;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.rule-effect p:not([hidden]) + p {
+  margin-block-start: 0.13rem;
+}
+
+.rule-management {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.65rem;
+}
+
+.rule-management button {
+  min-block-size: 2.75rem;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.8125rem;
+}
+
+.rule-reorder, .rule-editing {
+  display: flex;
+  align-items: stretch;
+}
+
+.rule-editing {
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.rule-reorder button {
+  display: grid;
+  inline-size: 2.75rem;
+  place-items: center;
+  padding: 0;
+}
+
+.rule-reorder button:first-child {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.rule-reorder button:last-child {
+  margin-inline-start: -1px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.rule-reorder button:focus-visible {
+  z-index: 1;
+}
+
+.rule-reorder button::before {
+  width: 0.46rem;
+  height: 0.46rem;
+  border-block-start: 1.5px solid currentColor;
+  border-inline-start: 1.5px solid currentColor;
+  content: '';
+  transform: translateY(0.1rem) rotate(45deg);
+}
+
+.rule-reorder [data-move-down]::before {
+  transform: translateY(-0.1rem) rotate(225deg);
+}
+
+.rule-edit {
+  color: var(--primary-hover);
+}
+
+.action-record {
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  grid-template-areas:
+    'message message'
+    'intent intent'
+    'outcome time';
+  column-gap: 0.8rem;
+}
+
+.action-message {
+  grid-area: message;
+}
+
+.action-intent {
+  grid-area: intent;
+}
+
+.action-name {
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.action-outcomes {
+  grid-area: outcome;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 0.2rem;
+}
+
+.action-outcome {
+  max-inline-size: 100%;
+  padding: 0.22rem 0.5rem;
+  border-radius: 0.3rem;
+  background: #eaeceb;
+  color: #384843;
+  font-size: 0.75rem;
+  font-weight: 725;
+  line-height: 1.35;
+}
+
+.action-outcome[data-outcome='performed'] {
+  background: #e1efe8;
+  color: #174e3d;
+}
+
+.action-outcome[data-outcome='failed'] {
+  background: #f7e6e2;
+  color: #872e25;
+}
+
+.action-outcome[data-outcome='skipped'] {
+  background: #f5ebd6;
+  color: #654812;
+}
+
+.action-outcome[data-outcome='wouldPerform'] {
+  background: #e5edf5;
+  color: #294d6b;
+}
+
+.action-preview, .action-time, .action-reason {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.action-time {
+  grid-area: time;
+  justify-self: end;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  text-wrap: balance;
+}
+
+.action-reason {
+  grid-column: 1 / -1;
+  padding: 0.5rem 0.65rem;
+  border-inline-start: 2px solid var(--border);
+  background: var(--paper);
+}
+
+@media (max-width: 22rem) {
+  .rule-management {
+    column-gap: 0.5rem;
+  }
+
+  .rule-editing button {
+    padding-inline: 0.4rem;
+  }
+}
+
+@media (min-width: 50rem) {
+  .rule-list-surface {
+    --list-columns: 3.25rem minmax(0, 1fr) minmax(0, 1.12fr) 17.5rem;
+  }
+
+  .history-list-surface {
+    --list-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(8.5rem, 0.8fr) minmax(8.5rem, 0.74fr);
+  }
+
+  .mail-list-head, .mail-list-row {
+    display: grid;
+    grid-template-columns: var(--list-columns);
+    column-gap: var(--list-column-gap);
+  }
+
+  .saved-rule {
+    align-items: center;
+  }
+
+  .rule-effect, .rule-management {
+    grid-column: auto;
+  }
+
+  .action-record {
+    grid-template-areas: 'message intent outcome time';
+  }
+
+  .action-time {
+    justify-self: start;
+    text-align: start;
+  }
+}

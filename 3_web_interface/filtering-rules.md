@@ -4,6 +4,8 @@
 
 The **Filtering rules** region identifies the connection by display name, using `data-testid="connection-name"` on the visible name. Saved rules appear as items in a **Saved rules** list in evaluation order. Each item shows the title and offers **Edit rule**, **Delete rule**, **Move up** and **Move down** buttons. The region also offers **Add rule**. The [connection feedback contract](connection-lifecycle.md) identifies the empty-list notice. [UC 210](../1_features/uc-210-view-filtering-rules.md) · [UC 240](../1_features/uc-240-reorder-filtering-rules.md)
 
+Each item shows its one-based evaluation position and whether to **Continue after match** or **Stop after match**. It summarizes every configured action as **Move to** followed by the full destination path or **Mark as read**. On wider screens, the items align by order, rule, actions, and controls. On narrow screens, the details and controls stack within the same item. The reorder arrows retain the accessible names **Move up** and **Move down**.
+
 Deletion opens a dialog showing the selected title with **Delete** and **Cancel** buttons. Both the saved item and the dialog use `data-testid="rule-title"` on the visible title. After adding, editing or deleting, the list shows a confirmation with the respective test identifier `rule-added`, `rule-updated` or `rule-deleted`. [UC 200](../1_features/uc-200-create-filtering-rule.md) · [UC 220](../1_features/uc-220-edit-filtering-rule.md) · [UC 230](../1_features/uc-230-delete-filtering-rule.md)
 
 ## Rule editor
