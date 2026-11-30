@@ -37,6 +37,18 @@ export const facilities = {
 
 export const connections = [operations, support, facilities];
 
+export const crowdedOperations = {
+  ...operations,
+  status: 'notConnected',
+  startFailure: facilities.startFailure,
+};
+
+export const crowdedConnections = [
+  { ...support, status: 'connected' },
+  crowdedOperations,
+  { ...facilities, startFailure: undefined },
+];
+
 const invoiceFolder = 'European Operations/Accounting and Procurement/Supplier Invoices/November 2026';
 const travelFolder = 'Work/Travel receipts';
 const updatesFolder = 'Work/Updates';

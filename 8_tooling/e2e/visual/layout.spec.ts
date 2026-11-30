@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { connections, facilities, history, operations, rules, support } from './mailbox-scenes';
+import { captureVisual } from './capture';
+import { connections, crowdedConnections, crowdedOperations, facilities, history, operations, rules, support } from './mailbox-scenes';
 
 const outcomeLabels: Record<string, string> = {
   wouldPerform: 'Would perform',
@@ -44,9 +45,7 @@ async function expectLayout(page: Page, image: string) {
   }));
   expect(scrollWidth, 'Page fits the viewport without horizontal scrolling').toBe(clientWidth);
   await expectTextToFit(page.getByRole('button').or(page.getByRole('link')).or(page.getByRole('switch')));
-  if (test.info().project.metadata.capture) {
-    await expect(page).toHaveScreenshot(image, { fullPage: true });
-  }
+  await captureVisual(page, image);
 }
 
 async function expectConnectionActions(page: Page, connection: typeof operations) {
@@ -120,6 +119,29 @@ test('connections overview', async ({ page }, testInfo) => {
     }
     await expectLayout(page, 'connections.png');
   }
+});
+
+test('crowded connection row', { tag: ['@compact', '@phone-reference'] }, async ({ page }) => {
+  await page.route('**/api/connections', route => route.fulfill({ json: crowdedConnections }));
+  await page.goto('/');
+
+  const list = page.getByRole('list', { name: 'Saved connections', exact: true });
+  await expect(list.getByTestId('connection-name')).toHaveText(crowdedConnections.map(connection => connection.displayName));
+  const item = connectionItem(page, crowdedOperations.displayName);
+  const status = item.getByTestId('connection-status');
+  const dryRun = exactText(item, 'Dry run');
+  const failure = item.getByTestId('start-unreachable');
+  const manage = manageConnection(item, crowdedOperations.displayName);
+
+  await expect(status).toHaveText('Not connected');
+  await expect(dryRun).toBeVisible();
+  await expect(failure).toBeVisible();
+  await expect(failure).toHaveText(crowdedOperations.startFailure.message);
+  await expect(manage).toBeVisible();
+  await expect(manage).toHaveText('Manage');
+  await expect(manage).toHaveAttribute('aria-expanded', 'false');
+  await expectTextToFit(item.getByTestId('connection-name').or(status).or(dryRun).or(failure));
+  await expectLayout(page, 'connections-crowded.png');
 });
 
 test('compact connection actions keep keyboard access through refresh and resize', { tag: '@compact' }, async ({ page }) => {
@@ -226,7 +248,7 @@ test('connection editor', async ({ page }) => {
     .getByRole('list', { name: 'Saved connections', exact: true })).toBeVisible();
 });
 
-test('populated rule list shows actions in evaluation order', async ({ page }) => {
+test('populated rule list shows actions in evaluation order', { tag: '@rule-list' }, async ({ page }) => {
   await page.goto('/?view=filtering-rules&connection=operations');
   const list = page.getByRole('list', { name: 'Saved rules', exact: true });
   const items = list.getByRole('listitem');
