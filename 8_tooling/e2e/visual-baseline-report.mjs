@@ -20,8 +20,7 @@ export function compareImages(runDirectory, key, before, after) {
   const actual = after && PNG.sync.read(readFileSync(path.join(runDirectory, after.path)));
   if (!expected) return { status: 'new' };
   if (!actual) return { status: 'removed' };
-  const sameSize = expected.width === actual.width && expected.height === actual.height;
-  if (sameSize && expected.data.equals(actual.data)) return { status: 'identical' };
+  if (matchesWithinRenderingNoise(expected, actual)) return { status: 'identical' };
 
   const image = new PNG({
     width: Math.max(expected.width, actual.width),
@@ -53,6 +52,22 @@ export function compareImages(runDirectory, key, before, after) {
   mkdirSync(path.dirname(target), { recursive: true });
   writeFileSync(target, PNG.sync.write(image));
   return { status: 'changed', diff: evidence(runDirectory, name) };
+}
+
+function matchesWithinRenderingNoise(expected, actual) {
+  if (expected.width !== actual.width || expected.height !== actual.height) return false;
+  if (expected.data.equals(actual.data)) return true;
+
+  let differentPixels = 0;
+  for (let offset = 0; offset < expected.data.length; offset += 4) {
+    if (expected.data.readUInt32BE(offset) === actual.data.readUInt32BE(offset)) continue;
+    differentPixels++;
+    if (differentPixels > 32 || expected.data[offset + 3] !== actual.data[offset + 3]) return false;
+    for (let channel = offset; channel < offset + 3; channel++) {
+      if (Math.abs(expected.data[channel] - actual.data[channel]) > 1) return false;
+    }
+  }
+  return true;
 }
 
 function pixelOffset(image, x, y) {

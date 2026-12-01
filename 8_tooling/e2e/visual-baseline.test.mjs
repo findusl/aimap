@@ -7,6 +7,8 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { equal, deepEqual, match, ok } from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import playwrightUtils from 'playwright-core/lib/utilsBundle';
+import { compareImages } from './visual-baseline-report.mjs';
 
 const tooling = '8_tooling/e2e';
 const viewport = '375px';
@@ -105,6 +107,35 @@ function fixture(t) {
 function status(report) {
   return Object.fromEntries(report.screenshots.map(row => [row.key, row.status]));
 }
+
+test('allows only sparse one-level screenshot rendering noise', t => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'aimap-visual-pixels-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const { PNG } = playwrightUtils;
+  const before = { path: 'before.png' };
+  const after = { path: 'after.png' };
+  const writeImage = (artifact, width, changedPixels, rgba) => {
+    const png = new PNG({ width, height: 8 });
+    png.data.fill(Buffer.from([128, 128, 128, 255]));
+    for (let pixel = 0; pixel < changedPixels; pixel++) png.data.set(rgba, pixel * 4);
+    writeFileSync(path.join(directory, artifact.path), PNG.sync.write(png));
+  };
+  writeImage(before, 8, 0, []);
+
+  const cases = [
+    { name: '32 one-level RGB changes', width: 8, count: 32, rgba: [129, 127, 129, 255], status: 'identical' },
+    { name: '33 one-level RGB changes', width: 8, count: 33, rgba: [129, 127, 129, 255], status: 'changed' },
+    { name: 'one stronger RGB change', width: 8, count: 1, rgba: [128, 126, 128, 255], status: 'changed' },
+    { name: 'one alpha change', width: 8, count: 1, rgba: [128, 128, 128, 254], status: 'changed' },
+    { name: 'different dimensions', width: 9, count: 0, rgba: [], status: 'changed' },
+  ];
+  for (const { name, width, count, rgba, status } of cases) {
+    writeImage(after, width, count, rgba);
+    const result = compareImages(directory, key('pixels'), before, after);
+    equal(result.status, status, name);
+    equal(Boolean(result.diff), status === 'changed', name);
+  }
+});
 
 test('compares dirty inputs and accepts individual committed changes across runs', t => {
   const run = fixture(t);

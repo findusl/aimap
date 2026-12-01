@@ -28,6 +28,8 @@ npm run test:visual
 
 Open the `index.html` path printed by the comparison. For a changed screenshot, review the before, after and highlighted difference together. For a new or removed screenshot, inspect the available image. The command exits with 0 for a match, 1 for differences ready to review and 2 for an incomplete comparison. Resolve browser check or render failures before approving. The latest machine-readable report is `.local/visual-tests/report.json`. Git stores the manifest. Images and reports stay in `.local/`.
 
+Equal-size screenshots match when alpha is unchanged and at most 32 pixels differ by at most one level in each RGB channel.
+
 When adding or retiring a capture, update the [scene and viewport inventory](visual/captures.json) alongside its browser test. Each run checks this inventory so a skipped capture can be distinguished from an intended removal.
 
 The comparison picks an available loopback port for both candidate and approved renders. Set `AIMAP_VISUAL_PORT` to an available TCP port to override the automatic selection.
