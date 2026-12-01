@@ -10,9 +10,11 @@
     "375px/action-history": "ed9d939b11411dc9bbfa4ff21b0ee1935359b742",
     "375px/connection-editor": "ed9d939b11411dc9bbfa4ff21b0ee1935359b742",
     "375px/connections": "ed9d939b11411dc9bbfa4ff21b0ee1935359b742",
+    "375px/connections-crowded": "961ef2442c95c925c1cd01a1d6f6a406f53b9464",
     "375px/connections-empty": "ed9d939b11411dc9bbfa4ff21b0ee1935359b742",
     "375px/connections-expanded": "ed9d939b11411dc9bbfa4ff21b0ee1935359b742",
     "375px/filtering-rules": "ed9d939b11411dc9bbfa4ff21b0ee1935359b742",
-    "375px/nested-rule": "ed9d939b11411dc9bbfa4ff21b0ee1935359b742"
+    "375px/nested-rule": "ed9d939b11411dc9bbfa4ff21b0ee1935359b742",
+    "800px/filtering-rules": "961ef2442c95c925c1cd01a1d6f6a406f53b9464"
   }
 }
