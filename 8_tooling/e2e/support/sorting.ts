@@ -75,7 +75,7 @@ export function savedTextExample(key: string | undefined) {
   return example;
 }
 
-export function textDelivery(example: ReturnType<typeof savedTextExample>, matches: boolean): Delivery {
+export function textDelivery(example: { field: typeof textFields[number]; match: string; miss: string }, matches: boolean): Delivery {
   const selected = matches ? example.match : example.miss;
   const other = matches ? example.miss : example.match;
   return {

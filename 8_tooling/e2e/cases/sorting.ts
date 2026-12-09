@@ -14,13 +14,16 @@ for (const example of textRuleExamples) {
   chainCase('013-01', '013', { variant: example.key, requires: { textRule: example.key } }, async ({ chain, step }) => {
     const account = chain.first;
     step(1);
-    // The second message is a match in both fields the rule did not select.
-    const [matching, nonmatching] = await account.mailbox.deliverBatch([textDelivery(example, true), textDelivery(example, false)]);
+    const misses = [textDelivery(example, false)];
+    if (example.comparison !== 'Matches regex') {
+      misses.push(textDelivery({ ...example, match: example.match.toUpperCase() }, true));
+    }
+    const inboxMessages = await account.mailbox.deliverBatch(misses);
     step(2);
+    const matching = await account.mailbox.deliver(textDelivery(example, true));
     await expectMessage(account.mailbox, matching, receipts, false);
-    await expectMessage(account.mailbox, nonmatching, 'INBOX', false);
     await expectSortingState(account, [example.rule]);
-    await expectMessage(account.mailbox, nonmatching, 'INBOX', false);
+    for (const id of inboxMessages) await expectMessage(account.mailbox, id, 'INBOX', false);
   });
 }
 

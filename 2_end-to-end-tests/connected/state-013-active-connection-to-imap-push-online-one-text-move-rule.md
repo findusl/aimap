@@ -13,10 +13,10 @@ One connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 
 ## TC 013-01 — Move only mail matching the selected text field
 
-**Use case** — [UC 009](../../1_features/uc-009-sort-incoming-email.md).
+**Use cases** — [UC 009](../../1_features/uc-009-sort-incoming-email.md) · [UC 200 — Conditions](../../1_features/uc-200-create-filtering-rule.md#conditions).
 
-1. Deliver two identified unread inbox messages using the examples for the saved comparison. For the first, put the matching value only in the selected field. For the second, put the nonmatching value there and a matching value in the other two fields.
-2. Without a frontend action, verify that only the first message moves to Work/Receipts and keeps its unread flag. The second stays unread in the inbox. The rule remains in [State 013 — Active connection to IMAP_PUSH (online), one text move rule](state-013-active-connection-to-imap-push-online-one-text-move-rule.md).
+1. Deliver an unread message with the nonmatching value in the selected field and the matching value in the other two fields. For a literal comparison, also deliver a message with the matching value in uppercase in the selected field.
+2. Deliver an unread message with the matching value only in the selected field. Without a frontend action, verify that this message moves to Work/Receipts unread and the earlier messages stay unread in the inbox. The rule remains in [State 013](state-013-active-connection-to-imap-push-online-one-text-move-rule.md).
 
 ## TC 013-02 — A move rule leaves matching mail delivered outside the inbox untouched
 
