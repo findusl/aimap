@@ -1,6 +1,6 @@
 # State 024 — Active connection to IMAP_PUSH (online), AI decision pending
 
-The connected account and its saved rule meet [State 017 — Active connection to IMAP_PUSH (online), one true or false AI rule](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md). [AI_DECIDER](../../8_tooling/e2e/fixtures/ai/spec.md#ai_decider) has received the receipt question for one identified unread inbox message on [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) and is holding the reply. The fixture can distinguish that message from later deliveries.
+The active connection and its saved rule meet [State 017 — Active connection to IMAP_PUSH (online), one true or false AI rule](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md). [AI_DECIDER](../../8_tooling/e2e/fixtures/ai/spec.md#ai_decider) has received the receipt question for one identified unread inbox message on [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) and is holding the reply. The fixture can distinguish that message from later deliveries.
 
 ## TC 024-01 — Mark the message as read from another mail client
 

@@ -2,14 +2,14 @@
 
 The overview shows two active connections to separate online instances of [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push). Only the first connection's rule list shows **File receipts**, which matches subject contains `invoice` and moves matches to Work/Receipts. The other list shows **No saved rules**. Both mailboxes have Work/Receipts.
 
-## TC 035-01 — Apply the rule only to mail in its own account
+## TC 035-01 — Only the connection with the rule moves its invoice
 
 **Use case** — [UC 009](../../1_features/uc-009-sort-incoming-email.md).
 
 1. Deliver a separate identified unread message with subject “your invoice” to each inbox.
 2. Verify the first mailbox's invoice is unread in its Work/Receipts folder. The other invoice stays unread in the second mailbox's inbox. Check each by its identity and verify [State 035 — Two active connections to IMAP_PUSH (online), only one with a move rule](state-035-two-active-connections-to-imap-push-online-only-one-with-a-move-rule.md).
 
-## TC 035-02 — Delete the rule from its owning account
+## TC 035-02 — Delete the rule from its owning connection
 
 **Use case** — [UC 230](../../1_features/uc-230-delete-filtering-rule.md).
 

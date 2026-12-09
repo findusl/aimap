@@ -1,7 +1,7 @@
 # State 003 — Manually stopped connection to IMAP_PUSH (online), no rules
 
 - The connections overview lists exactly one saved connection with its currently saved display name and server address. Its start/stop toggle is off and its status is **Not connected**. [UC 150](../../1_features/uc-150-start-or-stop-imap-connection.md#business-rules)
-- The connection’s **Filtering rules** view shows **No saved rules**. [UC 210](../../1_features/uc-210-view-filtering-rules.md#the-account-has-no-rules)
+- The connection’s **Filtering rules** view shows **No saved rules**. [UC 210](../../1_features/uc-210-view-filtering-rules.md#the-connection-has-no-rules)
 - [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_push) is available and has no AIMAP session watching the saved mailbox.
 
 ## TC 003-01 — Start the stopped connection

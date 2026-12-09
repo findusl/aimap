@@ -6,7 +6,7 @@ The user wants to stop using a rule for incoming mail.
 
 1. The user chooses a rule to delete.
 2. The service asks for confirmation.
-3. The user confirms and the service removes the rule from the account.
+3. The user confirms and the service removes the rule from the connection.
 
 ## Alternative flows
 

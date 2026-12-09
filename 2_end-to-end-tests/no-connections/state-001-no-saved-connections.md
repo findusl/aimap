@@ -11,7 +11,7 @@ The connections overview shows its empty-state message and lists no connections.
 1. Open **Add connection**, enter `Personal mail` as the display name and use the fixture’s mailbox settings. **Save** becomes available.
 2. **Optional** — Select **Test connection**. The editor reports success. [UC 140](../../1_features/uc-140-test-imap-connection.md)
 3. Select **Save**. The overview confirms the addition. Verify its only entry shows `Personal mail`, the fixture’s server address, the toggle on, and **Connected**. [UC 110](../../1_features/uc-110-view-imap-connections.md)
-4. Verify the fixture sees AIMAP watching its inbox without a separate start action. Open the connection’s **Filtering rules** and verify **No saved rules**. The destination is [State 002](../connected/state-002-active-connection-to-imap-push-online-no-rules.md). [UC 150](../../1_features/uc-150-start-or-stop-imap-connection.md#business-rules) · [UC 210](../../1_features/uc-210-view-filtering-rules.md#the-account-has-no-rules)
+4. Verify the fixture sees AIMAP watching its inbox without a separate start action. Open the connection’s **Filtering rules** and verify **No saved rules**. The destination is [State 002](../connected/state-002-active-connection-to-imap-push-online-no-rules.md). [UC 150](../../1_features/uc-150-start-or-stop-imap-connection.md#business-rules) · [UC 210](../../1_features/uc-210-view-filtering-rules.md#the-connection-has-no-rules)
 
 ## TC 001-02 — Saving a server without new-mail notifications leaves the connection inactive
 

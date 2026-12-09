@@ -36,7 +36,7 @@ One connection to [IMAP_PUSH](../../8_tooling/e2e/fixtures/imap/spec.md#imap_pus
 
 **Use case** — [UC 230](../../1_features/uc-230-delete-filtering-rule.md).
 
-1. Open **Delete rule** for **File receipts** and confirm. The rules view confirms deletion and shows **No saved rules**. [UC 210](../../1_features/uc-210-view-filtering-rules.md#the-account-has-no-rules)
+1. Open **Delete rule** for **File receipts** and confirm. The rules view confirms deletion and shows **No saved rules**. [UC 210](../../1_features/uc-210-view-filtering-rules.md#the-connection-has-no-rules)
 2. Leave and reopen the rule list. Verify it is still empty for the connected mailbox in [State 002 — Active connection to IMAP_PUSH (online), no rules](state-002-active-connection-to-imap-push-online-no-rules.md).
 
 ## TC 013-05 — Add a second continuing move rule

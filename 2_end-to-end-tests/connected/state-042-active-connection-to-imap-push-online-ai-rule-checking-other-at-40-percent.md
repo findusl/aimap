@@ -1,6 +1,6 @@
 # State 042 — Active connection to IMAP_PUSH (online), AI rule checking Other at 40 percent
 
-The account, question, choices, action and fixtures are those of [State 018 — Active connection to IMAP_PUSH (online), one multiple choice AI rule](state-018-active-connection-to-imap-push-online-one-multiple-choice-ai-rule.md). The saved rule checks Other with a minimum confidence of 40%.
+The connection, question, choices, action and fixtures are those of [State 018 — Active connection to IMAP_PUSH (online), one multiple choice AI rule](state-018-active-connection-to-imap-push-online-one-multiple-choice-ai-rule.md). The saved rule checks Other with a minimum confidence of 40%.
 
 ## TC 042-01 — The selected option can match even when another scores higher
 

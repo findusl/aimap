@@ -1,6 +1,6 @@
 # UC 150 — Start or stop an IMAP connection
 
-The user wants to control when the service watches a saved account for incoming mail.
+The user wants to control when the service watches a mailbox for incoming mail.
 
 ## Main flow
 
@@ -10,7 +10,7 @@ The user wants to control when the service watches a saved account for incoming 
 ## Business rules
 
 - **Start** uses the saved settings to connect to the mailbox. Once the service is listening for new mail, it shows **Connected** and [sorts incoming email](uc-009-sort-incoming-email.md).
-- **Stop** disconnects the service from the mailbox and shows **Not connected**. Sorting is paused for that account until the user starts it again. The saved settings and rules are available for the next start.
+- **Stop** disconnects the service from the mailbox and shows **Not connected**. Sorting is paused for that connection until the user starts it again. The saved settings and rules are available for the next start.
 
 ### Mail already in the inbox
 

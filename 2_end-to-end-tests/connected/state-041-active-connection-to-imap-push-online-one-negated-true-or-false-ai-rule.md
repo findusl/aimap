@@ -1,6 +1,6 @@
 # State 041 — Active connection to IMAP_PUSH (online), one negated true or false AI rule
 
-The connected account has the same rule and fixtures as [State 017 — Active connection to IMAP_PUSH (online), one true or false AI rule](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md), with **NOT** applied to its true-or-false question.
+The active connection has the same rule and fixtures as [State 017 — Active connection to IMAP_PUSH (online), one true or false AI rule](state-017-active-connection-to-imap-push-online-one-true-or-false-ai-rule.md), with **NOT** applied to its true-or-false question.
 
 ## TC 041-01 — A negated question matches below the yes confidence minimum
 

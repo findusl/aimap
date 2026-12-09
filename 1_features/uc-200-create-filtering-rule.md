@@ -4,13 +4,13 @@ The user wants to tell the service which incoming emails to act on and what to d
 
 ## Main flow
 
-1. The user starts a rule for a connected account.
+1. The user starts a rule for a saved connection.
 2. The user defines the rule and saves it.
 3. The service confirms that the rule was added.
 
 ## Business rules
 
-Give the rule a descriptive title, at least one condition, and at least one action. The user chooses the rule's position among the account's rules and whether to stop or continue checking later rules after a match.
+Give the rule a descriptive title, at least one condition, and at least one action. The user chooses the rule's position among the connection's rules and whether to stop or continue checking later rules after a match.
 
 ### Conditions
 
@@ -26,7 +26,7 @@ The user can apply **NOT** to the result of any condition and nest conditions us
 
 ### Actions
 
-- **Move to folder.** As the user types a folder name or path, suggest matching folders from the rule's account that can receive mail and show their full paths.
+- **Move to folder.** As the user types a folder name or path, suggest matching folders in the connection's mailbox that can receive mail and show their full paths.
 - **Mark as read.**
 
 ### Apply to existing inbox mail on save
