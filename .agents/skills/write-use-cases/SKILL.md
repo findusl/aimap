@@ -17,7 +17,11 @@ Use a short, action-oriented title and a stable three-digit ID. For example, use
 - **Timing** is optional. When timing matters to the user, specify the observable trigger, the expected outcome, and the measurable time bound. This can include how long an observable event must remain absent.
 - **Alternative flows** describe what happens when the main flow branches, including what the system reports and how the user can proceed.
 
-Give each requirement one home. When reviewing a sentence, ask whether an implementation could satisfy the other requirements and still violate this one. If so, keep the distinction explicit. If the outcome already follows from the rules, omit the restatement and cover the concrete scenario in an end-to-end test when it merits verification.
+Review the requirements with three questions.
+
+- Could two implementations satisfy this wording and give the user meaningfully different results?
+- Could an implementation satisfy the other requirements and still violate this one? Keep that distinction explicit. If the outcome already follows from the rules, cover the concrete scenario in an end-to-end test when it merits verification.
+- If this rule changed, where else would its definition need to be edited? Link those places to the use case that owns it.
 
 When one use case starts another, link to it at that step. Describe the resulting behavior in the use case that carries it out.
 
