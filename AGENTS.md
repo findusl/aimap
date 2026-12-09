@@ -2,6 +2,8 @@
 
 Use the written specification as the source of truth. AI agents implement the specification, and automated tests verify that the application follows it.
 
+Describe the current contract from the perspective of the person who relies on it. Give each requirement one home and use its terms consistently. Keep rationale and change history outside the requirement.
+
 - `1_features/` defines how the system behaves through use cases. Use the [write-use-cases skill](.agents/skills/write-use-cases/SKILL.md) when writing or editing them.
 - `2_end-to-end-tests/` holds [end-to-end test specifications](2_end-to-end-tests/AGENTS.md). Define the outcomes to verify for each use case before specifying the interfaces needed to exercise and observe them.
 - `2_backend-tests/` holds [backend test specifications](2_backend-tests/AGENTS.md) for behavior best exercised or observed at the backend.
