@@ -22,7 +22,7 @@ The user wants to see which actions AIMAP intended to take on their mail and wha
 | Failed | AIMAP attempted the action and it failed. Show the reason when known, including when the message disappeared during the attempt. |
 | Skipped | AIMAP had collected the action but did not attempt it. Explain what prevented it, such as a later rule decision failing or an earlier mailbox action failing. |
 
-When another client moves the message during evaluation, AIMAP leaves it where that client put it. A collected move shows **Already done** only when AIMAP can identify the same message in the requested folder. Otherwise it shows **Skipped**, as do other actions prevented by the message leaving the inbox.
+When [another client moves the message during evaluation](uc-009-sort-incoming-email.md#another-client-moves-the-email-out-of-the-inbox-during-evaluation), a collected move shows **Already done** if AIMAP can identify the same message in the requested folder. Otherwise it shows **Skipped**, as do other actions prevented by the message leaving the inbox.
 
 A preparatory check that fails before a mailbox action is submitted leaves the action **Skipped**. If a submitted move cannot be confirmed and AIMAP cannot find the message in the requested folder, it shows **Failed** and explains that the move could not be confirmed. If the message is confirmed in that folder and AIMAP cannot tell which client moved it, it shows **Already done**.
 
