@@ -16,7 +16,7 @@ Give the rule a descriptive title, at least one condition, and at least one acti
 
 | Condition | When it matches |
 | --- | --- |
-| Text | Choose the sender's display name, sender's email address, or subject. Compare it with text using **contains**, **starts with**, or **ends with**, or check a pattern using **matches a regular expression**. |
+| Text | Choose the sender's display name, sender's email address, or subject. **Contains**, **starts with**, and **ends with** are case-sensitive. **Matches a regular expression** checks the field against the supplied pattern. |
 | Multiple-choice AI question | The user supplies the question and answer options and chooses the option to check. |
 | True-or-false AI question | The user supplies a yes-or-no question. The option checked is **yes**. |
 
